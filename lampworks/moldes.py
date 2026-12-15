@@ -35,7 +35,7 @@ class Voz(BaseModel):
 
 
 class LegendaMolde(BaseModel):
-    fonte: str = Field("Montserrat ExtraBold", max_length=60)
+    fonte: str = Field("", max_length=60)  # vazio = fonte do estilo de edição
     posicao: Literal["topo", "centro", "baixo"] = "centro"
     caixa_alta: bool = True
 

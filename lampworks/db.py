@@ -44,6 +44,7 @@ class CustoIA(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     video_id: Optional[int] = Field(default=None, foreign_key="video.id", index=True)
     canal_id: Optional[int] = Field(default=None, foreign_key="canal.id", index=True)
+    producao_id: Optional[int] = Field(default=None, foreign_key="producao.id", index=True)
     provedor: str
     tarefa: str  # texto, visao, voz, imagem
     valor_brl: float = 0.0
@@ -146,6 +147,28 @@ class Analise(SQLModel, table=True):
     criada_em: datetime = Field(default_factory=agora)
 
 
+class Producao(SQLModel, table=True):
+    """Um vídeo em produção. Os arquivos de cada etapa ficam na pasta do vídeo."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    molde_id: Optional[int] = Field(default=None, foreign_key="molde.id", index=True)
+    ideia_id: Optional[int] = Field(default=None, foreign_key="ideia.id", index=True)
+    origem_id: Optional[int] = Field(default=None, index=True)  # vídeo original (canal irmão)
+    tema: str = ""
+    idioma: str = "pt"
+    titulo: str = ""
+    demo: bool = False
+    # na_fila, produzindo, pronto, erro, cancelado
+    status: str = Field(default="na_fila", index=True)
+    etapa: str = ""
+    pasta: str = ""
+    erro: str = ""
+    custo_brl: float = 0.0
+    duracao_s: float = 0.0
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
 def como_utc(dt: datetime) -> datetime:
     """O SQLite devolve datas sem fuso; todas são gravadas em UTC."""
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
@@ -199,8 +222,8 @@ def resumo_painel() -> dict:
         ).one()
         na_fila = s.exec(
             select(func.count())
-            .select_from(Video)
-            .where(Video.status.in_(["na_fila", "produzindo"]))
+            .select_from(Producao)
+            .where(Producao.status.in_(["na_fila", "produzindo"]))
         ).one()
         canais = s.exec(select(Canal).where(Canal.ativo).order_by(Canal.inscritos.desc())).all()
     return {

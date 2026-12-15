@@ -265,14 +265,20 @@ def cor_contorno(cor_texto: str) -> str:
 
 def _desenhar_legenda(caminho: Path, estilo: EstiloPacote) -> None:
     """Escreve uma legenda de exemplo na prévia, com a cor e a posição do estilo."""
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
 
     img = Image.open(caminho).convert("RGB")
     d = ImageDraw.Draw(img)
-    fonte = ImageFont.load_default(size=max(16, img.width // 16))
+    from lampworks import fontes
+
     palavras = ["essa", "ideia", "muda", "tudo", "hoje"][: max(2, min(4, estilo.legenda.palavras_por_vez))]
     texto = " ".join(palavras)
     texto = texto.upper() if estilo.legenda.caixa_alta else texto.capitalize()
+    tamanho = max(14, img.width // 18)
+    fonte = fontes.pillow(estilo.fonte, tamanho)
+    while tamanho > 10 and d.textlength(texto, font=fonte) > img.width * 0.88:
+        tamanho -= 1
+        fonte = fontes.pillow(estilo.fonte, tamanho)
     caixa = d.textbbox((0, 0), texto, font=fonte, stroke_width=3)
     w, h = caixa[2] - caixa[0], caixa[3] - caixa[1]
     y = {"topo": img.height * 0.12, "centro": (img.height - h) / 2, "baixo": img.height * 0.8 - h}[estilo.legenda.posicao]

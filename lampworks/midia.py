@@ -60,6 +60,16 @@ def sondar(caminho: Path) -> dict:
     }
 
 
+def sondar_audio(caminho: Path) -> float:
+    """Duração de um arquivo de áudio, em segundos."""
+    proc = rodar([_binario("ffprobe"), "-v", "error", "-show_entries", "format=duration",
+                  "-of", "default=nw=1:nk=1", str(caminho)], 60)
+    try:
+        return float(proc.stdout.strip())
+    except ValueError as e:
+        raise ErroMidia("Não deu para ler o áudio gerado.") from e
+
+
 def loudness(caminho: Path) -> float | None:
     """Volume integrado em LUFS (o YouTube normaliza perto de -14)."""
     proc = ffmpeg("-i", str(caminho), "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-")
@@ -74,11 +84,21 @@ def codificadores() -> set[str]:
             if len(linha.split()) > 1 and linha.startswith(" V")}
 
 
-def codec_h264() -> list[str]:
-    """Argumentos de vídeo H.264. O ffmpeg-free do Fedora não tem libx264."""
+def codec_h264(rapido: bool = False) -> list[str]:
+    """Argumentos de vídeo H.264. O ffmpeg-free do Fedora não tem libx264.
+
+    rapido=True: arquivos intermediários (qualidade alta, compressão leve).
+    """
     cods = codificadores()
     if "libx264" in cods:
-        return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"]
+        if rapido:
+            return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-profile:v", "high"]
     if "libopenh264" in cods:
-        return ["-c:v", "libopenh264", "-b:v", "8M", "-pix_fmt", "yuv420p"]
-    return ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"]
+        return ["-c:v", "libopenh264", "-b:v", "20M" if rapido else "10M", "-pix_fmt", "yuv420p"]
+    return ["-c:v", "mpeg4", "-q:v", "2" if rapido else "3", "-pix_fmt", "yuv420p"]
+
+
+def tem_h264() -> bool:
+    return bool({"libx264", "libopenh264"} & codificadores())

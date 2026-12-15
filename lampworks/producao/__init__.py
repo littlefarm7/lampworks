@@ -31,7 +31,7 @@ class ErroProducao(Exception):
 # ---------- Criar ----------
 
 def criar(molde_id: int, tema: str = "", ideia_id: int | None = None, demo: bool = False,
-          origem_id: int | None = None, idioma: str | None = None) -> Producao:
+          origem_id: int | None = None, idioma: str | None = None, auto_agendar: bool = False) -> Producao:
     m = moldes.obter(molde_id)
     if m is None:
         raise ValueError("Molde não encontrado.")
@@ -49,7 +49,7 @@ def criar(molde_id: int, tema: str = "", ideia_id: int | None = None, demo: bool
         if not tema.strip() and not demo:
             raise ValueError("Escolha uma ideia ou escreva um tema.")
         p = Producao(molde_id=molde_id, ideia_id=ideia_id, tema=(tema or "Demonstração").strip()[:300],
-                     idioma=idioma or dados.idioma, demo=demo, origem_id=origem_id,
+                     idioma=idioma or dados.idioma, demo=demo, origem_id=origem_id, auto_agendar=auto_agendar,
                      titulo=(tema or "Vídeo de demonstração")[:120])
         s.add(p)
         s.commit()
@@ -137,6 +137,8 @@ def executar(pid: int, qualidade: str | None = None, usar_whisper: bool = True) 
     _atualizar(pid, status="produzindo", erro="")
     try:
         asyncio.run(_pipeline(pid, qualidade, usar_whisper))
+        if obter(pid).auto_agendar:
+            _agendar_sozinho(pid)
     except Exception as e:
         mensagem = str(e) if isinstance(e, (ErroProducao, voz.ErroVoz, texto.ErroIA, texto.SemProvedor,
                                             ValueError)) else f"{type(e).__name__}: {e}"
@@ -324,6 +326,17 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 s.commit()
 
 
+def _agendar_sozinho(pid: int) -> None:
+    """Piloto automático: assim que fica pronto, vai para a fila de publicação."""
+    from lampworks import trabalhos, upload
+
+    try:
+        upload.agendar(pid)
+        trabalhos.iniciar_tudo()
+    except upload.ErroUpload as e:
+        _atualizar(pid, etapa=f"Pronto (não agendou: {e})"[:300])
+
+
 def _completar_metadados(meta: roteiro.Metadados, m: moldes.MoldeDados, rot: roteiro.Roteiro,
                          inicios: list[float], creditos: dict) -> dict:
     descricao = meta.descricao.strip()
@@ -357,7 +370,8 @@ def _completar_metadados(meta: roteiro.Metadados, m: moldes.MoldeDados, rot: rot
 
 def _criar_irmaos(p: Producao, m: moldes.MoldeDados) -> None:
     for irmao in m.canais_irmaos:
-        criar(p.molde_id, tema=p.tema, demo=p.demo, origem_id=p.id, idioma=irmao.idioma)
+        criar(p.molde_id, tema=p.tema, demo=p.demo, origem_id=p.id, idioma=irmao.idioma,
+              auto_agendar=p.auto_agendar)
 
 
 # ---------- Resultado ----------

@@ -27,15 +27,17 @@ def paralelo() -> int:
 
 def pegar_proxima() -> int | None:
     """Reserva o próximo vídeo da fila (sem dois trabalhadores pegarem o mesmo)."""
+    from sqlalchemy import update
+
     with _trava, sessao() as s:
-        p = s.exec(select(Producao).where(Producao.status == "na_fila")
-                   .order_by(col(Producao.id))).first()
-        if p is None:
-            return None
-        p.status, p.atualizado_em = "produzindo", agora()
-        s.add(p)
-        s.commit()
-        return p.id
+        for p in s.exec(select(Producao).where(Producao.status == "na_fila").order_by(col(Producao.id))):
+            # só pega se ninguém (outra thread ou outro processo) pegou antes
+            r = s.execute(update(Producao).where(Producao.id == p.id, Producao.status == "na_fila")
+                          .values(status="produzindo", atualizado_em=agora()))
+            s.commit()
+            if r.rowcount == 1:
+                return p.id
+        return None
 
 
 def rodar_ate_esvaziar(qualidade: str | None = None) -> list[int]:

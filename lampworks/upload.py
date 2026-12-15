@@ -284,9 +284,17 @@ def enviar_thumb(video_id: str, thumb: Path, token: str, cliente: httpx.Client) 
 
 def enviar(pub_id: int, cliente: httpx.Client | None = None) -> Publicacao:
     """Sobe um vídeo da fila como privado e agendado. Erros ficam gravados na publicação."""
+    from sqlalchemy import update
+
     pub = obter(pub_id)
     if pub is None or pub.status not in ("na_fila", "erro"):
         raise ErroUpload("Essa publicação não está na fila.")
+    with sessao() as s:  # reserva: outro processo não envia o mesmo vídeo
+        r = s.execute(update(Publicacao).where(Publicacao.id == pub_id, Publicacao.status == pub.status)
+                      .values(status="enviando"))
+        s.commit()
+    if r.rowcount != 1:
+        raise ErroUpload("Outro processo já está enviando este vídeo.")
     with sessao() as s:
         prod = s.get(Producao, pub.producao_id)
     video = Path(prod.pasta) / "video.mp4"
@@ -296,7 +304,8 @@ def enviar(pub_id: int, cliente: httpx.Client | None = None) -> Publicacao:
         aviso = f"O horário já tinha passado; foi para {novo.astimezone(timezone.utc):%d/%m %H:%M} UTC."
         pub = _atualizar(pub_id, agendado_para=novo)
     if cota.uploads_restantes() <= 0:
-        return _atualizar(pub_id, adiado_ate=cota.proxima_virada(), aviso="Limite de uploads do dia: vai amanhã.")
+        return _atualizar(pub_id, status="na_fila", adiado_ate=cota.proxima_virada(),
+                          aviso="Limite de uploads do dia: vai amanhã.")
     proprio = cliente is None
     cliente = cliente or httpx.Client(timeout=httpx.Timeout(60, write=300))
     _atualizar(pub_id, status="enviando", tentativas=pub.tentativas + 1, erro="")

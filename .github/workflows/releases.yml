@@ -1,7 +1,7 @@
-# Solta as releases do LampWorks (uma por fase) a partir de .github/releases/.
+# Publica as releases listadas em .github/releases/releases.json (só a versão atual).
 # Roda sozinho quando este arquivo ou as notas mudam. Também dá para rodar em Actions > Run workflow.
-# Não duplica: release que já existe é pulada.
-name: Criar releases
+# Release que não está na lista é apagada (com a tag); a que está é criada ou atualizada.
+name: Releases
 
 on:
   push:
@@ -23,25 +23,36 @@ jobs:
 
       - uses: astral-sh/setup-uv@v5
 
-      - name: Gerar o pacote (wheel) da última versão
+      - name: Gerar o pacote (wheel)
         run: uv build --wheel
 
-      - name: Criar as releases
+      - name: Apagar releases que não estão na lista
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ultima=$(jq -r '.[-1].tag' .github/releases/releases.json)
+          manter=$(jq -r '.[].tag' .github/releases/releases.json)
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if ! echo "$manter" | grep -qx "$tag"; then
+              gh release delete "$tag" --yes --cleanup-tag
+              echo "Apagada: $tag"
+            fi
+          done
+
+      - name: Criar ou atualizar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           jq -c '.[]' .github/releases/releases.json | while read -r r; do
             tag=$(echo "$r" | jq -r .tag)
             commit=$(echo "$r" | jq -r .commit)
             titulo=$(echo "$r" | jq -r .titulo)
             if gh release view "$tag" >/dev/null 2>&1; then
-              echo "Já existe: $tag"
-              continue
+              gh release edit "$tag" --title "$titulo" --notes-file ".github/releases/$tag.md" --prerelease=false --latest
+              gh release upload "$tag" dist/*.whl --clobber
+              echo "Atualizada: $tag"
+            else
+              gh release create "$tag" dist/*.whl --target "$commit" --title "$titulo" \
+                --notes-file ".github/releases/$tag.md" --latest
+              echo "Criada: $tag"
             fi
-            extra=()
-            if [ "$tag" = "$ultima" ]; then extra=(dist/*.whl); fi
-            gh release create "$tag" "${extra[@]}" --target "$commit" --title "$titulo" \
-              --notes-file ".github/releases/$tag.md" --prerelease
-            echo "Criada: $tag"
           done

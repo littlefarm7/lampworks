@@ -1,0 +1,30 @@
+{% from "_icones.html" import icone, logo %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}LampWorks{% endblock %} · LampWorks</title>
+  <link rel="stylesheet" href="/static/estilo.css">
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="lateral">
+      <a class="marca" href="/">{{ logo() }}<span>LampWorks</span></a>
+      <nav>
+        {% for chave, rotulo, url, ic in menu %}
+        <a href="{{ url }}" class="item{% if chave == ativo %} ativo{% endif %}"{% if chave == ativo %} aria-current="page"{% endif %}>
+          {{ icone(ic) }}<span>{{ rotulo }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+      <div class="rodape-lateral">v{{ versao }} · local</div>
+    </aside>
+    <main class="conteudo">
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

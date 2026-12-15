@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block titulo %}Dashboard{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="sub">Visão geral dos seus canais e projetos</p>
+  </div>
+</header>
+
+{% if primeira_vez %}
+<section class="cartao boas-vindas">
+  <div>
+    <h2>Bem-vindo ao LampWorks</h2>
+    <p class="sub">Siga os passos abaixo para começar. Tudo fica salvo só no seu computador.</p>
+    <ol class="passos">
+      {% for texto, feito in passos %}
+      <li class="{{ 'feito' if feito }}"><span class="bola">{% if feito %}{{ icone('check') }}{% else %}{{ loop.index }}{% endif %}</span>{{ texto }}</li>
+      {% endfor %}
+    </ol>
+  </div>
+  <a class="botao primario" href="/configuracoes">{{ icone('chave') }} Configurar chaves</a>
+</section>
+{% endif %}
+
+<section class="metricas">
+  <div class="cartao metrica">
+    <div class="rotulo"><span class="chip azul">{{ icone('play') }}</span>Canais Ativos</div>
+    <div class="valor">{{ resumo.canais_ativos }}</div>
+    <div class="nota">conecte canais na Fase 5</div>
+  </div>
+  <div class="cartao metrica">
+    <div class="rotulo"><span class="chip azul">{{ icone('olho') }}</span>Visualizações</div>
+    <div class="valor">{{ resumo.views | compacto }}</div>
+    <div class="nota">soma de todos os vídeos</div>
+  </div>
+  <div class="cartao metrica">
+    <div class="rotulo"><span class="chip verde">{{ icone('dolar') }}</span>Receita Estimada</div>
+    <div class="valor">{{ resumo.receita | brl }}</div>
+    <div class="nota">via YouTube Analytics (Fase 6)</div>
+  </div>
+  <div class="cartao metrica">
+    <div class="rotulo"><span class="chip azul">{{ icone('tendencia') }}</span>Custo de IA</div>
+    <div class="valor">{{ resumo.custo_mes | brl }}</div>
+    <div class="nota">neste mês</div>
+  </div>
+</section>
+
+<section class="grade">
+  <div class="cartao grafico">
+    <h3>Visualizações</h3>
+    <div class="vazio">
+      <svg viewBox="0 0 400 120" class="linha-fantasma" aria-hidden="true">
+        <polyline points="0,100 40,85 80,90 120,70 160,75 200,55 240,60 280,40 320,48 360,25 400,30"/>
+      </svg>
+      <p>O gráfico aparece quando houver um canal conectado.</p>
+    </div>
+  </div>
+  <div class="cartao canais">
+    <div class="cab"><h3>Seus Canais</h3></div>
+    {% if resumo.canais %}
+    <ul class="lista-canais">
+      {% for c in resumo.canais %}
+      <li><span class="avatar">{{ c.nome[:1] }}</span><div><strong>{{ c.nome }}</strong><small>{{ c.inscritos | compacto }} inscritos</small></div></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="vazio"><p>Nenhum canal ainda.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="grade baixo">
+  <div class="cartao fila">
+    <span class="chip grande azul">{{ icone('play') }}</span>
+    <div class="fila-texto">
+      <strong>Fila de Produção</strong>
+      <small>{{ resumo.na_fila }} vídeo{{ 's' if resumo.na_fila != 1 }} em processamento</small>
+      <div class="barra"><span style="width: {{ 0 if resumo.na_fila == 0 else 60 }}%"></span></div>
+    </div>
+    <a class="botao" href="/producao">Ver detalhes {{ icone('seta') }}</a>
+  </div>
+  <div class="cartao turbo">
+    <span class="chip grande azul">{{ icone('raio') }}</span>
+    <div><strong>Modo só Claude</strong><small>Só a chave do Claude já faz tudo funcionar</small></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Configurações{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Configurações</h1>
+    <p class="sub">Cole suas chaves e teste cada uma com um clique.</p>
+  </div>
+</header>
+
+{% if salvo %}<div class="aviso ok" role="status">{{ icone('check') }} Chaves salvas.</div>{% endif %}
+
+<div class="cartao info">
+  {{ icone('pasta') }}
+  <p>As chaves ficam só neste computador, no arquivo <code>{{ pasta }}/.env</code>. Nada é enviado para o Git nem para outro lugar.
+  Para deixar um campo como está, deixe-o vazio.</p>
+</div>
+
+<form method="post" action="/configuracoes/salvar" class="form-chaves">
+  {% for grupo, chaves in grupos.items() %}
+  <fieldset class="cartao">
+    <legend>{{ grupo }}</legend>
+    {% for c in chaves %}
+    <div class="campo">
+      <div class="campo-topo">
+        <label for="{{ c.nome }}">{{ c.rotulo }}{% if c.recomendada %} <span class="selo">recomendada</span>{% endif %}</label>
+        {% if c.configurada %}<span class="estado ok">configurada {{ c.mascara }}</span>{% else %}<span class="estado">não configurada</span>{% endif %}
+      </div>
+      <p class="ajuda">{{ c.descricao }} <a href="{{ c.link }}" target="_blank" rel="noopener">Onde pegar</a></p>
+      <div class="linha">
+        <input id="{{ c.nome }}" name="{{ c.nome }}" type="{{ 'text' if c.tipo == 'arquivo' else 'password' }}"
+               autocomplete="off" spellcheck="false"
+               placeholder="{{ '/caminho/para/client_secret.json' if c.tipo == 'arquivo' else ('cole uma nova chave para trocar' if c.configurada else 'cole a chave aqui') }}">
+        <button type="button" class="botao" {% if not c.configurada %}disabled title="Salve a chave antes de testar"{% endif %}
+                hx-post="/configuracoes/testar/{{ c.nome }}" hx-target="#teste-{{ c.nome }}" hx-indicator="#ind-{{ c.nome }}">Testar</button>
+        <span id="ind-{{ c.nome }}" class="htmx-indicator carregando">Testando…</span>
+      </div>
+      <div id="teste-{{ c.nome }}" class="resultado" aria-live="polite"></div>
+      {% if c.configurada %}<label class="remover"><input type="checkbox" name="remover_{{ c.nome }}"> remover esta chave</label>{% endif %}
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <div class="acoes"><button type="submit" class="botao primario">Salvar chaves</button></div>
+</form>
+{% endblock %}

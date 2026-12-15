@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<header class="topo"><div><h1>{{ titulo }}</h1><p class="sub">{{ texto }}</p></div></header>
+<div class="cartao vazio grande">
+  <span class="selo">Fase {{ fase }}</span>
+  <p>Este módulo chega na Fase {{ fase }} do LampWorks.</p>
+  <a class="botao" href="/">Voltar ao Dashboard</a>
+</div>
+{% endblock %}

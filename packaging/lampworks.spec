@@ -9,6 +9,8 @@ import sys
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
 
 RAIZ = os.path.abspath(os.path.join(SPECPATH, ".."))
+sys.path.insert(0, RAIZ)
+from lampworks import __version__ as VERSAO  # noqa: E402
 ICONES = os.path.join(RAIZ, "packaging", "icones")
 WINDOWS = sys.platform.startswith("win")
 MAC = sys.platform == "darwin"
@@ -60,5 +62,5 @@ coll = COLLECT(exe_janela, a_janela.binaries, a_janela.datas, exe_cli, a_cli.bin
 if MAC:
     app = BUNDLE(coll, name="LampWorks.app", icon=os.path.join(ICONES, "lampworks.icns"),
                  bundle_identifier="io.github.littlefarm7.lampworks",
-                 info_plist={"CFBundleDisplayName": "LampWorks", "CFBundleShortVersionString": "0.6.0",
+                 info_plist={"CFBundleDisplayName": "LampWorks", "CFBundleShortVersionString": VERSAO,
                              "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0"})

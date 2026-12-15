@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi.testclient import TestClient
 
@@ -42,6 +43,7 @@ def test_dashboard_com_dados(cliente):
     assert "<svg" in r.text and "Ver os números" in r.text
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_boas_vindas_some_com_chaves(cliente):
     salvar_chave("ANTHROPIC_API_KEY", "sk-ant-1234567890")
     salvar_chave("YOUTUBE_API_KEY", "AIza1234567890")
@@ -115,6 +117,7 @@ def test_pagina_ideias_sem_chave(cliente):
     assert "Cota do YouTube hoje" in r.text
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_cacar_pela_tela(cliente, monkeypatch):
     salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
     YouTubeFalso().instalar(monkeypatch)
@@ -161,7 +164,7 @@ def test_angulos_sem_claude_mostra_erro(cliente, monkeypatch):
     salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
     YouTubeFalso().instalar(monkeypatch)
     cliente.post("/ideias/cacar", data={"nicho": "gatos"})
-    assert "chave do Claude" in cliente.post("/ideias/angulos/a_viral").text
+    assert "modo agente" in cliente.post("/ideias/angulos/a_viral").text
 
 
 # ---------- Fase 3: Moldes ----------
@@ -274,6 +277,7 @@ def test_producao_sem_molde(cliente):
     assert "crie primeiro um Molde" in cliente.get("/producao").text
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_producao_demo_pela_tela(cliente, monkeypatch):
     monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
     monkeypatch.setenv("LAMPWORKS_QUALIDADE", "teste")
@@ -409,6 +413,7 @@ def test_analytics_custos_e_receita(cliente):
     assert cliente.get("/analytics?mes=2026-02").status_code == 200
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_skills_mcp_e_piloto(cliente, tmp_path, monkeypatch):
     m = mod_moldes.criar(mod_moldes.padrao("Fatos", nicho="curiosidades"))
     r = cliente.get("/skills")
@@ -443,3 +448,23 @@ def test_ffmpeg_embutido(tmp_path, monkeypatch):
     (tmp_path / "ffmpeg").write_text("")
     monkeypatch.setenv("LAMPWORKS_FFMPEG_DIR", str(tmp_path))
     assert midia._binario("ffmpeg") == str(tmp_path / "ffmpeg")
+
+
+# ---------- Modo agente ----------
+
+def test_telas_do_modo_agente(cliente):
+    r = cliente.get("/configuracoes")
+    assert "Quem escreve os textos" in r.text and 'value="agente" checked' in r.text
+    assert "Conectar o LampWorks ao Hermes" in cliente.get("/").text
+    m = mod_moldes.criar(mod_moldes.padrao("Canal X"))
+    p = cliente.get("/producao").text
+    assert "Modo agente" in p and "Produzir com um roteiro pronto" in p
+    roteiro = json.dumps({"titulo": "Colado", "texto_thumb": "UAU", "cenas": [
+        {"narracao": "Frase colada.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3}]})
+    r = cliente.post("/producao/roteiro", data={"molde_id": str(m.id), "roteiro_json": roteiro}, follow_redirects=True)
+    assert "1 vídeo na fila" in r.text and mod_prod.listar()[0].titulo == "Colado"
+    r = cliente.post("/producao/roteiro", data={"molde_id": str(m.id), "roteiro_json": '{"titulo": 1}'}, follow_redirects=True)
+    assert "formato inválido" in r.text
+    assert "tarefa agendada do Hermes" in cliente.get("/skills").text
+    cliente.post("/configuracoes/salvar", data={"modo_ia": "api"})
+    assert 'value="api" checked' in cliente.get("/configuracoes").text

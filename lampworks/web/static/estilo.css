@@ -343,3 +343,6 @@ img.avatar { object-fit: cover; }
 .grafico-linha .ponto line, .grafico-linha .ponto circle, .grafico-linha .fim, .grafico-linha .traco, .grafico-linha .area { pointer-events: none; }
 .rodape-lateral form { margin-bottom: 8px; }
 .botao.sair { width: 100%; justify-content: center; }
+.opcao-modo { align-items: flex-start !important; padding: 8px 0; }
+.opcao-modo input { margin-top: 4px; }
+.info ul { margin: 6px 0 0; padding-left: 18px; }

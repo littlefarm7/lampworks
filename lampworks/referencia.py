@@ -250,7 +250,9 @@ def analisar(caminho: Path, pasta_quadros: Path,
             avisos.append(f"{e} A parte visual foi estimada pelos números.")
             sugestao = _estimar_sem_ia(metricas, saturacao)
     else:
-        avisos.append("Sem a chave do Claude, a parte visual foi estimada pelos números.")
+        avisos.append("A parte visual foi estimada pelos números. No modo agente, o Hermes pode olhar os quadros "
+                      "e completar o Molde." if texto.modo_ia() == "agente" else
+                      "Sem a chave do Claude, a parte visual foi estimada pelos números.")
         sugestao = _estimar_sem_ia(metricas, saturacao)
 
     avisar(ETAPAS[6])
@@ -378,6 +380,22 @@ def obter(analise_id: int) -> Analise | None:
 def resultado(analise_id: int) -> dict | None:
     a = obter(analise_id)
     return json.loads(a.resultado) if a and a.status == "pronta" and a.resultado else None
+
+
+def para_agente(analise_id: int) -> dict:
+    """Resultado da análise com o caminho completo dos quadros, para o agente olhar as imagens."""
+    a = obter(analise_id)
+    if a is None:
+        raise ValueError("Análise não encontrada.")
+    if a.status != "pronta":
+        return {"analise_id": analise_id, "status": a.status, "erro": a.erro}
+    res = resultado(analise_id)
+    return {"analise_id": analise_id, "status": "pronta", "metricas": res["metricas"],
+            "transcricao": res["transcricao"], "molde_sugerido": res["molde"],
+            "quadros": [str(pasta_quadros(analise_id) / q) for q in res["quadros"]],
+            "estilos_disponiveis": [e.slug for e in estilos.listar() if not e.personalizado],
+            "depois": ("Olhe os quadros, decida nicho, público, tom de voz, estilo_edicao, legenda e thumbnail, "
+                       "e salve com criar_molde_da_analise(analise_id, campos).")}
 
 
 def salvar_molde(analise_id: int, dados: moldes.MoldeDados, usar_estilo_aprendido: bool):

@@ -4,11 +4,14 @@
 <header class="topo">
   <div><h1>Produção</h1><p class="sub">Roteiro, voz, edição, thumbnail e metadados. Um vídeo por vez, na ordem da fila.</p></div>
 </header>
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
 {% if criados %}<div class="aviso ok" role="status">{{ icone('check') }} {{ criados }} vídeo{{ 's' if criados != 1 }} na fila.</div>{% endif %}
 {% if not lista_moldes %}
 <div class="cartao vazio grande"><p>Para produzir, crie primeiro um Molde (o perfil do canal).</p><a class="botao primario" href="/moldes/novo">Criar Molde</a></div>
 {% else %}
-{% if not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, só dá para fazer o vídeo de demonstração. <a href="/configuracoes">Colar a chave</a></div>{% endif %}
+{% if modo_ia() == 'agente' %}
+<div class="cartao info">{{ icone('agente') }}<p><strong>Modo agente:</strong> quem escreve o roteiro é o Hermes. Peça a ele, por exemplo: <em>"produz 2 vídeos do canal {{ lista_moldes[0].nome }}"</em>. Os vídeos aparecem na fila abaixo. Para testar sem o Hermes, use o vídeo de demonstração ou cole um roteiro pronto.</p></div>
+{% elif not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, só dá para fazer o vídeo de demonstração. <a href="/configuracoes">Colar a chave</a></div>{% endif %}
 <form class="cartao form-producao" method="post" action="/producao/criar"
       hx-post="/producao/estimar" hx-trigger="change, keyup delay:500ms from:textarea" hx-target="#estimativa" hx-swap="innerHTML">
   <div class="grade-campos">
@@ -24,9 +27,21 @@
   <div id="estimativa" class="estimativa" aria-live="polite"></div>
   <div class="acoes">
     <button class="botao" type="submit" name="demo" value="1" title="Usa um roteiro de exemplo, sem gastar nada">Vídeo de demonstração</button>
-    <button class="botao primario" type="submit" {% if not tem_ia %}disabled{% endif %}>{{ icone('play') }} Produzir</button>
+    {% if modo_ia() != 'agente' %}<button class="botao primario" type="submit" {% if not tem_ia %}disabled{% endif %}>{{ icone('play') }} Produzir</button>{% endif %}
   </div>
 </form>
+{% endif %}
+{% if lista_moldes %}
+<details class="cartao">
+  <summary><strong>Produzir com um roteiro pronto (JSON)</strong></summary>
+  <form method="post" action="/producao/roteiro" class="form-producao">
+    <p class="sub">O formato é o de <code>lampworks instrucoes</code> (ou da ferramenta MCP <code>instrucoes_roteiro</code>).</p>
+    <div class="grade-campos"><label>Molde<select name="molde_id">{% for m in lista_moldes %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}</select></label></div>
+    <label>Roteiro<textarea name="roteiro_json" rows="6" required placeholder='{"titulo": "...", "texto_thumb": "...", "cenas": [{"narracao": "...", "visual": "...", "busca_banco": "...", "texto_tela": "", "duracao_s": 3}]}'></textarea></label>
+    <label>Metadados (opcional)<textarea name="metadados_json" rows="3" placeholder='{"titulos": ["..."], "descricao": "...", "tags": [], "hashtags": [], "texto_thumb": "..."}'></textarea></label>
+    <div class="acoes"><button class="botao primario" type="submit">Produzir este roteiro</button></div>
+  </form>
+</details>
 {% endif %}
 <section id="fila" hx-get="/producao/fila" hx-trigger="every 3s" hx-swap="innerHTML">
   {% include "_fila.html" %}

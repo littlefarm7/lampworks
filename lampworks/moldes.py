@@ -214,6 +214,25 @@ def exportar(molde_id: int) -> dict:
     return json.loads(m.dados)
 
 
+def _mesclar(base: dict, novos: dict) -> dict:
+    saida = dict(base)
+    for k, v in novos.items():
+        saida[k] = _mesclar(saida[k], v) if isinstance(v, dict) and isinstance(saida.get(k), dict) else v
+    return saida
+
+
+def mesclar_campos(dados: MoldeDados, campos: dict) -> MoldeDados:
+    """Aplica só os campos enviados (ex.: {"voz": {"velocidade": 1.1}}) e valida tudo."""
+    return MoldeDados.model_validate(_mesclar(json.loads(dados.model_dump_json()), campos))
+
+
+def atualizar_campos(molde_id: int, campos: dict) -> Molde:
+    m = obter(molde_id)
+    if m is None:
+        raise ValueError("Molde não encontrado.")
+    return atualizar(molde_id, mesclar_campos(dados_de(m), campos))
+
+
 def ligar_ideia(ideia_id: int, molde_id: int) -> Ideia:
     """Leva uma ideia guardada para um Molde (fica pronta para produzir na Fase 4)."""
     with sessao() as s:

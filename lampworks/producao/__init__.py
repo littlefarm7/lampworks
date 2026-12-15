@@ -31,11 +31,20 @@ class ErroProducao(Exception):
 # ---------- Criar ----------
 
 def criar(molde_id: int, tema: str = "", ideia_id: int | None = None, demo: bool = False,
-          origem_id: int | None = None, idioma: str | None = None, auto_agendar: bool = False) -> Producao:
+          origem_id: int | None = None, idioma: str | None = None, auto_agendar: bool = False,
+          roteiro_pronto: "roteiro.Roteiro | None" = None,
+          metadados_prontos: "roteiro.Metadados | None" = None) -> Producao:
+    """Põe um vídeo na fila. Com roteiro_pronto (modo agente), nenhuma IA paga é chamada."""
     m = moldes.obter(molde_id)
     if m is None:
         raise ValueError("Molde não encontrado.")
     dados = moldes.dados_de(m)
+    if roteiro_pronto is not None:
+        alvo = dados if not idioma or idioma == dados.idioma else dados.model_copy(update={"idioma": idioma})
+        problemas = roteiro.checar_local(alvo, roteiro_pronto) + _checar_imagens(roteiro_pronto)
+        if problemas:
+            raise ValueError("Roteiro recusado: " + "; ".join(problemas))
+        tema = tema or roteiro_pronto.titulo
     with sessao() as s:
         gancho = ""
         if ideia_id is not None:
@@ -60,7 +69,34 @@ def criar(molde_id: int, tema: str = "", ideia_id: int | None = None, demo: bool
         s.refresh(p)
         if gancho:
             (Path(p.pasta) / "gancho.txt").write_text(gancho, encoding="utf-8")
+        if roteiro_pronto is not None:
+            pasta = Path(p.pasta)
+            _gravar(pasta / "roteiro_bruto.json", roteiro_pronto)
+            _gravar(pasta / "roteiro.json", roteiro_pronto)
+            _gravar(pasta / "revisao.json", {"problemas_corrigidos": [], "autor": "agente"})
+            if metadados_prontos is not None:
+                _gravar(pasta / "metadados_agente.json", metadados_prontos)
+            p.titulo = roteiro_pronto.titulo[:120]
+            s.add(p)
+            s.commit()
+            s.refresh(p)
         return p
+
+
+def _checar_imagens(rot: "roteiro.Roteiro") -> list[str]:
+    from PIL import Image
+
+    problemas = []
+    caminhos = [(f"cena {k + 1}", c.imagem) for k, c in enumerate(rot.cenas) if c.imagem]
+    if rot.imagem_thumb:
+        caminhos.append(("thumbnail", rot.imagem_thumb))
+    for onde, caminho in caminhos:
+        try:
+            with Image.open(Path(caminho).expanduser()) as img:
+                img.verify()
+        except Exception:
+            problemas.append(f"imagem da {onde} não abre: {caminho}")
+    return problemas
 
 
 def _pasta_nova(pid: int, titulo: str) -> Path:
@@ -161,6 +197,8 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     if not bruto.exists():
         _atualizar(pid, etapa=ETAPAS[0])
         if not p.demo and texto.provedor_disponivel() is None:
+            if texto.modo_ia() == "agente":
+                raise ErroProducao(texto.MENSAGEM_AGENTE)
             raise ErroProducao("Cole a chave do Claude em Configurações para produzir (ou use o vídeo de demonstração).")
         if p.origem_id is not None:
             origem = obter(p.origem_id)
@@ -179,8 +217,8 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         else:
             rot = roteiro.roteiro_demo(m)
         _gravar(bruto, rot)
-        if p.origem_id is None:
-            _criar_irmaos(p, m)
+        if p.origem_id is None and (p.demo or _usar_ia(p)):
+            _criar_irmaos(p, m)  # no modo agente, o agente produz cada idioma com o roteiro dele
 
     # 2. Revisão
     final = pasta / "roteiro.json"
@@ -247,8 +285,11 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
             destino = pasta_vis / f"cena_{k:02d}.jpg"
             if not destino.exists():
                 _atualizar(pid, etapa=f"{ETAPAS[4]} ({k + 1}/{n})")
-                v = await visuais.obter(cena, estilo, largura, altura, k, destino, usados, cliente,
-                                        m.legenda.posicao)
+                if cena.imagem and Path(cena.imagem).expanduser().is_file():
+                    v = visuais.do_agente(Path(cena.imagem).expanduser(), destino)
+                else:
+                    v = await visuais.obter(cena, estilo, largura, altura, k, destino, usados, cliente,
+                                            m.legenda.posicao)
                 if v.arquivo != destino:
                     shutil.copyfile(v.arquivo, destino)
                 _custo(pid, v.fonte, "imagem", v.custo_brl)
@@ -294,18 +335,26 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     if not (pasta / "thumb_2.jpg").exists():
         _atualizar(pid, etapa=ETAPAS[7])
         texto_thumb = roteiro.ajustar_thumb(rot.texto_thumb or rot.titulo, m.thumbnail.max_palavras)
-        thumbnail.gerar(imagens, texto_thumb, m.thumbnail.cores, m.legenda.fonte or "Anton", pasta)
+        base_thumb = list(imagens)
+        if rot.imagem_thumb and Path(rot.imagem_thumb).expanduser().is_file():
+            base_thumb = [Path(rot.imagem_thumb).expanduser()] + base_thumb
+        thumbnail.gerar(base_thumb, texto_thumb, m.thumbnail.cores, m.legenda.fonte or "Anton", pasta)
 
     # 9. Metadados
     meta_arq = pasta / "metadados.json"
     if not meta_arq.exists():
         _atualizar(pid, etapa=ETAPAS[8])
-        if _usar_ia(p):
+        do_agente = pasta / "metadados_agente.json"
+        if do_agente.exists():
+            meta = _ler(do_agente, roteiro.Metadados)
+        elif _usar_ia(p):
             r = await roteiro.metadados(m, rot)
             _custo(pid, r.provedor, "texto:metadados", r.custo_brl)
             meta = r.dados
-        else:
+        elif p.demo:
             meta = roteiro.metadados_demo(m, rot)
+        else:
+            meta = roteiro.metadados_basicos(m, rot)
         _gravar(meta_arq, _completar_metadados(meta, m, rot, inicios, creditos))
 
     # 10. Checagem
@@ -347,6 +396,8 @@ def _completar_metadados(meta: roteiro.Metadados, m: moldes.MoldeDados, rot: rot
     if m.produto or m.link_afiliado:
         descricao += "\n\n" + " ".join(x for x in (m.produto, m.link_afiliado) if x)
     fontes_vis = {v.get("fonte") for k, v in creditos.items() if k != "_usados"}
+    # imagem do agente pode ser gerada por IA: na dúvida, marca como sintética
+    fontes_vis = {"ia" if f == "agente" else f for f in fontes_vis}
     nomes = sorted({v["credito"] for k, v in creditos.items()
                     if k != "_usados" and v.get("fonte") in ("pexels", "pixabay")})
     if nomes:

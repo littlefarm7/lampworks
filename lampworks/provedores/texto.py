@@ -74,7 +74,20 @@ def custo_brl(nome_modelo: str, entrada: int, saida: int) -> float:
     return round(usd * cotacao_dolar(), 6)
 
 
+MENSAGEM_AGENTE = ("O LampWorks está no modo agente: quem escreve é o seu agente (Hermes), "
+                   "não a API paga. Peça ao Hermes (ferramentas instrucoes_roteiro e produzir_com_roteiro) "
+                   "ou troque para o modo API em Configurações.")
+
+
+def modo_ia() -> str:
+    """'agente' (padrão): o app nunca chama IA paga; quem pensa e escreve é o agente (Hermes).
+    'api': o próprio app chama a API do Claude com a chave salva."""
+    return "api" if (ler_chave("LAMPWORKS_MODO_IA") or "agente").strip().lower() == "api" else "agente"
+
+
 def provedor_disponivel() -> str | None:
+    if modo_ia() != "api":
+        return None
     return "anthropic" if ler_chave("ANTHROPIC_API_KEY") else None
 
 
@@ -86,6 +99,8 @@ async def gerar_estruturado(sistema: str, pedido: str, formato: Type[T],
 
     `imagens` (JPEG) vão antes do texto, para tarefas de visão.
     """
+    if modo_ia() != "api":
+        raise SemProvedor(MENSAGEM_AGENTE)
     if provedor_disponivel() != "anthropic":
         raise SemProvedor("Configure a chave do Claude em Configurações para usar a IA.")
 

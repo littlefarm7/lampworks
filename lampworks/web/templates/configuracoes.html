@@ -17,6 +17,13 @@
 </div>
 
 <form method="post" action="/configuracoes/salvar" class="form-chaves">
+  <fieldset class="cartao">
+    <legend>Quem escreve os textos</legend>
+    <label class="check opcao-modo"><input type="radio" name="modo_ia" value="agente" {{ 'checked' if modo_ia == 'agente' }}>
+      <span><strong>Seu agente (Hermes)</strong> — recomendado. O agente escolhe nichos, escreve ângulos, roteiros e títulos com o modelo dele; o LampWorks só executa e <strong>nunca gasta crédito de API</strong>.</span></label>
+    <label class="check opcao-modo"><input type="radio" name="modo_ia" value="api" {{ 'checked' if modo_ia == 'api' }}>
+      <span><strong>API do Claude</strong> — o próprio LampWorks escreve, usando a chave abaixo (gasta crédito da API).</span></label>
+  </fieldset>
   {% for grupo, chaves in grupos.items() %}
   <fieldset class="cartao">
     <legend>{{ grupo }}</legend>

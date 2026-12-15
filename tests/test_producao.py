@@ -190,6 +190,7 @@ def ia_falsa(chamadas, longo=False):
     return falso
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_longo_com_ia_capitulos_custo_e_retomar(monkeypatch):
     salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
     chamadas = []
@@ -245,6 +246,7 @@ def test_canal_irmao_vira_outro_video():
     assert irmao.titulo == "Octopuses have three hearts"
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_fila_cancelar_e_estimativa():
     m = novo_molde()
     a = producao.criar(m.id, demo=True)
@@ -264,6 +266,12 @@ def test_criar_sem_tema_nem_ideia():
         producao.criar(novo_molde().id, tema="  ")
 
 
-def test_sem_chave_nao_vira_demo_escondido():
+def test_sem_roteiro_do_agente_nao_vira_demo_escondido():
+    p = rodar(producao.criar(novo_molde().id, tema="Por que o céu é azul?"))
+    assert p.status == "erro" and "modo agente" in p.erro
+
+
+@pytest.mark.usefixtures("modo_api")
+def test_modo_api_sem_chave_pede_a_chave():
     p = rodar(producao.criar(novo_molde().id, tema="Por que o céu é azul?"))
     assert p.status == "erro" and "chave do Claude" in p.erro

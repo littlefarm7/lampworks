@@ -139,10 +139,10 @@ def test_produzir_demo_agora_e_fila(monkeypatch):
     assert v["status"] == "pronto" and v["custo_brl"] == 0
     info = json.loads(runner.invoke(app, ["video", str(v["id"]), "--json"]).stdout)
     assert info["arquivo_video"].endswith("video.mp4") and info["checagem"]["ok"]
-    # Sem chave do Claude, tema livre falha com mensagem clara.
+    # Modo agente: tema livre sem roteiro do agente falha com mensagem clara.
     runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--tema", "Céu azul", "--json"])
     r = runner.invoke(app, ["fila", "rodar", "--qualidade", "teste", "--json"])
-    assert "chave do Claude" in json.loads(r.stdout)[0]["erro"]
+    assert "modo agente" in json.loads(r.stdout)[0]["erro"]
     assert json.loads(runner.invoke(app, ["fila", "listar", "--json"]).stdout)["resumo"]["erro"] == 1
     assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["estimativa"]["quantidade"] == 5
     assert runner.invoke(app, ["produzir", "--json"]).exit_code == 2
@@ -202,4 +202,26 @@ def test_hermes_instalar_cli(tmp_path, monkeypatch):
     (tmp_path / "h").mkdir()
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "h"))
     r = runner.invoke(app, ["hermes", "instalar", "--json"])
-    assert r.exit_code == 0 and len(json.loads(r.stdout)["skills"]) == 4
+    assert r.exit_code == 0 and len(json.loads(r.stdout)["skills"]) == 5
+
+
+# ---------- Modo agente ----------
+
+def test_cli_modo_agente(tmp_path, monkeypatch):
+    monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
+    m = json.loads(runner.invoke(app, ["molde", "criar", "--nome", "Canal", "--duracao", "15", "--json"]).stdout)
+    inst = json.loads(runner.invoke(app, ["instrucoes", "--molde", str(m["id"]), "--tema", "Polvos"]).stdout)
+    assert "formato_roteiro" in inst
+    rot = tmp_path / "roteiro.json"
+    rot.write_text(json.dumps({"titulo": "Do agente", "texto_thumb": "UAU", "cenas": [
+        {"narracao": f"Frase {k} do agente.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3}
+        for k in range(3)]}))
+    r = runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--roteiro", str(rot), "--agora",
+                            "--qualidade", "teste", "--json"])
+    assert r.exit_code == 0, r.output
+    assert json.loads(r.stdout)[0]["status"] == "pronto"
+    ruim = tmp_path / "ruim.json"
+    ruim.write_text('{"titulo": "x"}')
+    assert runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--roteiro", str(ruim)]).exit_code == 1
+    r = runner.invoke(app, ["molde", "atualizar", str(m["id"]), "--campos", '{"nicho": "mar"}', "--json"])
+    assert json.loads(r.stdout)["nicho"] == "mar"

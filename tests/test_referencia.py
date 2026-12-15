@@ -39,7 +39,7 @@ def test_analise_sem_ia(video_ref, tmp_path):
     assert m["cortes_por_minuto"] == pytest.approx(30, abs=3)
     assert m["volume_lufs"] is not None and m["palavras_por_minuto"] == 240
     assert len(r["quadros"]) == 3 and (tmp_path / "q" / "quadro_00.jpg").exists()
-    assert any("Sem a chave do Claude" in a for a in r["avisos"])
+    assert any("estimada pelos números" in a for a in r["avisos"])
     molde = moldes.MoldeDados.model_validate(r["molde"])  # Molde válido
     assert molde.formato == "short" and molde.duracao_alvo_s == 10  # mínimo é 10 s
     assert molde.nome_canal == "Canal Exemplo" and molde.estilo_edicao == "dinamico"
@@ -48,6 +48,7 @@ def test_analise_sem_ia(video_ref, tmp_path):
     assert estilo.duracao_cena[0] == pytest.approx(1.4, abs=0.15) and estilo.personalizado
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_analise_com_ia(video_ref, tmp_path, monkeypatch):
     salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
     pedidos = {}

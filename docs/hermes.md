@@ -1,73 +1,71 @@
-# LampWorks + Hermes Agent
+# LampWorks + Hermes Agent (modo agente)
 
-O Hermes Agent (Nous Research) consegue operar o LampWorks sozinho pelo servidor MCP,
-inclusive por mensagens no Telegram e em tarefas agendadas.
+No modo agente (o padrão), o **Hermes é o agente**: com o modelo que você já ligou nele (ex.: Claude Opus),
+ele escolhe nichos, escreve ângulos, roteiros, títulos e descrições, olha vídeos de referência e decide quando
+postar. O **LampWorks é a ferramenta**: busca no YouTube, faz voz, imagens, edição, legenda, render, thumbnail,
+agenda e mostra o painel. O LampWorks **não chama nenhuma API de IA paga** nesse modo.
+
+| Tarefa | Quem faz |
+|---|---|
+| Escolher nicho, criar ângulos, escrever roteiro e metadados | Hermes (modelo dele) |
+| Olhar quadros de um vídeo de referência e montar o Molde | Hermes, com as medições do LampWorks |
+| Buscar vídeos virais, cota e cache | LampWorks (API grátis do YouTube) |
+| Voz, imagens, edição, legendas, render, thumbnail, checagem | LampWorks (Edge TTS, Pexels, FFmpeg) |
+| Agendar no YouTube, painel | LampWorks |
+| Rotina diária | Tarefa agendada do Hermes |
+
+O modelo da Anthropic escreve e enxerga imagens, mas não gera imagem, vídeo ou voz. Se o Hermes tiver uma
+ferramenta de imagem, ele pode mandar o arquivo de cada cena e da thumbnail (`cenas[].imagem`, `imagem_thumb`)
+e o LampWorks usa no lugar das fotos.
 
 ## Instalar
 
-1. Instale o Hermes Agent (veja o README do Hermes).
-2. Rode:
+1. Instale o Hermes Agent e ligue o modelo dele.
+2. Registre o LampWorks no Hermes:
    ```bash
    lampworks hermes instalar
    ```
-   Isso faz duas coisas:
-   - registra o servidor `lampworks` em `~/.hermes/config.yaml` (chave `mcp_servers`);
-   - copia as skills `cacar-ideias`, `produzir-video`, `agendar-fila` e `relatorio-diario`
-     para `~/.hermes/skills/lampworks/`.
+   Isso registra o servidor MCP `lampworks` em `~/.hermes/config.yaml` e copia 5 skills para
+   `~/.hermes/skills/lampworks/`: `cacar-ideias`, `produzir-video`, `agendar-fila`, `relatorio-diario`, `criar-molde`.
+   No app instalado (.exe, .dmg, AppImage), use o botão **Instalar no Hermes** em **Skills & MCP**.
+3. Abra uma conversa nova no Hermes (ou `/reload mcp`).
 
-   O `config.yaml` antigo fica salvo como `config.yaml.bak-lampworks`.
-3. Abra uma conversa nova no Hermes (ou use `/reload mcp`). As ferramentas do LampWorks aparecem.
+## O que pedir
 
-Para que o Hermes produza e envie vídeos mesmo com o app fechado, o próprio servidor MCP
-cuida da fila. Se o app estiver aberto, é ele que cuida, e os dois nunca pegam o mesmo vídeo.
+- "Cria um canal de curiosidades sobre animais, Shorts, postando às 18h."
+- "Aprende o estilo deste vídeo: /home/eu/Vídeos/referencia.mp4 e cria o Molde do canal Mundo Animal."
+- "Caça ideias para o Fatos Incríveis e guarda as 3 melhores."
+- "Produz 2 vídeos do canal Fatos Incríveis e agenda."
+- "Como estão os canais?"
+
+## Rotina diária (tarefas agendadas do Hermes)
+
+- "Todo dia às 7h, use a skill cacar-ideias no canal Fatos Incríveis, escolha as 2 melhores ideias, use a skill
+  produzir-video para cada uma e agende nos horários do Molde (pode postar sem me perguntar). Me mande o resumo
+  no Telegram."
+- "Toda manhã às 8h, rode a skill relatorio-diario e me mande no Telegram."
+
+Só escreva "pode postar sem me perguntar" se quiser que a tarefa agende sozinha. Sem isso, o Hermes pergunta
+antes de cada postagem.
 
 ## Um perfil por canal (opcional)
 
-Separa memória e chaves de cada canal:
-
-1. Crie o perfil:
 ```bash
 hermes profile create fatos-incriveis
 ```
-2. Instale o LampWorks nesse perfil:
 ```bash
 lampworks hermes instalar --perfil fatos-incriveis
 ```
-3. Use o perfil:
 ```bash
 hermes -p fatos-incriveis
 ```
 
-## Exemplos de tarefas agendadas (em linguagem natural)
-
-Peça ao Hermes, no terminal ou no Telegram:
-
-- "Todo dia às 7h, use a skill cacar-ideias no Molde Fatos Incríveis. Escolha os 3 melhores ângulos,
-  produza 3 vídeos e agende nos horários do Molde. Pode gastar até R$ 3 por dia. Me mande o resumo aqui."
-- "Toda manhã às 8h, rode a skill relatorio-diario e me mande no Telegram."
-- "Toda segunda às 9h, me mostre a fila de publicações da semana."
-
-O limite de gasto escrito na tarefa ("até R$ 3 por dia") é o que autoriza o Hermes a confirmar
-ações pagas sozinho. Sem limite escrito, ele deve perguntar antes.
-
 ## Controle pelo celular (Telegram)
 
-1. Configure o gateway do Hermes no Telegram (veja a documentação de mensagens do Hermes).
-2. Ligue o gateway:
-   ```bash
-   hermes gateway
-   ```
-3. Mande mensagens como:
-   - "produz 2 vídeos do canal Fatos Incríveis"
-     (ele mostra o custo, você responde "sim", e ele avisa quando ficarem prontos)
-   - "agenda os vídeos prontos"
-   - "como estão os canais?"
+Configure o gateway do Hermes no Telegram e ligue com `hermes gateway`. Depois é só mandar mensagens como as
+de cima.
 
-## Sem o Hermes
+## Outros agentes
 
-O mesmo servidor funciona no Claude Code, Codex, OpenCode e Antigravity. O comando é
-`lampworks mcp`, por stdio. Exemplo para o Claude Code:
-
-```bash
-claude mcp add lampworks -- lampworks mcp
-```
+O mesmo servidor funciona no Claude Code, Codex, OpenCode e Antigravity: `lampworks mcp` (stdio).
+Ex.: `claude mcp add lampworks -- lampworks mcp`.

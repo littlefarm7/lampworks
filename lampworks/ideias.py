@@ -251,6 +251,43 @@ async def gerar_angulos(video_id: str, quantidade: int = 5) -> list[Angulo]:
     return novos
 
 
+def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:
+    """Para o agente (Hermes) escrever os ângulos ele mesmo, sem API paga."""
+    with sessao() as s:
+        video = s.get(VideoYT, video_id)
+        canal = s.get(CanalYT, video.canal_id) if video else None
+    if video is None:
+        raise ValueError("Vídeo não encontrado. Cace o nicho de novo.")
+    return {
+        "video": {"id": video.id, "titulo": video.titulo, "canal": canal.titulo if canal else "",
+                  "views": video.views, "multiplicador": round(video.multiplicador, 1),
+                  "formato": "short" if 0 < video.duracao_s <= LIMITE_SHORT_S else "longo",
+                  "url": f"https://www.youtube.com/watch?v={video.id}"},
+        "papel": SISTEMA_ANGULOS, "quantidade": quantidade,
+        "formato": AngulosIA.model_json_schema(),
+        "depois": "Envie com salvar_angulos(video_id, angulos). Depois guarde a melhor com guardar_ideia.",
+    }
+
+
+def salvar_angulos(video_id: str, angulos: list[dict]) -> list[Angulo]:
+    """Grava ângulos escritos pelo agente (sem custo de IA no LampWorks)."""
+    with sessao() as s:
+        if s.get(VideoYT, video_id) is None:
+            raise ValueError("Vídeo não encontrado. Cace o nicho de novo.")
+    validos = [AnguloIA.model_validate(a) for a in angulos]
+    novos = [Angulo(video_id=video_id, titulo=a.titulo.strip()[:200], gancho=a.gancho.strip()[:300],
+                    porque=a.porque.strip()[:300]) for a in validos if a.titulo.strip()]
+    if not novos:
+        raise ValueError("Nenhum ângulo válido (cada um precisa de titulo, gancho e porque).")
+    with sessao() as s:
+        for a in novos:
+            s.add(a)
+        s.commit()
+        for a in novos:
+            s.refresh(a)
+    return novos
+
+
 def guardar_ideia(angulo_id: int) -> Ideia:
     """'Mandar para produção': guarda a ideia para virar vídeo (Moldes, Fase 3)."""
     with sessao() as s:

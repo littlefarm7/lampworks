@@ -1,4 +1,4 @@
 <button type="button" class="botao pequeno" hx-post="/ideias/angulos/{{ v.id }}" hx-target="#angulos-{{ v.id }}"
-        hx-indicator="#ind-{{ v.id }}" hx-disabled-elt="this"{% if not tem_ia %} disabled title="Cole a chave do Claude em Configurações"{% endif %}>
+        hx-indicator="#ind-{{ v.id }}" hx-disabled-elt="this"{% if not tem_ia %} disabled title="{{ 'Modo agente: peça ao Hermes para criar os ângulos' if modo_ia() == 'agente' else 'Cole a chave do Claude em Configurações' }}"{% endif %}>
   {{ icone('raio') }} Gerar ângulos</button>
 <span id="ind-{{ v.id }}" class="htmx-indicator carregando">Pensando…</span>

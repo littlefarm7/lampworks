@@ -9,7 +9,14 @@
 
 <section class="cartao">
   <h3>Piloto automático</h3>
-  <p class="sub">Com o app aberto, no horário escolhido: caça ideias no nicho, cria um ângulo novo para cada vídeo viral ainda não usado, produz e agenda nos horários do Molde. <strong>Gasta dinheiro de IA todo dia</strong> enquanto estiver ligado.</p>
+  <p class="sub">{% if modo_ia() != 'agente' %}Com o app aberto, no horário escolhido: caça ideias no nicho, cria um ângulo novo para cada vídeo viral ainda não usado, produz e agenda nos horários do Molde. <strong>Gasta dinheiro de IA todo dia</strong> enquanto estiver ligado.{% endif %}</p>
+  {% if modo_ia() == 'agente' %}
+  <div class="cartao info">{{ icone('agente') }}<div><p><strong>Modo agente:</strong> a rotina diária é uma tarefa agendada do Hermes, sem gastar crédito de API do LampWorks. Peça ao Hermes, por exemplo:</p>
+    <ul>
+      <li>"Todo dia às 7h, use a skill cacar-ideias no canal X, escolha as 2 melhores ideias, use a skill produzir-video e agende nos horários do Molde. Me mande o resumo no Telegram."</li>
+      <li>"Toda manhã às 8h, rode a skill relatorio-diario e me mande no Telegram."</li>
+    </ul></div></div>
+  {% else %}
   {% if not tem_ia %}<div class="aviso alerta">O piloto precisa da chave do Claude. <a href="/configuracoes">Configurações</a></div>{% endif %}
   {% if pilotos %}
   <div class="grade-pilotos">
@@ -33,6 +40,7 @@
     {% endfor %}
   </div>
   {% else %}<p class="sub">Crie um Molde primeiro.</p>{% endif %}
+  {% endif %}
 </section>
 
 <section class="grade">

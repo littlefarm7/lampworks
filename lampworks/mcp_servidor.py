@@ -22,12 +22,14 @@ from mcp.types import ToolAnnotations
 from lampworks import __version__
 
 INSTRUCOES = (
-    "Este servidor opera o LampWorks: caça ideias virais no YouTube, cria Moldes de canal, produz vídeos "
-    "com IA e agenda no YouTube. Fluxo típico: cacar_ideias -> gerar_angulos -> guardar_ideia (com molde_id) "
-    "-> produzir_videos -> ver_video (até status 'pronto') -> agendar_video. "
-    "Ações que custam dinheiro ou publicam algo exigem confirmado=true: chame antes sem confirmar, mostre "
-    "à pessoa o custo ou o que será publicado e só confirme depois do 'sim' dela. "
-    "Nunca peça senhas, chaves de API ou códigos do Google no chat."
+    "O LampWorks é a sua ferramenta para canais faceless do YouTube. VOCÊ (o agente) pensa e escreve: escolhe "
+    "nichos, cria ângulos, escreve roteiros e títulos. O LampWorks executa de graça: busca no YouTube, voz, imagens, "
+    "edição, render, thumbnail, agendamento e painel. No modo agente (padrão) ele nunca chama IA paga. "
+    "Fluxo: cacar_ideias -> instrucoes_angulos -> (você escreve) salvar_angulos -> guardar_ideia(molde_id) -> "
+    "instrucoes_roteiro -> (você escreve o roteiro e os metadados) produzir_com_roteiro -> ver_video até 'pronto' "
+    "-> agendar_video. Para criar um Molde a partir de um vídeo: analisar_video_referencia -> (você olha os quadros) "
+    "criar_molde_da_analise. Ações públicas (agendar, reagendar) exigem confirmado=true: mostre à pessoa e só "
+    "confirme depois do 'sim' dela. Nunca peça senhas, chaves de API ou códigos do Google no chat."
 )
 
 LEITURA = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -80,7 +82,9 @@ def criar_servidor() -> MCPServer:
         from lampworks.producao import fila
         from lampworks.provedores.chaves import estado_chaves
 
-        return {"versao": __version__, "pasta_dados": str(pasta_dados()),
+        from lampworks.provedores import texto
+
+        return {"versao": __version__, "modo_ia": texto.modo_ia(), "pasta_dados": str(pasta_dados()),
                 "chaves": {c["nome"]: c["configurada"] for c in estado_chaves()},
                 "cota_youtube": cota.uso_hoje(), "fila_producao": fila.resumo(), "fila_upload": upload.resumo()}
 
@@ -109,6 +113,8 @@ def criar_servidor() -> MCPServer:
         salvos = ideias.angulos_salvos(video_id)
         if salvos and not novos:
             return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque} for a in salvos]}
+        if texto.modo_ia() == "agente":
+            return {"erro": "Modo agente: escreva você os ângulos. Use instrucoes_angulos e depois salvar_angulos."}
         if not confirmado:
             return _confirmar("gerar 5 ângulos com IA", custo_estimado_brl=0.01, video_id=video_id)
         try:
@@ -117,6 +123,32 @@ def criar_servidor() -> MCPServer:
             return {"erro": str(e)}
         return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque}
                             for a in ideias.angulos_salvos(video_id)]}
+
+    @srv.tool(description="Modo agente: dados do vídeo viral, regras e formato para VOCÊ escrever ângulos novos "
+                          "(sem copiar). Depois envie com salvar_angulos.", annotations=LEITURA)
+    def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:
+        from lampworks import ideias
+
+        try:
+            return ideias.instrucoes_angulos(video_id, quantidade)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Grava os ângulos que VOCÊ escreveu para um vídeo viral. angulos: lista de "
+                          "{titulo, gancho, porque}. Grátis.", annotations=ESCRITA)
+    def salvar_angulos(video_id: str, angulos: list[dict]) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import ideias
+
+        try:
+            novos = ideias.salvar_angulos(video_id, angulos)
+        except ValidationError as e:
+            return {"erro": "Ângulo inválido: cada um precisa de titulo, gancho e porque. " + str(e.errors()[:2])}
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"angulos": [{"id": a.id, "titulo": a.titulo} for a in novos],
+                "depois": "Guarde a melhor com guardar_ideia(angulo_id, molde_id)."}
 
     @srv.tool(description="Guarda um ângulo como ideia para produção. Com molde_id, já liga a ideia ao Molde "
                           "(fica 'pronta' para produzir).", annotations=ESCRITA)
@@ -177,6 +209,57 @@ def criar_servidor() -> MCPServer:
             return {"erro": "; ".join(moldes.erros_legiveis(e))}
         return {"id": m.id, "nome_canal": m.nome}
 
+    @srv.tool(description="Muda campos de um Molde. campos: só o que muda, ex.: {\"nicho\": \"espaço\", "
+                          "\"voz\": {\"velocidade\": 1.1}}. Veja os campos em ver_molde.", annotations=ESCRITA)
+    def atualizar_molde(molde_id: int, campos: dict) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import moldes
+
+        try:
+            m = moldes.atualizar_campos(molde_id, campos)
+        except ValidationError as e:
+            return {"erro": "; ".join(moldes.erros_legiveis(e))}
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"id": m.id, **moldes.exportar(m.id)}
+
+    @srv.tool(description="Analisa um vídeo de referência (arquivo local): cortes, ritmo, volume, cores, narração e "
+                          "1 quadro por cena. Devolve os caminhos dos quadros para VOCÊ olhar e decidir o estilo. "
+                          "Depois use criar_molde_da_analise. Pode levar alguns minutos.", annotations=ESCRITA)
+    async def analisar_video_referencia(caminho: str) -> dict:
+        from lampworks import referencia
+
+        arquivo = Path(caminho).expanduser()
+        if not arquivo.is_file():
+            return {"erro": "Vídeo não encontrado nesse caminho."}
+        try:
+            aid = await anyio.to_thread.run_sync(lambda: referencia.iniciar(arquivo, em_segundo_plano=False))
+        except ValueError as e:
+            return {"erro": str(e)}
+        return referencia.para_agente(aid)
+
+    @srv.tool(description="Cria o Molde a partir de uma análise de vídeo, com os campos que VOCÊ decidiu "
+                          "(ex.: {\"nome_canal\": \"...\", \"nicho\": \"...\", \"estilo_edicao\": \"neon\"}). "
+                          "usar_estilo_aprendido=true cria também um estilo novo com o ritmo e as cores do vídeo.",
+              annotations=ESCRITA)
+    def criar_molde_da_analise(analise_id: int, campos: dict | None = None, usar_estilo_aprendido: bool = True) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import moldes, referencia
+
+        res = referencia.resultado(analise_id)
+        if res is None:
+            return {"erro": "Análise não encontrada ou ainda não terminou."}
+        try:
+            dados = moldes.mesclar_campos(moldes.MoldeDados.model_validate(res["molde"]), campos or {})
+            m = referencia.salvar_molde(analise_id, dados, usar_estilo_aprendido)
+        except ValidationError as e:
+            return {"erro": "; ".join(moldes.erros_legiveis(e))}
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"id": m.id, **moldes.exportar(m.id)}
+
     @srv.tool(description="Lista os 14 estilos de edição e os aprendidos com vídeos de referência.", annotations=LEITURA)
     def listar_estilos() -> list[dict]:
         from lampworks import estilos
@@ -201,11 +284,16 @@ def criar_servidor() -> MCPServer:
         from lampworks.db import Ideia, sessao
         from lampworks.producao import fila
 
+        from lampworks.provedores import texto
+
         temas = [t for t in (temas or []) if t.strip()]
         ideia_ids = ideia_ids or []
         pagos = len(temas) + len(ideia_ids)
         if not demo and pagos == 0:
             return {"erro": "Informe ideia_ids, temas (com molde_id) ou demo=true."}
+        if pagos and texto.modo_ia() == "agente":
+            return {"erro": "Modo agente: escreva você o roteiro. Use instrucoes_roteiro e depois produzir_com_roteiro "
+                            "(com ideia_id, se vier de uma ideia guardada)."}
         if pagos and not confirmado:
             return _confirmar(f"produzir {pagos} vídeo(s) com IA", **fila.estimar_custo(pagos, molde_id))
         criados = []
@@ -229,6 +317,56 @@ def criar_servidor() -> MCPServer:
         return {"videos": [_producao(p) for p in criados],
                 "observacao": "Produzindo neste processo." if ligou else
                 "Na fila; o app aberto (ou 'lampworks fila rodar') vai produzir."}
+
+    @srv.tool(description="Modo agente: regras do Molde, tamanho certo (cenas e palavras), checklist de revisão e o "
+                          "formato JSON do roteiro e dos metadados, para VOCÊ escrever. Com ideia_id, usa o tema e o "
+                          "gancho da ideia guardada.", annotations=LEITURA)
+    def instrucoes_roteiro(molde_id: int, tema: str = "", ideia_id: int | None = None) -> dict:
+        from lampworks import moldes
+        from lampworks.db import Ideia, sessao
+        from lampworks.producao import roteiro
+
+        m = moldes.obter(molde_id)
+        if m is None:
+            return {"erro": "Molde não encontrado."}
+        gancho = ""
+        if ideia_id is not None:
+            with sessao() as s:
+                ideia = s.get(Ideia, ideia_id)
+            if ideia is None:
+                return {"erro": "Ideia não encontrada."}
+            tema, gancho = tema or ideia.titulo, ideia.gancho
+        if not tema:
+            return {"erro": "Informe o tema ou ideia_id."}
+        return {"molde_id": molde_id, "ideia_id": ideia_id, **roteiro.instrucoes(moldes.dados_de(m), tema, gancho),
+                "depois": "Envie com produzir_com_roteiro(molde_id, roteiro, metadados, ideia_id)."}
+
+    @srv.tool(description="Produz um vídeo com o roteiro (e os metadados) que VOCÊ escreveu, no formato de "
+                          "instrucoes_roteiro. O LampWorks faz voz, imagens, edição, legenda, render, thumbnail e "
+                          "checagem. Não chama IA paga. Opcional: cenas[].imagem e roteiro.imagem_thumb com caminhos de "
+                          "imagens que você gerou. idioma: para canal irmão (ex.: en). Acompanhe com ver_video.",
+              annotations=ESCRITA)
+    def produzir_com_roteiro(molde_id: int, roteiro: dict, metadados: dict | None = None,
+                             ideia_id: int | None = None, idioma: str | None = None) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import producao, trabalhos
+        from lampworks.producao import roteiro as mod_roteiro
+
+        try:
+            rot = mod_roteiro.Roteiro.model_validate(roteiro)
+            meta = mod_roteiro.Metadados.model_validate(metadados) if metadados else None
+        except ValidationError as e:
+            erros = "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:5])
+            return {"erro": f"Formato inválido ({erros}). Veja formato_roteiro em instrucoes_roteiro."}
+        try:
+            p = producao.criar(molde_id, ideia_id=ideia_id, idioma=idioma, roteiro_pronto=rot, metadados_prontos=meta)
+        except ValueError as e:
+            return {"erro": str(e)}
+        ligou = trabalhos.iniciar_tudo()
+        return {"video": _producao(p), "observacao": "Produzindo neste processo." if ligou else
+                "Na fila; o app aberto (ou 'lampworks fila rodar') vai produzir.",
+                "depois": "Acompanhe com ver_video(id) até status 'pronto' e depois agendar_video."}
 
     @srv.tool(description="Mostra a fila de produção (os vídeos mais recentes primeiro).", annotations=LEITURA)
     def listar_fila_producao(limite: int = 30) -> dict:

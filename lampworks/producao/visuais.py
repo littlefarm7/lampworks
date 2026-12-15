@@ -112,6 +112,12 @@ async def _ia(descricao: str, estilo: EstiloPacote, vertical: bool, cliente) -> 
     return Visual(destino, "ia", "Imagem gerada por IA", usd * cotacao_dolar())
 
 
+def do_agente(origem: Path, destino: Path) -> Visual:
+    """Imagem que o agente (Hermes) gerou com a ferramenta dele."""
+    _salvar_jpeg(origem.read_bytes(), destino)
+    return Visual(destino, "agente", "Imagem fornecida pelo agente")
+
+
 async def obter(cena, estilo: EstiloPacote, largura: int, altura: int, indice: int,
                 destino: Path, usados: set, cliente: httpx.AsyncClient,
                 posicao_legenda: str = "centro") -> Visual:

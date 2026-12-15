@@ -43,6 +43,7 @@ def test_configurar_valida():
     assert not piloto.obter(m.id).ativo
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_rodada_completa_caca_produz_e_agenda(ambiente, monkeypatch):
     m = ambiente
     p = piloto.configurar(m.id, ativo=True, hora="07:30", videos_por_dia=2)
@@ -63,6 +64,7 @@ def test_rodada_completa_caca_produz_e_agenda(ambiente, monkeypatch):
     assert "Nenhum" in piloto.obter(m.id).ultimo_resultado
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_sem_canal_fica_pronto_e_avisa(ambiente):
     m = ambiente
     piloto.configurar(m.id, nicho="animais", videos_por_dia=1)
@@ -73,6 +75,7 @@ def test_sem_canal_fica_pronto_e_avisa(ambiente):
     assert p.status == "pronto" and "não agendou" in p.etapa
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_agendador_registra_tarefas(ambiente, monkeypatch):
     monkeypatch.delenv("LAMPWORKS_SEM_FILA")
     m = ambiente

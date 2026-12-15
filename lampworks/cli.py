@@ -175,14 +175,30 @@ def cacar(
 def angulos(
     video_id: str = typer.Argument(..., help="ID do vídeo (da saída de 'lampworks cacar')."),
     novos: bool = typer.Option(False, "--novos", help="Gerar mais 5 mesmo se já existirem."),
+    arquivo: Optional[str] = typer.Option(None, "--arquivo", help="Modo agente: JSON com os ângulos escritos pelo agente."),
+    instrucoes: bool = typer.Option(False, "--instrucoes", help="Modo agente: mostra os dados e o formato para escrever."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
 ):
-    """Cria 5 ideias novas inspiradas num vídeo viral (usa a IA de texto; custa centavos)."""
+    """Ângulos novos para um vídeo viral (modo agente: o agente escreve; modo API: o Claude cria)."""
+    from pathlib import Path
+
     from lampworks import ideias
     from lampworks.provedores import texto
 
+    if instrucoes:
+        try:
+            _imprimir(ideias.instrucoes_angulos(video_id), True, "")
+        except ValueError as e:
+            _falhar(str(e), json_)
+        return
+    if arquivo:
+        try:
+            bruto = json.loads(Path(arquivo).expanduser().read_text(encoding="utf-8"))
+            ideias.salvar_angulos(video_id, bruto["angulos"] if isinstance(bruto, dict) else bruto)
+        except Exception as e:
+            _falhar(f"Ângulos inválidos: {e}", json_)
     lista = ideias.angulos_salvos(video_id)
-    if novos or not lista:
+    if not arquivo and (novos or not lista):
         try:
             asyncio.run(ideias.gerar_angulos(video_id))
         except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
@@ -297,6 +313,52 @@ def molde_criar(
     _imprimir(_resumo_molde(m), json_, f"Molde criado: [{m.id}] {m.nome}")
 
 
+@molde_app.command("atualizar")
+def molde_atualizar(
+    molde_id: int = typer.Argument(...),
+    campos: str = typer.Option(..., "--campos", help='JSON só com o que muda, ex.: \'{"nicho": "espaço"}\''),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Muda campos de um Molde (o resto fica igual)."""
+    from pydantic import ValidationError
+
+    from lampworks import moldes
+
+    try:
+        m = moldes.atualizar_campos(molde_id, json.loads(campos))
+    except ValidationError as e:
+        _falhar("; ".join(moldes.erros_legiveis(e)), json_)
+    except (ValueError, json.JSONDecodeError) as e:
+        _falhar(str(e), json_)
+    _imprimir(_resumo_molde(m), json_, f"Molde [{m.id}] atualizado.")
+
+
+@app.command("instrucoes")
+def instrucoes_roteiro(
+    molde: int = typer.Option(..., "--molde", help="ID do Molde."),
+    tema: str = typer.Option("", "--tema", help="Tema do vídeo."),
+    ideia: Optional[int] = typer.Option(None, "--ideia", help="ID de uma ideia guardada (usa tema e gancho dela)."),
+):
+    """Modo agente: regras do Molde e formato JSON para o agente escrever o roteiro e os metadados."""
+    from lampworks import moldes
+    from lampworks.db import Ideia, sessao
+    from lampworks.producao import roteiro
+
+    m = moldes.obter(molde)
+    if m is None:
+        _falhar("Molde não encontrado.", True)
+    gancho = ""
+    if ideia is not None:
+        with sessao() as s:
+            obj = s.get(Ideia, ideia)
+        if obj is None:
+            _falhar("Ideia não encontrada.", True)
+        tema, gancho = tema or obj.titulo, obj.gancho
+    if not tema:
+        _falhar("Informe --tema ou --ideia.", True, 2)
+    _imprimir(roteiro.instrucoes(moldes.dados_de(m), tema, gancho), True, "")
+
+
 @molde_app.command("ver")
 def molde_ver(molde_id: int = typer.Argument(...)):
     """Mostra o Molde completo em JSON."""
@@ -369,6 +431,8 @@ def produzir(
     molde: Optional[int] = typer.Option(None, "--molde", help="Molde para os temas."),
     tema: Optional[list[str]] = typer.Option(None, "--tema", help="Tema livre (pode repetir)."),
     demo: bool = typer.Option(False, "--demo", help="Vídeo de demonstração, sem gastar nada."),
+    roteiro_arq: Optional[str] = typer.Option(None, "--roteiro", help="Modo agente: arquivo JSON com o roteiro escrito pelo agente."),
+    metadados_arq: Optional[str] = typer.Option(None, "--metadados", help="Modo agente: arquivo JSON com títulos, descrição e tags."),
     agora_: bool = typer.Option(False, "--agora", help="Produzir já, neste terminal, e esperar terminar."),
     qualidade: str = typer.Option("final", help="final (1080p), rapida (540p) ou teste."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
@@ -379,6 +443,29 @@ def produzir(
     from lampworks.producao import fila
 
     criados = []
+    if roteiro_arq:
+        from pathlib import Path
+
+        from pydantic import ValidationError
+
+        from lampworks.producao import roteiro as mod_roteiro
+
+        if molde is None and not ideia:
+            _falhar("Informe --molde (ou --ideia).", json_, 2)
+        try:
+            rot = mod_roteiro.Roteiro.model_validate_json(Path(roteiro_arq).expanduser().read_text(encoding="utf-8"))
+            meta = (mod_roteiro.Metadados.model_validate_json(Path(metadados_arq).expanduser().read_text(encoding="utf-8"))
+                    if metadados_arq else None)
+            ideia_id = ideia[0] if ideia else None
+            alvo = molde
+            if alvo is None:
+                with sessao() as s:
+                    obj = s.get(Ideia, ideia_id)
+                alvo = obj.molde_id if obj else None
+            criados.append(producao.criar(alvo, ideia_id=ideia_id, roteiro_pronto=rot, metadados_prontos=meta))
+        except (ValidationError, OSError, ValueError) as e:
+            _falhar(f"Roteiro inválido: {e}", json_)
+        ideia, tema, demo = None, None, False
     try:
         for i in ideia or []:
             with sessao() as s:

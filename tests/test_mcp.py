@@ -29,6 +29,7 @@ def test_ferramentas_em_portugues():
     assert next(t for t in tools if t.name == "painel").annotations.read_only_hint
 
 
+@pytest.mark.usefixtures("modo_api")
 def test_acoes_pagas_pedem_confirmacao():
     salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
     m = chamar("criar_molde", nome_canal="Canal", nicho="curiosidades")
@@ -82,7 +83,20 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
                     return json.loads(r.content[0].text)
 
                 m = await usar("criar_molde", nome_canal="Fatos Incríveis", nicho="curiosidades", duracao_alvo_s=20)
-                v = (await usar("produzir_videos", molde_id=m["id"], demo=True))["videos"][0]
+                status = await usar("status_do_app")
+                assert status["modo_ia"] == "agente"
+                inst = await usar("instrucoes_roteiro", molde_id=m["id"], tema="Polvos têm três corações")
+                assert "cenas" in json.dumps(inst["formato_roteiro"])
+                # o agente (Hermes) escreve o roteiro e os metadados
+                roteiro = {"titulo": "Polvos têm três corações", "texto_thumb": "3 CORAÇÕES",
+                           "cenas": [{"narracao": f"Fato número {k} sobre o polvo.", "visual": "polvo",
+                                      "busca_banco": "octopus", "texto_tela": f"Fato {k}", "duracao_s": 3}
+                                     for k in range(3)]}
+                metadados = {"titulos": ["Polvos têm três corações", "B", "C"], "descricao": "Escrito pelo Hermes.",
+                             "tags": ["polvo"], "hashtags": ["#curiosidades"], "texto_thumb": "3 CORAÇÕES"}
+                ruim = await usar("produzir_com_roteiro", molde_id=m["id"], roteiro={"titulo": "x"})
+                assert "Formato inválido" in ruim["erro"]
+                v = (await usar("produzir_com_roteiro", molde_id=m["id"], roteiro=roteiro, metadados=metadados))["video"]
                 fim = time.time() + 180
                 while time.time() < fim:
                     estado = await usar("ver_video", video_id=v["id"])
@@ -91,6 +105,7 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
                     await asyncio.sleep(1)
                 assert estado["status"] == "pronto", estado
                 assert estado["checagem"]["ok"] and estado["arquivo_video"].endswith("video.mp4")
+                assert estado["custo_brl"] == 0 and "Escrito pelo Hermes" in estado["metadados"]["descricao"]
 
                 # canal conectado (o login do Google é feito pela pessoa no app)
                 from lampworks.db import Canal, sessao as sessao_db
@@ -105,3 +120,17 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
                 assert fila["publicacoes"][0]["titulo"] == "Polvos têm três corações"
 
     asyncio.run(roteiro_do_agente())
+
+
+def test_modo_agente_guia_para_as_ferramentas_certas():
+    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")  # mesmo com chave, não usa
+    m = chamar("criar_molde", nome_canal="Canal", nicho="curiosidades")
+    r = chamar("produzir_videos", molde_id=m["id"], temas=["Polvos"])
+    assert "produzir_com_roteiro" in r["erro"]
+    assert "salvar_angulos" in chamar("gerar_angulos", video_id="x")["erro"]
+    r = chamar("atualizar_molde", molde_id=m["id"], campos={"nicho": "espaço", "voz": {"velocidade": 1.1}})
+    assert r["nicho"] == "espaço" and r["voz"]["velocidade"] == 1.1
+    assert "estilo" in chamar("atualizar_molde", molde_id=m["id"], campos={"estilo_edicao": "x"})["erro"]
+    i = chamar("instrucoes_roteiro", molde_id=m["id"], tema="Polvos")
+    assert i["plano"]["cenas"] > 0 and "regras" in i
+    assert "tarefa agendada do Hermes" in chamar("configurar_piloto", molde_id=m["id"], ativo=True, confirmado=True)["erro"]

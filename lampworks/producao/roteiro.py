@@ -26,12 +26,15 @@ class CenaRoteiro(BaseModel):
     texto_tela: str = Field(description="Texto curto que aparece na tela (pode ser vazio)")
     duracao_s: float = Field(description="Duração aproximada da cena em segundos")
     capitulo: str = Field(default="", description="Nome do capítulo se esta cena abre um capítulo (vídeo longo)")
+    imagem: str = Field(default="", description="Opcional: caminho de uma imagem local para esta cena "
+                                                 "(se o agente gerou a imagem com ferramenta própria)")
 
 
 class Roteiro(BaseModel):
     titulo: str
     texto_thumb: str = Field(description="Texto da thumbnail, poucas palavras, em caixa alta")
     cenas: list[CenaRoteiro]
+    imagem_thumb: str = Field(default="", description="Opcional: caminho de uma imagem local para o fundo da thumbnail")
 
 
 class Revisao(BaseModel):
@@ -188,6 +191,40 @@ def capitulos(cenas: list[CenaRoteiro], inicios: list[float]) -> str:
         s = int(s)
         return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60}:{s % 60:02d}"
     return "\n".join(f"{fmt(t)} {nome}" for t, nome in marcas)
+
+
+# ---------- Modo agente: quem escreve é o agente (Hermes) ----------
+
+def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
+    """Tudo o que o agente precisa para escrever o roteiro e os metadados do jeito certo."""
+    lista_revisao = [
+        "O gancho prende nos 3 primeiros segundos?" if molde.estrutura.gancho_3s else "",
+        "Tem enrolação, repetição ou frase que não acrescenta nada? Corte.",
+        "As frases são curtas (até 20 palavras)?",
+        "O final prende (loop ou chamada para ação, conforme as regras)?",
+        "Tem fato duvidoso ou número sem certeza? Tire.",
+    ]
+    return {
+        "tema": tema, "gancho_sugerido": gancho, "papel": SISTEMA_ROTEIRO,
+        "regras": _regras(molde), "plano": plano(molde),
+        "revise_antes_de_enviar": [x for x in lista_revisao if x],
+        "metadados": (f"Escreva 3 títulos (até 70 caracteres), descrição de 2 a 4 parágrafos curtos (sem capítulos), "
+                      f"10 a 15 tags e 3 a 5 hashtags{' (inclua #shorts)' if molde.formato == 'short' else ''}. "
+                      f"texto_thumb com no máximo {molde.thumbnail.max_palavras} palavras. Idioma: "
+                      f"{IDIOMAS.get(molde.idioma, molde.idioma)}."),
+        "formato_roteiro": Roteiro.model_json_schema(),
+        "formato_metadados": Metadados.model_json_schema(),
+        "imagens": ("Opcional: se você gerar imagens com uma ferramenta sua, ponha o caminho do arquivo em "
+                    "cenas[].imagem e roteiro.imagem_thumb. Sem isso, o LampWorks usa fotos grátis ou cenas desenhadas."),
+    }
+
+
+def metadados_basicos(molde: MoldeDados, rot: Roteiro) -> Metadados:
+    """Quando o agente não manda metadados: o básico a partir do roteiro."""
+    narr = " ".join(c.narracao for c in rot.cenas)
+    palavras_nicho = [w.strip(",.") for w in (molde.nicho or "").split() if len(w) > 3]
+    return Metadados(titulos=[rot.titulo], descricao=narr[:600], tags=palavras_nicho[:10] or [rot.titulo[:30]],
+                     hashtags=["#shorts"] if molde.formato == "short" else [], texto_thumb=rot.texto_thumb)
 
 
 # ---------- Modo demo (sem nenhuma chave) ----------

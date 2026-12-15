@@ -5,6 +5,19 @@ servidor MCP (`lampworks mcp`, stdio). Com o servidor MCP, prefira as ferramenta
 devolvem `precisa_confirmar` nas ações pagas ou públicas (mostre à pessoa e só confirme com o "sim" dela).
 Na CLI, use sempre `--json`.
 
+## Modo agente (padrão): você pensa, o LampWorks executa
+
+No modo agente, o LampWorks **não chama IA paga**. Você escolhe nichos, escreve ângulos, roteiros e metadados;
+o LampWorks busca no YouTube, faz voz, imagens, edição, render, thumbnail, agenda e mostra o painel.
+
+- Ideias: `cacar_ideias` → `instrucoes_angulos` → (você escreve) `salvar_angulos` → `guardar_ideia(angulo_id, molde_id)`
+- Vídeo: `instrucoes_roteiro` → (você escreve roteiro + metadados) `produzir_com_roteiro` → `ver_video` → `agendar_video`
+- Molde por vídeo de referência: `analisar_video_referencia` → (você olha os quadros) `criar_molde_da_analise`
+- Ajustes: `atualizar_molde(molde_id, campos)`
+- Rotina diária: tarefa agendada do seu agente (o piloto automático do app é só do modo API).
+- Na CLI: `lampworks instrucoes`, `lampworks produzir --roteiro`, `lampworks angulos --instrucoes/--arquivo`,
+  `lampworks molde atualizar`. Skills prontas em `skills/` (veja `docs/hermes.md`).
+
 ## Regras
 
 1. **Nunca peça chaves ou senhas no chat.** O usuário cola as chaves na tela Configurações
@@ -12,8 +25,8 @@ Na CLI, use sempre `--json`.
    numa janela do navegador.
 2. **Nunca mostre o valor de uma chave.** Use só `lampworks chaves listar --json`, que devolve
    `configurada` e uma máscara.
-3. **Pergunte antes** de qualquer ação que gaste dinheiro (gerar vídeo com IA paga) ou publique
-   algo (postar no YouTube).
+3. **Pergunte antes** de qualquer ação que publique algo (postar no YouTube) ou, no modo API,
+   que gaste dinheiro (IA paga).
 4. **Sem cópia:** vídeos virais servem só de inspiração de tema e ângulo.
 
 ## Passo a passo
@@ -97,6 +110,7 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
 - Fase 6: `painel.py` (Analytics, receitas, custos), `piloto.py` (piloto + APScheduler), `mcp_servidor.py`
   (ferramentas MCP), `hermes.py` (instalador), `trabalhos.py` (um só processo cuida das filas).
   Toda função nova precisa existir nas 3 portas: tela, CLI e MCP.
+- Modo agente: `provedores/texto.modo_ia()`; testes que usam a API marcam `@pytest.mark.usefixtures("modo_api")`.
 - Tabelas novas e colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
   Coluna nova precisa ser opcional ou ter valor padrão.
 - IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.

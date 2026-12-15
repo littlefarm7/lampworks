@@ -59,6 +59,9 @@ def configurar(molde_id: int, ativo: bool | None = None, hora: str | None = None
             dados = moldes.dados_de(moldes.obter(molde_id))
             if not (p.nicho or dados.nicho):
                 raise ErroPiloto("Defina o nicho (no piloto ou no Molde) antes de ligar.")
+            if texto.modo_ia() == "agente":
+                raise ErroPiloto("No modo agente, a rotina diária é uma tarefa agendada do Hermes "
+                                 "(ex.: 'todo dia às 7h, use a skill produzir-video no canal X'). Veja docs/hermes.md.")
             if texto.provedor_disponivel() is None:
                 raise ErroPiloto("O piloto precisa da chave do Claude.")
         s.add(p)

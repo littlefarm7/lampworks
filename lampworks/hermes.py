@@ -16,7 +16,7 @@ from pathlib import Path
 
 from lampworks.config import pasta_dados
 
-SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario")
+SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", "criar-molde")
 
 
 class ErroHermes(Exception):
@@ -94,3 +94,15 @@ def instalar(perfil: str | None = None, copiar_skills: bool = True) -> dict:
             copiadas.append(nome)
     return {"config": str(config), "comando": " ".join([comando, *args[:-1]]).strip() or comando,
             "skills": copiadas, "pasta_skills": str(home / "skills" / "lampworks"), "perfil": perfil}
+
+
+def instalado(perfil: str | None = None) -> bool:
+    """O servidor MCP do LampWorks já está registrado no Hermes?"""
+    config = home_hermes(perfil) / "config.yaml"
+    try:
+        from ruamel.yaml import YAML
+
+        dados = YAML(typ="safe").load(config.read_text(encoding="utf-8")) or {}
+        return "lampworks" in (dados.get("mcp_servers") or {})
+    except Exception:
+        return False

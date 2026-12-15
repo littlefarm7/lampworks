@@ -83,6 +83,7 @@ def create_app() -> FastAPI:
     templates.env.filters["compacto"] = _compacto
     templates.env.filters["data_local"] = _data_local
     templates.env.globals.update(menu=MENU, versao=__version__)
+    templates.env.globals["modo_ia"] = texto.modo_ia
 
     obter_engine()  # cria o banco na primeira vez
 
@@ -91,9 +92,14 @@ def create_app() -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
+        from lampworks import hermes
+
         chaves = {c["nome"]: c for c in estado_chaves()}
+        primeiro = (("Conectar o LampWorks ao Hermes (Skills & MCP)", hermes.instalado())
+                    if texto.modo_ia() == "agente" else
+                    ("Colar a chave do Claude", chaves["ANTHROPIC_API_KEY"]["configurada"]))
         passos = [
-            ("Colar a chave do Claude", chaves["ANTHROPIC_API_KEY"]["configurada"]),
+            primeiro,
             ("Colar a chave da YouTube Data API", chaves["YOUTUBE_API_KEY"]["configurada"]),
             ("Caçar a primeira ideia", ideias.ja_cacou()),
         ]
@@ -111,11 +117,13 @@ def create_app() -> FastAPI:
         for c in chaves:
             grupos.setdefault(c["grupo"], []).append(c)
         return pagina(request, "configuracoes.html", "configuracoes",
-                      grupos=grupos, salvo=salvo, pasta=str(pasta_dados()))
+                      grupos=grupos, salvo=salvo, pasta=str(pasta_dados()), modo_ia=texto.modo_ia())
 
     @app.post("/configuracoes/salvar")
     async def salvar(request: Request):
         form = await request.form()
+        if form.get("modo_ia") in ("agente", "api"):
+            salvar_chave("LAMPWORKS_MODO_IA", str(form["modo_ia"]))
         for nome in POR_NOME:
             valor = str(form.get(nome, "")).strip()
             if valor:  # campo vazio = manter a chave atual
@@ -330,11 +338,11 @@ def create_app() -> FastAPI:
             return list(s.exec(select(IdeiaDB).where(IdeiaDB.status == "pronta")))
 
     @app.get("/producao", response_class=HTMLResponse)
-    def pagina_producao(request: Request, criados: int = 0):
+    def pagina_producao(request: Request, criados: int = 0, erro: str = ""):
         return pagina(request, "producao.html", "producao", lista_moldes=moldes.listar(),
                       prontas=_ideias_prontas(), nomes_moldes={m.id: m.nome for m in moldes.listar()},
                       tem_ia=texto.provedor_disponivel() is not None, criados=criados,
-                      itens=producao.listar(), resumo=fila.resumo(), etapas=producao.ETAPAS)
+                      itens=producao.listar(), resumo=fila.resumo(), etapas=producao.ETAPAS, erro=erro)
 
     @app.get("/producao/fila", response_class=HTMLResponse)
     def parcial_fila(request: Request):
@@ -377,6 +385,25 @@ def create_app() -> FastAPI:
             raise HTTPException(400, str(e))
         trabalhos.iniciar_tudo()
         return RedirectResponse(f"/producao?criados={criados}", status_code=303)
+
+    @app.post("/producao/roteiro")
+    async def produzir_roteiro_colado(molde_id: int = Form(...), roteiro_json: str = Form(...),
+                                      metadados_json: str = Form("")):
+        from pydantic import ValidationError
+
+        from lampworks.producao import roteiro as mod_roteiro
+
+        try:
+            rot = mod_roteiro.Roteiro.model_validate_json(roteiro_json)
+            meta = mod_roteiro.Metadados.model_validate_json(metadados_json) if metadados_json.strip() else None
+            producao.criar(molde_id, roteiro_pronto=rot, metadados_prontos=meta)
+        except ValidationError as e:
+            erros = "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:4])
+            return _volta("/producao", f"Roteiro em formato inválido ({erros}).")
+        except ValueError as e:
+            return _volta("/producao", str(e))
+        trabalhos.iniciar_tudo()
+        return RedirectResponse("/producao?criados=1", status_code=303)
 
     @app.post("/producao/ligar")
     def ligar_fila():

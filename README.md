@@ -9,6 +9,16 @@ acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e 
 > **Status:** as 6 fases estão prontas: Ideias, Moldes, Produção, Upload, Painel e porta para agentes
 > (CLI, servidor MCP, piloto automático e Hermes).
 
+## Como funciona: o seu agente pensa, o LampWorks executa
+
+No **modo agente** (o padrão), quem escolhe nichos, escreve ângulos, roteiros e títulos é o seu agente de IA
+(por exemplo, o **Hermes** com o modelo da Anthropic que você já usa). O LampWorks é a ferramenta dele: busca
+no YouTube, faz voz, imagens, edição, legendas, render, thumbnail, agenda e mostra o painel, **sem gastar crédito
+de API**. Passo a passo em [docs/hermes.md](docs/hermes.md).
+
+Quem preferir que o próprio app escreva pode trocar para o **modo API** em Configurações (aí ele usa a chave
+do Claude e gasta crédito).
+
 ## Baixar (o jeito mais fácil)
 
 Na página de [Releases](https://github.com/littlefarm7/lampworks/releases/latest), baixe o arquivo do seu sistema. Python e FFmpeg já vêm dentro.
@@ -302,6 +312,10 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks piloto configurar MOLDE --ligar --hora 07:00 --videos 2` | Liga e configura o piloto |
 | `lampworks piloto rodar MOLDE` | Roda uma rodada do piloto agora |
 | `lampworks mcp` | Liga o servidor MCP (para agentes de IA) |
+| `lampworks instrucoes --molde ID --tema "..."` | Modo agente: regras e formato para o agente escrever o roteiro |
+| `lampworks produzir --molde ID --roteiro roteiro.json` | Modo agente: produz com o roteiro escrito pelo agente (`--metadados`) |
+| `lampworks angulos VIDEO --instrucoes` / `--arquivo angulos.json` | Modo agente: o agente escreve os ângulos |
+| `lampworks molde atualizar ID --campos '{...}'` | Muda só alguns campos do Molde |
 | `lampworks hermes instalar` | Registra no Hermes Agent e copia as skills (`--perfil NOME`) |
 
 ## Limites reais do YouTube
@@ -322,7 +336,8 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_COTA_UNIDADES` | Limite diário de unidades do YouTube | `10000` |
 | `LAMPWORKS_COTA_BUSCAS` | Limite diário de buscas do YouTube | `100` |
 | `LAMPWORKS_WHISPER_MODELO` | Modelo de transcrição (`tiny`, `base`, `small`, `medium`) | `base` |
-| `LAMPWORKS_MODO` | `completo` ou `economico` (roteiro mais barato) | `completo` |
+| `LAMPWORKS_MODO_IA` | `agente` (o agente escreve, sem API paga) ou `api` (o app usa a chave do Claude) | `agente` |
+| `LAMPWORKS_MODO` | Só no modo API: `completo` ou `economico` (roteiro mais barato) | `completo` |
 | `LAMPWORKS_MODELO_ECONOMICO` | Modelo do roteiro no modo econômico | `claude-sonnet-5-5` |
 | `LAMPWORKS_QUALIDADE` | `final` (1080p) ou `rapida` (540p, para testar) | `final` |
 | `LAMPWORKS_PARALELO` | Vídeos produzidos ao mesmo tempo (1 ou 2) | `1` |

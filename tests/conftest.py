@@ -11,3 +11,9 @@ def pasta_isolada(tmp_path, monkeypatch):
     for c in CHAVES:
         monkeypatch.delenv(c.nome, raising=False)
     return tmp_path / "dados"
+
+
+@pytest.fixture
+def modo_api(monkeypatch):
+    """Testes do modo antigo, em que o próprio app chama a API do Claude."""
+    monkeypatch.setenv("LAMPWORKS_MODO_IA", "api")

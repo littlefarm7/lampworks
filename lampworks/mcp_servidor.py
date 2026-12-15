@@ -1,0 +1,427 @@
+"""Servidor MCP do LampWorks (`lampworks mcp`): as mesmas funções da CLI, para agentes.
+
+Regras para o agente (também vão nas instruções do servidor):
+- Ações que gastam dinheiro (IA) ou publicam algo pedem confirmado=true.
+  Chame primeiro sem confirmar: a resposta traz o custo estimado ou o que será publicado.
+  Mostre isso à pessoa e só chame de novo com confirmado=true depois do "sim" dela.
+- Nunca peça senhas ou chaves no chat. Login do Google é feito pela pessoa, no navegador.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import anyio
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
+
+from lampworks import __version__
+
+INSTRUCOES = (
+    "Este servidor opera o LampWorks: caça ideias virais no YouTube, cria Moldes de canal, produz vídeos "
+    "com IA e agenda no YouTube. Fluxo típico: cacar_ideias -> gerar_angulos -> guardar_ideia (com molde_id) "
+    "-> produzir_videos -> ver_video (até status 'pronto') -> agendar_video. "
+    "Ações que custam dinheiro ou publicam algo exigem confirmado=true: chame antes sem confirmar, mostre "
+    "à pessoa o custo ou o que será publicado e só confirme depois do 'sim' dela. "
+    "Nunca peça senhas, chaves de API ou códigos do Google no chat."
+)
+
+LEITURA = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+LEITURA_WEB = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=True)
+ESCRITA = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+PAGO = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
+PUBLICO = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=True)
+
+
+def _confirmar(acao: str, **detalhes) -> dict:
+    return {"precisa_confirmar": True, "acao": acao, **detalhes,
+            "mensagem": "Mostre isso à pessoa e chame de novo com confirmado=true só se ela aprovar."}
+
+
+def _producao(p) -> dict:
+    return {"id": p.id, "titulo": p.titulo, "tema": p.tema, "molde_id": p.molde_id, "idioma": p.idioma,
+            "status": p.status, "etapa": p.etapa, "erro": p.erro, "custo_brl": round(p.custo_brl, 4),
+            "duracao_s": p.duracao_s, "demo": p.demo}
+
+
+def _pub(pub) -> dict:
+    from lampworks.db import como_utc
+
+    return {"id": pub.id, "video_id": pub.producao_id, "canal_id": pub.canal_id, "titulo": pub.titulo,
+            "agendado_para_utc": como_utc(pub.agendado_para).isoformat() if pub.agendado_para else None,
+            "status": pub.status, "youtube_id": pub.youtube_id, "erro": pub.erro, "aviso": pub.aviso}
+
+
+def _data(texto: str | None, molde_id: int | None) -> datetime | None:
+    from lampworks import moldes
+
+    if not texto:
+        return None
+    fuso = "America/Sao_Paulo"
+    if molde_id and moldes.obter(molde_id):
+        fuso = moldes.dados_de(moldes.obter(molde_id)).postagem.fuso
+    return datetime.fromisoformat(texto).replace(tzinfo=ZoneInfo(fuso))
+
+
+def criar_servidor() -> MCPServer:
+    srv = MCPServer(name="lampworks", title="LampWorks", version=__version__, instructions=INSTRUCOES)
+
+    # ---------- Geral ----------
+
+    @srv.tool(description="Mostra a versão, a pasta de dados, quais chaves estão configuradas (sem valores), "
+                          "a cota do YouTube de hoje e o resumo das filas.", annotations=LEITURA)
+    def status_do_app() -> dict:
+        from lampworks import cota, upload
+        from lampworks.config import pasta_dados
+        from lampworks.producao import fila
+        from lampworks.provedores.chaves import estado_chaves
+
+        return {"versao": __version__, "pasta_dados": str(pasta_dados()),
+                "chaves": {c["nome"]: c["configurada"] for c in estado_chaves()},
+                "cota_youtube": cota.uso_hoje(), "fila_producao": fila.resumo(), "fila_upload": upload.resumo()}
+
+    # ---------- Ideias ----------
+
+    @srv.tool(description="Caça vídeos virais (3x ou mais a mediana do próprio canal) num nicho. Gasta cota "
+                          "do YouTube (grátis); o mesmo nicho em 24 h vem do cache. formato: todos, shorts ou longos. "
+                          "idioma: pt, en ou es.", annotations=LEITURA_WEB)
+    async def cacar_ideias(nicho: str, idioma: str = "pt", formato: str = "todos", forcar: bool = False,
+                           limite: int = 10) -> dict:
+        from lampworks import cota, ideias
+
+        try:
+            r = await ideias.cacar(nicho, idioma, formato, forcar=forcar, limite=limite)
+        except (ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube, ValueError) as e:
+            return {"erro": str(e)}
+        return {**r.para_dict(), "cota": cota.uso_hoje()}
+
+    @srv.tool(description="Cria 5 ideias novas (título, gancho, por que funciona) inspiradas num vídeo viral, "
+                          "sem copiar. CUSTA DINHEIRO (centavos de IA): exige confirmado=true. Se o vídeo já tem "
+                          "ângulos, devolve os salvos sem custo.", annotations=PAGO)
+    async def gerar_angulos(video_id: str, confirmado: bool = False, novos: bool = False) -> dict:
+        from lampworks import ideias
+        from lampworks.provedores import texto
+
+        salvos = ideias.angulos_salvos(video_id)
+        if salvos and not novos:
+            return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque} for a in salvos]}
+        if not confirmado:
+            return _confirmar("gerar 5 ângulos com IA", custo_estimado_brl=0.01, video_id=video_id)
+        try:
+            await ideias.gerar_angulos(video_id)
+        except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
+            return {"erro": str(e)}
+        return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque}
+                            for a in ideias.angulos_salvos(video_id)]}
+
+    @srv.tool(description="Guarda um ângulo como ideia para produção. Com molde_id, já liga a ideia ao Molde "
+                          "(fica 'pronta' para produzir).", annotations=ESCRITA)
+    def guardar_ideia(angulo_id: int, molde_id: int | None = None) -> dict:
+        from lampworks import ideias, moldes
+
+        try:
+            i = ideias.guardar_ideia(angulo_id)
+            if molde_id is not None:
+                i = moldes.ligar_ideia(i.id, molde_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"id": i.id, "titulo": i.titulo, "molde_id": i.molde_id, "status": i.status}
+
+    @srv.tool(description="Lista as ideias guardadas e o status de cada uma.", annotations=LEITURA)
+    def listar_ideias() -> list[dict]:
+        from lampworks import ideias
+
+        return [{"id": i.id, "titulo": i.titulo, "gancho": i.gancho, "nicho": i.nicho, "molde_id": i.molde_id,
+                 "status": i.status} for i in ideias.ideias_guardadas()]
+
+    # ---------- Moldes ----------
+
+    @srv.tool(description="Lista os Moldes (perfil de cada canal).", annotations=LEITURA)
+    def listar_moldes() -> list[dict]:
+        from lampworks import moldes
+
+        saida = []
+        for m in moldes.listar():
+            d = moldes.dados_de(m)
+            saida.append({"id": m.id, "nome_canal": d.nome_canal, "nicho": d.nicho, "idioma": d.idioma,
+                          "formato": d.formato, "duracao_alvo_s": d.duracao_alvo_s, "estilo_edicao": d.estilo_edicao,
+                          "canais_irmaos": [c.idioma for c in d.canais_irmaos]})
+        return saida
+
+    @srv.tool(description="Mostra um Molde completo (todos os campos).", annotations=LEITURA)
+    def ver_molde(molde_id: int) -> dict:
+        from lampworks import moldes
+
+        try:
+            return moldes.exportar(molde_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Cria um Molde com os campos principais. formato: short ou longo. estilo_edicao: um "
+                          "slug de listar_estilos. Os outros campos ficam com valores padrão bons.", annotations=ESCRITA)
+    def criar_molde(nome_canal: str, nicho: str = "", idioma: str = "pt", formato: str = "short",
+                    duracao_alvo_s: int | None = None, estilo_edicao: str = "dinamico") -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import moldes
+
+        extra: dict[str, Any] = {"nicho": nicho, "formato": formato, "estilo_edicao": estilo_edicao}
+        extra["duracao_alvo_s"] = duracao_alvo_s or (45 if formato == "short" else 480)
+        try:
+            m = moldes.criar(moldes.padrao(nome_canal, idioma, **extra))
+        except ValidationError as e:
+            return {"erro": "; ".join(moldes.erros_legiveis(e))}
+        return {"id": m.id, "nome_canal": m.nome}
+
+    @srv.tool(description="Lista os 14 estilos de edição e os aprendidos com vídeos de referência.", annotations=LEITURA)
+    def listar_estilos() -> list[dict]:
+        from lampworks import estilos
+
+        return [{"slug": e.slug, "nome": e.nome, "descricao": e.descricao, "personalizado": e.personalizado}
+                for e in estilos.listar()]
+
+    # ---------- Produção ----------
+
+    @srv.tool(description="Estima quanto um lote de vídeos deve custar em IA.", annotations=LEITURA)
+    def estimar_custo(videos: int = 1, molde_id: int | None = None) -> dict:
+        from lampworks.producao import fila
+
+        return fila.estimar_custo(max(1, videos), molde_id)
+
+    @srv.tool(description="Põe vídeos na fila de produção: ideias prontas (ideia_ids), temas livres (temas + "
+                          "molde_id) ou um vídeo de demonstração (demo=true, grátis). Vídeos com IA CUSTAM DINHEIRO: "
+                          "exigem confirmado=true. A produção leva minutos; acompanhe com ver_video.", annotations=PAGO)
+    def produzir_videos(molde_id: int | None = None, temas: list[str] | None = None,
+                        ideia_ids: list[int] | None = None, demo: bool = False, confirmado: bool = False) -> dict:
+        from lampworks import producao, trabalhos
+        from lampworks.db import Ideia, sessao
+        from lampworks.producao import fila
+
+        temas = [t for t in (temas or []) if t.strip()]
+        ideia_ids = ideia_ids or []
+        pagos = len(temas) + len(ideia_ids)
+        if not demo and pagos == 0:
+            return {"erro": "Informe ideia_ids, temas (com molde_id) ou demo=true."}
+        if pagos and not confirmado:
+            return _confirmar(f"produzir {pagos} vídeo(s) com IA", **fila.estimar_custo(pagos, molde_id))
+        criados = []
+        try:
+            for iid in ideia_ids:
+                with sessao() as s:
+                    ideia = s.get(Ideia, iid)
+                if ideia is None or not ideia.molde_id:
+                    return {"erro": f"A ideia {iid} não existe ou não está ligada a um Molde."}
+                criados.append(producao.criar(ideia.molde_id, ideia_id=iid))
+            if temas or demo:
+                if molde_id is None:
+                    return {"erro": "Informe molde_id."}
+                if demo:
+                    criados.append(producao.criar(molde_id, demo=True))
+                for t in temas:
+                    criados.append(producao.criar(molde_id, tema=t))
+        except ValueError as e:
+            return {"erro": str(e)}
+        ligou = trabalhos.iniciar_tudo()
+        return {"videos": [_producao(p) for p in criados],
+                "observacao": "Produzindo neste processo." if ligou else
+                "Na fila; o app aberto (ou 'lampworks fila rodar') vai produzir."}
+
+    @srv.tool(description="Mostra a fila de produção (os vídeos mais recentes primeiro).", annotations=LEITURA)
+    def listar_fila_producao(limite: int = 30) -> dict:
+        from lampworks import producao
+        from lampworks.producao import fila
+
+        return {"resumo": fila.resumo(), "videos": [_producao(p) for p in producao.listar(limite)]}
+
+    @srv.tool(description="Mostra um vídeo: status, etapa, erro, custo, caminho do arquivo, títulos, descrição "
+                          "e resultado da checagem final.", annotations=LEITURA)
+    def ver_video(video_id: int) -> dict:
+        from lampworks import producao
+
+        p = producao.obter(video_id)
+        if p is None:
+            return {"erro": "Vídeo não encontrado."}
+        arq = producao.arquivos(p)
+        return {**_producao(p), "arquivo_video": str(Path(p.pasta) / "video.mp4") if arq["video"] else None,
+                "metadados": arq["metadados"], "checagem": arq["checagem"]}
+
+    @srv.tool(description="Tira um vídeo da fila de produção (só na fila ou com erro).", annotations=ESCRITA)
+    def cancelar_producao(video_id: int) -> dict:
+        from lampworks.producao import fila
+
+        return {"cancelado": fila.cancelar(video_id)}
+
+    # ---------- Upload ----------
+
+    @srv.tool(description="Lista os canais do YouTube conectados (o login é feito pela pessoa, no app).",
+              annotations=LEITURA)
+    def listar_canais() -> list[dict]:
+        from lampworks import google_oauth
+
+        return [{"id": c.id, "nome": c.nome, "idioma": c.idioma, "molde_id": c.molde_id, "inscritos": c.inscritos,
+                 "ativo": c.ativo, "monetizado": c.monetizado} for c in google_oauth.canais()]
+
+    @srv.tool(description="Agenda um vídeo pronto no YouTube: sobe PRIVADO e publica no horário. AÇÃO PÚBLICA: "
+                          "exige confirmado=true. quando: 'AAAA-MM-DD HH:MM' no fuso do Molde (vazio = próximo "
+                          "horário do Molde). enviar_agora=true faz o upload já, sem esperar a fila.", annotations=PUBLICO)
+    def agendar_video(video_id: int, canal_id: int | None = None, quando: str | None = None,
+                      confirmado: bool = False, enviar_agora: bool = False) -> dict:
+        from lampworks import google_oauth, producao, trabalhos, upload
+
+        p = producao.obter(video_id)
+        if p is None:
+            return {"erro": "Vídeo não encontrado."}
+        try:
+            data = _data(quando, p.molde_id)
+        except ValueError:
+            return {"erro": "Data inválida. Use AAAA-MM-DD HH:MM."}
+        if not confirmado:
+            meta = producao.arquivos(p)["metadados"] or {}
+            canal = upload.canal_para(p) if canal_id is None else None
+            return _confirmar("agendar no YouTube (sobe privado e publica no horário)",
+                              titulo=(meta.get("titulos") or [p.titulo])[meta.get("titulo_escolhido", 0)],
+                              canal=canal.nome if canal else canal_id, quando=quando or "próximo horário do Molde")
+        try:
+            pub = upload.agendar(video_id, canal_id, data)
+            if enviar_agora:
+                pub = upload.enviar(pub.id)
+        except (upload.ErroUpload, google_oauth.ErroLogin) as e:
+            return {"erro": str(e)}
+        trabalhos.iniciar_tudo()
+        return _pub(pub)
+
+    @srv.tool(description="Lista a fila de publicações no YouTube.", annotations=LEITURA)
+    def listar_publicacoes() -> dict:
+        from lampworks import upload
+
+        return {"resumo": upload.resumo(), "publicacoes": [_pub(p) for p in upload.listar()]}
+
+    @srv.tool(description="Muda a data de uma publicação ('AAAA-MM-DD HH:MM' no fuso do Molde). AÇÃO PÚBLICA: "
+                          "exige confirmado=true.", annotations=PUBLICO)
+    def reagendar_publicacao(publicacao_id: int, quando: str, confirmado: bool = False) -> dict:
+        from lampworks import cota, google_oauth, producao, upload
+
+        pub = upload.obter(publicacao_id)
+        if pub is None:
+            return {"erro": "Publicação não encontrada."}
+        if not confirmado:
+            return _confirmar("reagendar publicação", titulo=pub.titulo, quando=quando)
+        try:
+            return _pub(upload.reagendar(publicacao_id, _data(quando, producao.obter(pub.producao_id).molde_id)))
+        except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada, ValueError) as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Cancela uma publicação. Se já foi enviada, tira a data e o vídeo fica privado.",
+              annotations=ESCRITA)
+    def cancelar_publicacao(publicacao_id: int) -> dict:
+        from lampworks import cota, google_oauth, upload
+
+        if upload.obter(publicacao_id) is None:
+            return {"erro": "Publicação não encontrada."}
+        try:
+            return _pub(upload.cancelar(publicacao_id))
+        except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
+            return {"erro": str(e)}
+
+    # ---------- Painel ----------
+
+    @srv.tool(description="Painel do mês (AAAA-MM; vazio = mês atual): receita (AdSense, vendas, parcerias), "
+                          "custo de IA, lucro e números de 30 dias por canal.", annotations=LEITURA)
+    def painel(mes: str | None = None) -> dict:
+        from lampworks import painel as mod
+
+        r = mod.resumo(mes)
+        for c in r["canais"]:
+            c.pop("atualizado", None)
+        return r
+
+    @srv.tool(description="Puxa os números de hoje da YouTube Analytics para todos os canais.",
+              annotations=LEITURA_WEB)
+    async def atualizar_painel() -> list[dict]:
+        from lampworks import painel as mod
+
+        return await anyio.to_thread.run_sync(mod.atualizar_todos)
+
+    @srv.tool(description="Lança uma venda de produto ou parceria (tipo: venda ou parceria). dia: AAAA-MM-DD.",
+              annotations=ESCRITA)
+    def registrar_receita(canal_id: int, tipo: str, valor_brl: float, descricao: str = "",
+                          dia: str | None = None) -> dict:
+        from datetime import date
+
+        from lampworks import painel as mod
+
+        try:
+            r = mod.registrar_receita(canal_id, tipo, valor_brl, descricao, date.fromisoformat(dia) if dia else None)
+        except (mod.ErroPainel, ValueError) as e:
+            return {"erro": str(e)}
+        return {"id": r.id, "canal_id": r.canal_id, "tipo": r.tipo, "valor_brl": r.valor_brl, "dia": r.dia.isoformat()}
+
+    # ---------- Piloto automático ----------
+
+    @srv.tool(description="Lista os pilotos automáticos (um por Molde) e o custo estimado por dia.",
+              annotations=LEITURA)
+    def listar_pilotos() -> list[dict]:
+        from lampworks import moldes, piloto
+
+        saida = []
+        for m in moldes.listar():
+            p = piloto.obter(m.id)
+            saida.append({"molde_id": m.id, "canal": m.nome, "ativo": p.ativo, "hora": p.hora,
+                          "nicho": p.nicho, "videos_por_dia": p.videos_por_dia,
+                          "custo_dia_brl": piloto.custo_por_dia(m.id), "ultimo_resultado": p.ultimo_resultado})
+        return saida
+
+    @srv.tool(description="Configura o piloto automático de um Molde (caçar, produzir e agendar todo dia na hora "
+                          "escolhida, com o app aberto). Ligar (ativo=true) GASTA DINHEIRO todo dia: exige confirmado=true.",
+              annotations=PAGO)
+    def configurar_piloto(molde_id: int, ativo: bool | None = None, hora: str | None = None,
+                          nicho: str | None = None, videos_por_dia: int | None = None,
+                          confirmado: bool = False) -> dict:
+        from lampworks import piloto
+
+        if ativo and not confirmado:
+            atual = piloto.obter(molde_id)
+            n = videos_por_dia or atual.videos_por_dia
+            return _confirmar("ligar o piloto automático", videos_por_dia=n, hora=hora or atual.hora,
+                              custo_dia_estimado_brl=piloto.custo_por_dia(molde_id) * n / max(1, atual.videos_por_dia))
+        try:
+            p = piloto.configurar(molde_id, ativo, hora, nicho, videos_por_dia)
+        except piloto.ErroPiloto as e:
+            return {"erro": str(e)}
+        return {"molde_id": p.molde_id, "ativo": p.ativo, "hora": p.hora, "nicho": p.nicho,
+                "videos_por_dia": p.videos_por_dia}
+
+    @srv.tool(description="Roda o piloto de um Molde agora (caça, cria ângulos, põe vídeos na fila; agenda "
+                          "sozinho quando ficarem prontos). GASTA DINHEIRO e PUBLICA: exige confirmado=true.",
+              annotations=PUBLICO)
+    async def rodar_piloto_agora(molde_id: int, confirmado: bool = False) -> dict:
+        from lampworks import piloto
+
+        if not confirmado:
+            p = piloto.obter(molde_id)
+            return _confirmar("rodar o piloto agora", videos=p.videos_por_dia,
+                              custo_estimado_brl=piloto.custo_por_dia(molde_id))
+        try:
+            return await anyio.to_thread.run_sync(piloto.rodar, molde_id)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    return srv
+
+
+def rodar() -> None:
+    """Liga o servidor MCP por stdio (é assim que Claude Code, Codex, OpenCode e Hermes usam)."""
+    from lampworks import trabalhos
+    from lampworks.db import obter_engine
+
+    obter_engine()
+    trabalhos.iniciar_tudo()  # produz e envia em segundo plano se o app não estiver aberto
+    criar_servidor().run("stdio")
+
+
+if __name__ == "__main__":
+    rodar()

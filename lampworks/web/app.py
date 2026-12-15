@@ -18,7 +18,7 @@ from fastapi import File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
-from lampworks import __version__, cota, estilos, ideias, midia, moldes, producao, referencia
+from lampworks import __version__, cota, estilos, google_oauth, ideias, midia, moldes, producao, referencia, upload
 from lampworks.db import Ideia as IdeiaDB
 from lampworks.db import sessao as sessao_db
 from lampworks.producao import fila
@@ -42,7 +42,6 @@ MENU = [
 ]
 
 EM_BREVE = {
-    "upload": ("Upload — Fila de Publicações", 5, "Envio e agendamento no YouTube por OAuth."),
     "analytics": ("Analytics", 6, "Views, inscritos e receita de cada canal, todo dia."),
     "custos": ("Custos de IA", 6, "Quanto cada vídeo e cada canal gastou em IA."),
     "skills": ("Skills & MCP", 6, "CLI, servidor MCP e integração com o Hermes Agent."),
@@ -62,12 +61,28 @@ def _compacto(n: int) -> str:
     return str(n)
 
 
+def _data_local(dt, fuso: str | None = None) -> str:
+    """Data em horário local do canal: '20/12 às 18:00'."""
+    if dt is None:
+        return "—"
+    from zoneinfo import ZoneInfo
+
+    from lampworks.db import como_utc
+
+    try:
+        z = ZoneInfo(fuso or "America/Sao_Paulo")
+    except Exception:
+        z = ZoneInfo("America/Sao_Paulo")
+    return como_utc(dt).astimezone(z).strftime("%d/%m/%Y às %H:%M")
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="LampWorks", version=__version__, docs_url="/api/docs")
     app.mount("/static", StaticFiles(directory=AQUI / "static"), name="static")
     templates = Jinja2Templates(directory=AQUI / "templates")
     templates.env.filters["brl"] = _brl
     templates.env.filters["compacto"] = _compacto
+    templates.env.filters["data_local"] = _data_local
     templates.env.globals.update(menu=MENU, versao=__version__)
 
     obter_engine()  # cria o banco na primeira vez
@@ -184,7 +199,7 @@ def create_app() -> FastAPI:
                     status_code: int = 200):
         return templates.TemplateResponse(request, "molde_form.html", {
             "ativo": "moldes", "d": d, "molde_id": molde_id, "analise": analise,
-            "erros": erros or [], "estilos": estilos.listar(),
+            "erros": erros or [], "estilos": estilos.listar(), "categorias": moldes.CATEGORIAS,
             "provedores_voz": moldes.PROVEDORES_VOZ}, status_code=status_code)
 
     def _analise_ctx(analise_id: int | None) -> dict | None:
@@ -376,8 +391,18 @@ def create_app() -> FastAPI:
     def ver_producao(request: Request, pid: int):
         p = _producao_ou_404(pid)
         molde = moldes.obter(p.molde_id) if p.molde_id else None
+        from lampworks.db import Publicacao
+        from sqlmodel import col, select
+
+        with sessao_db() as s:
+            pub = s.exec(select(Publicacao).where(Publicacao.producao_id == pid)
+                         .order_by(col(Publicacao.id).desc())).first()
+        padrao = upload.canal_para(p) if p.status == "pronto" else None
         return pagina(request, "producao_ver.html", "producao", p=p, arq=producao.arquivos(p), molde=molde,
-                      formato=moldes.dados_de(molde).formato if molde else "longo", etapas=producao.ETAPAS)
+                      formato=moldes.dados_de(molde).formato if molde else "longo", etapas=producao.ETAPAS,
+                      pub=pub, canais=[c for c in google_oauth.canais() if c.ativo], canal_padrao=padrao,
+                      erro=request.query_params.get("erro", ""),
+                      fuso=moldes.dados_de(molde).postagem.fuso if molde else "America/Sao_Paulo")
 
     @app.get("/producao/{pid}/arquivo/{nome}")
     def arquivo_producao(pid: int, nome: str):
@@ -405,6 +430,144 @@ def create_app() -> FastAPI:
     def cancelar(pid: int):
         fila.cancelar(pid)
         return RedirectResponse("/producao", status_code=303)
+
+    # ---------- Upload ----------
+
+    def _quando(texto_: str, molde_id: int | None):
+        """'2026-12-20T18:00' no fuso do Molde -> datetime UTC (vazio = próximo horário)."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        if not texto_:
+            return None
+        fuso = "America/Sao_Paulo"
+        if molde_id and moldes.obter(molde_id):
+            fuso = moldes.dados_de(moldes.obter(molde_id)).postagem.fuso
+        try:
+            return datetime.fromisoformat(texto_).replace(tzinfo=ZoneInfo(fuso))
+        except ValueError:
+            raise HTTPException(400, "Data inválida.")
+
+    def _volta(url: str, erro: str = ""):
+        from urllib.parse import quote
+
+        return RedirectResponse(url + (f"?erro={quote(erro)}" if erro else ""), status_code=303)
+
+    def _ctx_fila():
+        from lampworks.db import Canal, Producao
+        from sqlmodel import select
+
+        with sessao_db() as s:
+            canais_ = {c.id: c for c in s.exec(select(Canal))}
+            prods = {p.id: p for p in s.exec(select(Producao))}
+        pubs = upload.listar()
+        fusos = {}
+        for pub in pubs:
+            p = prods.get(pub.producao_id)
+            if p and p.molde_id and p.molde_id not in fusos and moldes.obter(p.molde_id):
+                fusos[p.molde_id] = moldes.dados_de(moldes.obter(p.molde_id)).postagem.fuso
+        return {"pubs": pubs, "canais_por_id": canais_, "producoes": prods, "fusos": fusos,
+                "resumo_up": upload.resumo(), "uso": cota.uso_hoje()}
+
+    @app.get("/upload", response_class=HTMLResponse)
+    def pagina_upload(request: Request, erro: str = ""):
+        return pagina(request, "upload.html", "upload", canais=google_oauth.canais(), lista_moldes=moldes.listar(),
+                      tem_cliente=bool(ler_chave("GOOGLE_CLIENT_SECRET_FILE")), login=google_oauth.estado_login(),
+                      erro=erro, **_ctx_fila())
+
+    @app.get("/upload/fila", response_class=HTMLResponse)
+    def parcial_upload(request: Request):
+        return templates.TemplateResponse(request, "_publicacoes.html", _ctx_fila())
+
+    @app.post("/canais/conectar", response_class=HTMLResponse)
+    def conectar_canal(request: Request, monetizado: str = Form("")):
+        try:
+            estado = google_oauth.iniciar_login(bool(monetizado))
+        except google_oauth.ErroLogin as e:
+            estado = {"status": "erro", "mensagem": str(e)}
+        return templates.TemplateResponse(request, "_login.html", {"login": estado})
+
+    @app.get("/canais/conectar/estado", response_class=HTMLResponse)
+    def estado_conexao(request: Request):
+        estado = google_oauth.estado_login()
+        resp = templates.TemplateResponse(request, "_login.html", {"login": estado})
+        if estado["status"] == "ok":
+            resp.headers["HX-Refresh"] = "true"
+        return resp
+
+    @app.post("/canais/{canal_id}/molde")
+    def canal_molde(canal_id: int, molde_id: str = Form(""), idioma: str = Form("")):
+        try:
+            google_oauth.ligar_molde(canal_id, int(molde_id) if molde_id else None, idioma or None)
+        except ValueError as e:
+            return _volta("/upload", str(e))
+        return _volta("/upload")
+
+    @app.post("/canais/{canal_id}/desconectar")
+    def canal_desconectar(canal_id: int):
+        google_oauth.desconectar(canal_id)
+        return _volta("/upload")
+
+    @app.post("/producao/{pid}/agendar")
+    def agendar(pid: int, canal_id: str = Form(""), quando: str = Form("")):
+        p = _producao_ou_404(pid)
+        try:
+            upload.agendar(pid, int(canal_id) if canal_id else None, _quando(quando, p.molde_id))
+        except upload.ErroUpload as e:
+            return _volta(f"/producao/{pid}", str(e))
+        upload.iniciar_trabalhador()
+        return _volta("/upload")
+
+    def _pub_ou_404(pub_id: int):
+        pub = upload.obter(pub_id)
+        if pub is None:
+            raise HTTPException(404, "Publicação não encontrada.")
+        return pub
+
+    @app.post("/upload/{pub_id}/editar")
+    def editar_pub(pub_id: int, titulo: str = Form(...), descricao: str = Form(...)):
+        _pub_ou_404(pub_id)
+        try:
+            upload.editar(pub_id, titulo, descricao)
+        except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
+            return _volta("/upload", str(e))
+        return _volta("/upload")
+
+    @app.post("/upload/{pub_id}/reagendar")
+    def reagendar_pub(pub_id: int, quando: str = Form(...)):
+        pub = _pub_ou_404(pub_id)
+        prod = producao.obter(pub.producao_id)
+        try:
+            upload.reagendar(pub_id, _quando(quando, prod.molde_id if prod else None))
+        except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
+            return _volta("/upload", str(e))
+        return _volta("/upload")
+
+    @app.post("/upload/{pub_id}/cancelar")
+    def cancelar_pub(pub_id: int):
+        _pub_ou_404(pub_id)
+        try:
+            upload.cancelar(pub_id)
+        except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
+            return _volta("/upload", str(e))
+        return _volta("/upload")
+
+    @app.post("/upload/{pub_id}/tentar")
+    def tentar_pub(pub_id: int):
+        pub = _pub_ou_404(pub_id)
+        if pub.status == "erro":
+            from lampworks.upload import _atualizar as atualizar_pub
+
+            atualizar_pub(pub_id, status="na_fila", erro="", adiado_ate=None)
+            upload.iniciar_trabalhador()
+        return _volta("/upload")
+
+    @app.get("/upload/{pub_id}/thumb")
+    def thumb_pub(pub_id: int):
+        pub = _pub_ou_404(pub_id)
+        if not pub.thumb or not Path(pub.thumb).exists():
+            raise HTTPException(404)
+        return FileResponse(pub.thumb, media_type="image/jpeg")
 
     # ---------- Estilos ----------
 

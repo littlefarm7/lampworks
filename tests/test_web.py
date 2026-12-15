@@ -307,3 +307,77 @@ def test_dashboard_conta_fila(cliente):
     m = mod_moldes.criar(mod_moldes.padrao("Canal"))
     mod_prod.criar(m.id, demo=True)
     assert "1 vídeo em processamento" in cliente.get("/").text
+
+
+# ---------- Fase 5: Upload ----------
+
+from lampworks import google_oauth as mod_oauth  # noqa: E402
+from lampworks import upload as mod_upload  # noqa: E402
+from tests.google_falso import GoogleFalso  # noqa: E402
+from tests.test_upload import canal as novo_canal  # noqa: E402
+from tests.test_upload import molde as molde_up  # noqa: E402
+from tests.test_upload import video_pronto  # noqa: E402
+
+
+def test_upload_sem_arquivo_oauth(cliente):
+    r = cliente.get("/upload")
+    assert r.status_code == 200 and "Nenhum canal conectado" in r.text
+    assert "crie o arquivo OAuth do Google" in r.text and "auditoria" in r.text
+
+
+def test_conectar_canal_pela_tela(cliente, monkeypatch, tmp_path):
+    arq = tmp_path / "client_secret.json"
+    arq.write_text('{"installed": {"client_id": "x"}}')
+    salvar_chave("GOOGLE_CLIENT_SECRET_FILE", str(arq))
+    m = molde_up()
+    monkeypatch.setattr(mod_oauth, "conectar", lambda monetizado=False: novo_canal(m.id))
+    r = cliente.post("/canais/conectar", data={"monetizado": "1"})
+    assert r.status_code == 200
+    import time
+    for _ in range(50):
+        if mod_oauth.estado_login()["status"] != "aguardando":
+            break
+        time.sleep(0.05)
+    estado = cliente.get("/canais/conectar/estado")
+    assert "Canal conectado" in estado.text and estado.headers.get("HX-Refresh") == "true"
+    pagina_up = cliente.get("/upload").text
+    assert "Fatos Incríveis" in pagina_up and "Desconectar" in pagina_up
+
+
+def test_agendar_pela_tela_e_fila(cliente, monkeypatch):
+    monkeypatch.setattr(mod_oauth, "token_de_acesso", lambda yid: "tok")
+    monkeypatch.setattr(mod_upload, "PEDACO", 256 * 1024)
+    m = molde_up()
+    p = video_pronto(m.id)
+    assert "Conecte o canal do YouTube" in cliente.get(f"/producao/{p.id}").text
+    c = novo_canal(m.id)
+    pagina_video = cliente.get(f"/producao/{p.id}").text
+    assert "Agendar no YouTube" in pagina_video and f'value="{c.id}" selected' in pagina_video
+    r = cliente.post(f"/producao/{p.id}/agendar", data={"canal_id": str(c.id), "quando": "2031-03-10T18:30"},
+                     follow_redirects=True)
+    assert "Título escolhido" in r.text and "10/03/2031 às 18:30" in r.text and "na fila" in r.text
+    pub = mod_upload.listar()[0]
+    assert pub.agendado_para.hour == 21  # 18:30 em Brasília = 21:30 UTC
+    assert cliente.get(f"/upload/{pub.id}/thumb").status_code == 200
+    cliente.post(f"/upload/{pub.id}/editar", data={"titulo": "Outro título", "descricao": "Nova"})
+    assert mod_upload.obter(pub.id).titulo == "Outro título"
+    r = cliente.post(f"/upload/{pub.id}/reagendar", data={"quando": "2020-01-01T10:00"}, follow_redirects=True)
+    assert "20 minutos no futuro" in r.text
+    mod_upload.enviar_fila(GoogleFalso().cliente())
+    assert "agendado" in cliente.get("/upload/fila").text
+    assert "abrir no Studio" in cliente.get("/upload/fila").text
+    r = cliente.post(f"/producao/{p.id}/agendar", data={}, follow_redirects=True)
+    assert "já está na fila" in r.text
+
+
+def test_canal_ligar_molde_e_desconectar(cliente):
+    m = molde_up()
+    c = novo_canal(None)
+    cliente.post(f"/canais/{c.id}/molde", data={"molde_id": str(m.id), "idioma": "en"})
+    from lampworks.db import Canal
+    with sessao() as s:
+        x = s.get(Canal, c.id)
+        assert (x.molde_id, x.idioma) == (m.id, "en")
+    cliente.post(f"/canais/{c.id}/desconectar")
+    with sessao() as s:
+        assert not s.get(Canal, c.id).ativo

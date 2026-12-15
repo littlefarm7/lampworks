@@ -270,3 +270,34 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 .roteiro p { margin: 0; }
 details summary { cursor: pointer; }
 @media (max-width: 900px) { .resultado { grid-template-columns: 1fr; } }
+
+/* ---------- Fase 5: Upload ---------- */
+.conectados li { flex-wrap: wrap; }
+.conectados li > div { flex: 1; min-width: 160px; }
+.conectados li.inativo { opacity: .55; }
+.conectados .ligar { grid-column: auto; grid-row: auto; }
+img.avatar { object-fit: cover; }
+.conectar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+#login:empty { display: none; }
+#login { margin-top: 12px; }
+.pubs { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 12px; }
+.pubs li { display: grid; grid-template-columns: 120px 1fr auto auto; gap: 14px; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--borda); }
+.pubs li:last-child { border-bottom: 0; }
+.pubs img, .sem-thumb { width: 120px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--fundo-2); display: block; }
+.pub-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pub-info small { color: var(--texto-2); font-size: 12.5px; }
+.aviso-linha { color: #ffd27a !important; }
+.status.agendado { background: rgba(31, 123, 255, .2); color: var(--azul-claro); }
+.status.publicado { background: rgba(47, 212, 122, .16); color: var(--verde); }
+.status.enviando { background: rgba(255, 190, 60, .15); color: #ffd27a; }
+.acoes-pub summary { list-style: none; }
+.acoes-pub summary::-webkit-details-marker { display: none; }
+.acoes-pub[open] { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
+.form-pub { display: flex; flex-direction: column; gap: 8px; }
+.form-pub label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
+.form-pub input, .form-agendar input { background: var(--fundo-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.form-pub.linha { flex-direction: row; align-items: flex-end; }
+.form-agendar { align-items: flex-end; gap: 14px; }
+.form-agendar label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
+@media (max-width: 800px) { .pubs li { grid-template-columns: 90px 1fr; } }
+.cartao > .aviso { margin-top: 14px; }

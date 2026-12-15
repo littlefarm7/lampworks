@@ -1,0 +1,4 @@
+{% if login.status == "aguardando" %}
+<div class="aviso alerta" hx-get="/canais/conectar/estado" hx-trigger="every 2s" hx-target="#login" hx-swap="innerHTML">Uma janela do navegador abriu. Entre na conta Google e escolha o canal. Esperando…</div>
+{% elif login.status == "ok" %}<div class="aviso ok">✓ {{ login.mensagem }}</div>
+{% elif login.status == "erro" %}<div class="aviso erro">{{ login.mensagem }}</div>{% endif %}

@@ -1,0 +1,38 @@
+{% from "_icones.html" import icone %}
+<div class="cartao">
+  <div class="cab"><h3>Fila de publicações</h3>
+    <small class="meta">{{ resumo_up.na_fila }} na fila · {{ resumo_up.enviando }} enviando · {{ resumo_up.agendado }} agendados · {{ resumo_up.publicado }} publicados{% if resumo_up.erro %} · {{ resumo_up.erro }} com erro{% endif %}</small></div>
+  {% if pubs %}
+  <ul class="pubs">
+    {% for pub in pubs %}{% set c = canais_por_id.get(pub.canal_id) %}{% set prod = producoes.get(pub.producao_id) %}
+    <li>
+      {% if pub.thumb %}<img src="/upload/{{ pub.id }}/thumb" alt="" loading="lazy">{% else %}<span class="sem-thumb"></span>{% endif %}
+      <div class="pub-info">
+        <strong>{{ pub.titulo }}</strong>
+        <small>{{ c.nome if c else "?" }} · {{ pub.agendado_para | data_local(fusos.get(prod.molde_id) if prod else None) }}{% if pub.youtube_id %} · <a href="https://studio.youtube.com/video/{{ pub.youtube_id }}/edit" target="_blank" rel="noopener">abrir no Studio</a>{% endif %}</small>
+        {% if pub.erro %}<small class="res erro">{{ pub.erro }}</small>{% endif %}
+        {% if pub.aviso %}<small class="aviso-linha">{{ pub.aviso }}</small>{% endif %}
+      </div>
+      <span class="status {{ pub.status }}">{{ {"na_fila": "na fila", "enviando": "enviando", "agendado": "agendado", "publicado": "publicado", "erro": "erro", "cancelado": "cancelado"}[pub.status] }}</span>
+      {% if pub.status in ("na_fila", "agendado", "erro") %}
+      <details class="acoes-pub"><summary class="botao pequeno">Editar</summary>
+        <form method="post" action="/upload/{{ pub.id }}/editar" class="form-pub">
+          <label>Título<input name="titulo" value="{{ pub.titulo }}" maxlength="100" required></label>
+          <label>Descrição<textarea name="descricao" rows="4">{{ pub.descricao }}</textarea></label>
+          <button class="botao pequeno primario" type="submit">Salvar</button>
+        </form>
+        <form method="post" action="/upload/{{ pub.id }}/reagendar" class="form-pub linha">
+          <label>Nova data<input type="datetime-local" name="quando" required></label>
+          <button class="botao pequeno" type="submit">Reagendar</button>
+        </form>
+        <div class="linha-botoes">
+          {% if pub.status == "erro" %}<form method="post" action="/upload/{{ pub.id }}/tentar"><button class="botao pequeno" type="submit">Tentar de novo</button></form>{% endif %}
+          <form method="post" action="/upload/{{ pub.id }}/cancelar" onsubmit="return confirm('Cancelar esta publicação? Se já foi enviada, o vídeo fica privado no YouTube.')"><button class="botao pequeno perigo" type="submit">Cancelar</button></form>
+        </div>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="sub">Nada na fila. Abra um vídeo pronto em Produção e clique em "Agendar no YouTube".</p>{% endif %}
+</div>

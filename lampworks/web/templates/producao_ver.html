@@ -39,6 +39,25 @@
 </section>
 {% endif %}
 
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if p.status == "pronto" %}
+<section class="cartao">
+  <h3>Publicar no YouTube</h3>
+  {% if pub and pub.status != "cancelado" %}
+  <p>Status: <span class="status {{ pub.status }}">{{ pub.status.replace("_", " ") }}</span> · {{ pub.agendado_para | data_local(fuso) }} · <a href="/upload">ver na fila</a></p>
+  {% elif canais %}
+  <form method="post" action="/producao/{{ p.id }}/agendar" class="linha-botoes form-agendar">
+    <label>Canal<select name="canal_id">{% for c in canais %}<option value="{{ c.id }}" {{ 'selected' if canal_padrao and canal_padrao.id == c.id }}>{{ c.nome }} ({{ c.idioma }})</option>{% endfor %}</select></label>
+    <label>Quando ({{ fuso }})<input type="datetime-local" name="quando"><small class="meta">vazio = próximo horário do Molde</small></label>
+    <button class="botao primario" type="submit">{{ icone('nuvem') }} Agendar no YouTube</button>
+  </form>
+  <p class="meta">O vídeo sobe como privado e o YouTube publica no horário. Aviso de conteúdo sintético e "feito para crianças" vão preenchidos.</p>
+  {% else %}
+  <p class="sub">Conecte o canal do YouTube em <a href="/upload">Upload</a> para agendar.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if arq.checagem %}
 <section class="cartao">
   <h3>Checagem final {{ "✓" if arq.checagem.ok else "✕" }}</h3>

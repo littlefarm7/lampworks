@@ -1,0 +1,8 @@
+#!/bin/sh
+# Sem argumentos: abre o app no navegador. Com argumentos: comandos de terminal
+# (ex.: ./LampWorks.AppImage mcp, ./LampWorks.AppImage produzir --demo ...).
+AQUI="$(dirname "$(readlink -f "$0")")"
+if [ "$#" -gt 0 ]; then
+  exec "$AQUI/usr/lib/lampworks/lampworks-cli" "$@"
+fi
+exec "$AQUI/usr/lib/lampworks/LampWorks"

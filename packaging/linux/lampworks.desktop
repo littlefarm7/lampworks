@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LampWorks
+GenericName=Estúdio de vídeos para o YouTube
+Comment=Descubra. Produza. Publique. Automaticamente.
+Exec=LampWorks
+Icon=lampworks
+Terminal=false
+Categories=AudioVideo;Video;

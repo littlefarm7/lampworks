@@ -9,7 +9,19 @@ acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e 
 > **Status:** as 6 fases estão prontas: Ideias, Moldes, Produção, Upload, Painel e porta para agentes
 > (CLI, servidor MCP, piloto automático e Hermes).
 
-## Instalar
+## Baixar (o jeito mais fácil)
+
+Na página de [Releases](https://github.com/littlefarm7/lampworks/releases/latest), baixe o arquivo do seu sistema. Python e FFmpeg já vêm dentro.
+
+| Sistema | Arquivo | Como abrir |
+|---|---|---|
+| Windows 10/11 | `LampWorks-…-Windows-Setup.exe` | Abra e siga o instalador. Se aparecer "O Windows protegeu o computador": **Mais informações → Executar assim mesmo**. |
+| macOS (M1 ou mais novo) | `LampWorks-…-macOS-arm64.dmg` | Arraste para Aplicativos. Na 1ª vez: botão direito no app → **Abrir**. |
+| Linux | `LampWorks-…-Linux-x86_64.AppImage` | Permita executar (Propriedades → Permitir executar) e abra com dois cliques. |
+
+O app abre no navegador. Para fechar, use **Fechar o app** no menu lateral.
+
+## Instalar pelo terminal
 
 ### Linux (Fedora, Mint/LMDE, Ubuntu)
 

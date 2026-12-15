@@ -18,7 +18,10 @@ from fastapi import File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
-from lampworks import __version__, cota, estilos, ideias, midia, moldes, referencia
+from lampworks import __version__, cota, estilos, ideias, midia, moldes, producao, referencia
+from lampworks.db import Ideia as IdeiaDB
+from lampworks.db import sessao as sessao_db
+from lampworks.producao import fila
 from lampworks.provedores import texto
 from lampworks.config import ler_chave, pasta_dados, salvar_chave
 from lampworks.db import obter_engine, resumo_painel
@@ -39,7 +42,6 @@ MENU = [
 ]
 
 EM_BREVE = {
-    "producao": ("Produção", 4, "Roteiro, voz, edição, thumbnail e metadados com um clique."),
     "upload": ("Upload — Fila de Publicações", 5, "Envio e agendamento no YouTube por OAuth."),
     "analytics": ("Analytics", 6, "Views, inscritos e receita de cada canal, todo dia."),
     "custos": ("Custos de IA", 6, "Quanto cada vídeo e cada canal gastou em IA."),
@@ -301,6 +303,108 @@ def create_app() -> FastAPI:
         if not caminho.exists():
             raise HTTPException(404)
         return FileResponse(caminho, media_type="image/jpeg")
+
+    # ---------- Produção ----------
+
+    def _ideias_prontas() -> list:
+        from sqlmodel import select
+
+        with sessao_db() as s:
+            return list(s.exec(select(IdeiaDB).where(IdeiaDB.status == "pronta")))
+
+    @app.get("/producao", response_class=HTMLResponse)
+    def pagina_producao(request: Request, criados: int = 0):
+        return pagina(request, "producao.html", "producao", lista_moldes=moldes.listar(),
+                      prontas=_ideias_prontas(), nomes_moldes={m.id: m.nome for m in moldes.listar()},
+                      tem_ia=texto.provedor_disponivel() is not None, criados=criados,
+                      itens=producao.listar(), resumo=fila.resumo(), etapas=producao.ETAPAS)
+
+    @app.get("/producao/fila", response_class=HTMLResponse)
+    def parcial_fila(request: Request):
+        return templates.TemplateResponse(request, "_fila.html", {
+            "itens": producao.listar(), "resumo": fila.resumo(),
+            "nomes_moldes": {m.id: m.nome for m in moldes.listar()}})
+
+    @app.post("/producao/estimar", response_class=HTMLResponse)
+    async def estimar(request: Request):
+        form = await request.form()
+        n = len(form.getlist("ideias")) + len([t for t in str(form.get("temas", "")).splitlines() if t.strip()])
+        molde_id = int(form["molde_id"]) if form.get("molde_id") else None
+        est = fila.estimar_custo(max(n, 1), molde_id)
+        return templates.TemplateResponse(request, "_estimativa.html", {"e": est, "n": n})
+
+    @app.post("/producao/criar")
+    async def criar_producao(request: Request):
+        form = await request.form()
+        criados = 0
+        try:
+            if form.get("demo"):
+                molde_id = int(form["molde_id"])
+                producao.criar(molde_id, demo=True)
+                criados = 1
+            else:
+                for ideia_id in form.getlist("ideias"):
+                    with sessao_db() as s:
+                        ideia = s.get(IdeiaDB, int(ideia_id))
+                    if ideia and ideia.molde_id:
+                        producao.criar(ideia.molde_id, ideia_id=ideia.id)
+                        criados += 1
+                temas = [t.strip() for t in str(form.get("temas", "")).splitlines() if t.strip()]
+                if temas:
+                    if not form.get("molde_id"):
+                        raise ValueError("Escolha o Molde para os temas.")
+                    for t in temas[:50]:
+                        producao.criar(int(form["molde_id"]), tema=t)
+                        criados += 1
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        fila.iniciar_trabalhadores()
+        return RedirectResponse(f"/producao?criados={criados}", status_code=303)
+
+    @app.post("/producao/ligar")
+    def ligar_fila():
+        fila.iniciar_trabalhadores()
+        return RedirectResponse("/producao", status_code=303)
+
+    def _producao_ou_404(pid: int):
+        p = producao.obter(pid)
+        if p is None:
+            raise HTTPException(404, "Vídeo não encontrado.")
+        return p
+
+    @app.get("/producao/{pid}", response_class=HTMLResponse)
+    def ver_producao(request: Request, pid: int):
+        p = _producao_ou_404(pid)
+        molde = moldes.obter(p.molde_id) if p.molde_id else None
+        return pagina(request, "producao_ver.html", "producao", p=p, arq=producao.arquivos(p), molde=molde,
+                      formato=moldes.dados_de(molde).formato if molde else "longo", etapas=producao.ETAPAS)
+
+    @app.get("/producao/{pid}/arquivo/{nome}")
+    def arquivo_producao(pid: int, nome: str):
+        if nome not in ("video.mp4", "thumb_1.jpg", "thumb_2.jpg"):
+            raise HTTPException(404)
+        caminho = Path(_producao_ou_404(pid).pasta) / nome
+        if not caminho.exists():
+            raise HTTPException(404)
+        return FileResponse(caminho, media_type="video/mp4" if nome.endswith(".mp4") else "image/jpeg")
+
+    @app.post("/producao/{pid}/escolher")
+    def escolher(pid: int, titulo: int | None = Form(None), thumb: int | None = Form(None)):
+        _producao_ou_404(pid)
+        producao.escolher(pid, titulo, thumb)
+        return RedirectResponse(f"/producao/{pid}", status_code=303)
+
+    @app.post("/producao/{pid}/refazer")
+    def refazer(pid: int, desde: str = Form("montagem")):
+        _producao_ou_404(pid)
+        producao.refazer(pid, desde)
+        fila.iniciar_trabalhadores()
+        return RedirectResponse(f"/producao/{pid}", status_code=303)
+
+    @app.post("/producao/{pid}/cancelar")
+    def cancelar(pid: int):
+        fila.cancelar(pid)
+        return RedirectResponse("/producao", status_code=303)
 
     # ---------- Estilos ----------
 

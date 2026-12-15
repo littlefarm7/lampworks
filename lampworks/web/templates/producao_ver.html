@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.titulo or p.tema }}{% endblock %}
+{% block conteudo %}
+{% set meta = arq.metadados %}
+<header class="topo">
+  <div><h1>{{ p.titulo or p.tema }}</h1>
+    <p class="sub">{{ molde.nome if molde else "" }} · {{ p.idioma }} · custo de IA {{ p.custo_brl | brl }}{% if p.duracao_s %} · {{ p.duracao_s | round(1) }} s{% endif %}</p></div>
+  <a class="botao" href="/producao">Voltar</a>
+</header>
+{% if p.status in ("na_fila", "produzindo") %}
+<div class="cartao progresso" hx-get="/producao/{{ p.id }}" hx-trigger="every 3s" hx-select=".conteudo" hx-target=".conteudo" hx-swap="outerHTML">
+  <h3>{{ "Na fila" if p.status == "na_fila" else "Produzindo…" }}</h3>
+  <ol class="etapas">{% set atual = (p.etapa.split(' (')[0]) %}{% set idx = etapas.index(atual) if atual in etapas else -1 %}
+    {% for e in etapas %}<li class="{{ 'feita' if loop.index0 < idx else ('atual' if loop.index0 == idx else '') }}">{{ e }}{% if loop.index0 == idx and '(' in p.etapa %} {{ p.etapa.split(' ', 1)[1] }}{% endif %}</li>{% endfor %}
+  </ol>
+</div>
+{% elif p.status == "erro" %}
+<div class="aviso erro" role="alert">{{ p.erro }}</div>
+{% endif %}
+
+{% if arq.video %}
+<section class="grade resultado">
+  <div class="cartao"><video class="player {{ 'vertical' if formato == 'short' else '' }}" src="/producao/{{ p.id }}/arquivo/video.mp4" controls preload="metadata"></video></div>
+  <div class="cartao">
+    {% if meta %}
+    <form method="post" action="/producao/{{ p.id }}/escolher">
+      <h3>Título</h3>
+      {% for t in meta.titulos %}<label class="check opcao"><input type="radio" name="titulo" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 == meta.titulo_escolhido }}> {{ t }}</label>{% endfor %}
+      <h3>Thumbnail</h3>
+      <div class="thumbs">{% for t in arq.thumbs %}
+        <label class="thumb-opcao"><input type="radio" name="thumb" value="{{ loop.index }}" {{ 'checked' if loop.index == meta.thumb_escolhida }}><img src="/producao/{{ p.id }}/arquivo/{{ t }}" alt="Opção {{ loop.index }}"></label>{% endfor %}</div>
+      <button class="botao primario" type="submit">Salvar escolhas</button>
+    </form>
+    <h3>Descrição</h3><pre class="descricao">{{ meta.descricao }}</pre>
+    <p class="meta">Tags: {{ meta.tags | join(", ") }}</p>
+    {% if meta.midia_sintetica %}<p class="aviso alerta">Tem imagem realista feita por IA: o upload vai marcar "conteúdo alterado ou sintético".</p>{% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if arq.checagem %}
+<section class="cartao">
+  <h3>Checagem final {{ "✓" if arq.checagem.ok else "✕" }}</h3>
+  <ul class="checagem">{% for i in arq.checagem.itens %}<li class="{{ 'ok' if i.ok else ('erro' if i.grave else 'alerta') }}">{{ '✓' if i.ok else ('✕' if i.grave else '!') }} {{ i.nome }} <small class="meta">{{ i.detalhe }}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if arq.roteiro %}
+<details class="cartao"><summary><strong>Roteiro ({{ arq.roteiro.cenas | length }} cenas)</strong></summary>
+  <ol class="roteiro">{% for c in arq.roteiro.cenas %}<li><p>{{ c.narracao }}</p><small class="meta">Visual: {{ c.visual }}{% if c.texto_tela %} · Na tela: {{ c.texto_tela }}{% endif %}</small></li>{% endfor %}</ol>
+</details>
+{% endif %}
+
+<div class="acoes">
+  {% if p.status in ("na_fila", "erro") %}<form method="post" action="/producao/{{ p.id }}/cancelar"><button class="botao perigo" type="submit">Cancelar</button></form>{% endif %}
+  {% if p.status in ("pronto", "erro", "cancelado") %}
+  <form method="post" action="/producao/{{ p.id }}/refazer" class="linha-botoes">
+    <select name="desde" aria-label="Refazer a partir de"><option value="montagem">Refazer a montagem</option><option value="voz">Refazer voz e montagem</option><option value="roteiro">Refazer tudo (novo roteiro)</option></select>
+    <button class="botao" type="submit">Refazer</button>
+  </form>{% endif %}
+</div>
+{% endblock %}

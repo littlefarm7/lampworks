@@ -10,7 +10,8 @@
         <select name="molde_id" aria-label="Molde">{% for m in lista_moldes %}<option value="{{ m.id }}" {{ 'selected' if i.molde_id == m.id }}>{{ m.nome }}</option>{% endfor %}</select>
         <button class="botao pequeno" type="submit">{{ "Trocar" if i.molde_id else "Levar ao Molde" }}</button>
         {% else %}<a class="botao pequeno" href="/moldes/novo">Criar um Molde</a>{% endif %}
-        <span class="selo">{{ "pronta para produzir" if i.status == "pronta" else "aguardando Molde" }}</span>
+        <span class="selo">{{ {"pronta": "pronta para produzir", "em_producao": "em produção", "produzida": "produzida"}.get(i.status, "aguardando Molde") }}</span>
+        {% if i.status == "pronta" %}<a class="botao pequeno primario" href="/producao">Produzir</a>{% endif %}
       </form>
     </li>
     {% endfor %}

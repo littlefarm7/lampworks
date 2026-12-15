@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titulo %}Produção{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Produção</h1><p class="sub">Roteiro, voz, edição, thumbnail e metadados. Um vídeo por vez, na ordem da fila.</p></div>
+</header>
+{% if criados %}<div class="aviso ok" role="status">{{ icone('check') }} {{ criados }} vídeo{{ 's' if criados != 1 }} na fila.</div>{% endif %}
+{% if not lista_moldes %}
+<div class="cartao vazio grande"><p>Para produzir, crie primeiro um Molde (o perfil do canal).</p><a class="botao primario" href="/moldes/novo">Criar Molde</a></div>
+{% else %}
+{% if not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, só dá para fazer o vídeo de demonstração. <a href="/configuracoes">Colar a chave</a></div>{% endif %}
+<form class="cartao form-producao" method="post" action="/producao/criar"
+      hx-post="/producao/estimar" hx-trigger="change, keyup delay:500ms from:textarea" hx-target="#estimativa" hx-swap="innerHTML">
+  <div class="grade-campos">
+    <label>Molde<select name="molde_id">{% for m in lista_moldes %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}</select></label>
+  </div>
+  {% if prontas %}
+  <fieldset class="lista-prontas"><legend>Ideias prontas (cada uma usa o Molde dela)</legend>
+    {% for i in prontas %}<label class="check"><input type="checkbox" name="ideias" value="{{ i.id }}"> {{ i.titulo }} <small class="meta">· {{ nomes_moldes.get(i.molde_id, '?') }}</small></label>{% endfor %}
+  </fieldset>
+  {% endif %}
+  <label class="largo">Ou escreva temas, um por linha (cada linha vira um vídeo)
+    <textarea name="temas" rows="3" placeholder="Por que o céu é azul?&#10;O animal mais rápido do mundo"></textarea></label>
+  <div id="estimativa" class="estimativa" aria-live="polite"></div>
+  <div class="acoes">
+    <button class="botao" type="submit" name="demo" value="1" title="Usa um roteiro de exemplo, sem gastar nada">Vídeo de demonstração</button>
+    <button class="botao primario" type="submit" {% if not tem_ia %}disabled{% endif %}>{{ icone('play') }} Produzir</button>
+  </div>
+</form>
+{% endif %}
+<section id="fila" hx-get="/producao/fila" hx-trigger="every 3s" hx-swap="innerHTML">
+  {% include "_fila.html" %}
+</section>
+{% endblock %}

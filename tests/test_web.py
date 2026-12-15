@@ -257,3 +257,53 @@ def test_levar_ideia_ao_molde(cliente):
     assert "Levar ao Molde" in cliente.get("/ideias").text
     r = cliente.post(f"/ideias/{i.id}/molde", data={"molde_id": str(m.id)})
     assert "pronta para produzir" in r.text
+
+
+# ---------- Fase 4: Produção ----------
+
+from lampworks import producao as mod_prod  # noqa: E402
+from lampworks.producao import fila as mod_fila  # noqa: E402
+
+
+def test_producao_sem_molde(cliente):
+    assert "crie primeiro um Molde" in cliente.get("/producao").text
+
+
+def test_producao_demo_pela_tela(cliente, monkeypatch):
+    monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
+    monkeypatch.setenv("LAMPWORKS_QUALIDADE", "teste")
+    m = mod_moldes.criar(mod_moldes.padrao("Canal Demo", duracao_alvo_s=25))
+    r = cliente.get("/producao")
+    assert "Vídeo de demonstração" in r.text and "Sem a chave do Claude" in r.text
+    r = cliente.post("/producao/criar", data={"molde_id": str(m.id), "demo": "1"}, follow_redirects=True)
+    assert "1 vídeo na fila" in r.text and "A produção está parada" in r.text
+    mod_fila.rodar_ate_esvaziar()
+    p = mod_prod.listar()[0]
+    pagina_video = cliente.get(f"/producao/{p.id}").text
+    assert "Checagem final ✓" in pagina_video and "Polvos têm três corações" in pagina_video
+    assert cliente.get(f"/producao/{p.id}/arquivo/video.mp4").headers["content-type"] == "video/mp4"
+    assert cliente.get(f"/producao/{p.id}/arquivo/thumb_2.jpg").status_code == 200
+    assert cliente.get(f"/producao/{p.id}/arquivo/roteiro.json").status_code == 404
+    cliente.post(f"/producao/{p.id}/escolher", data={"titulo": "1", "thumb": "2"})
+    assert mod_prod.arquivos(mod_prod.obter(p.id))["metadados"]["thumb_escolhida"] == 2
+    cliente.post(f"/producao/{p.id}/refazer", data={"desde": "montagem"})
+    assert mod_prod.obter(p.id).status == "na_fila"
+    assert "Canal Demo" in cliente.get("/producao/fila").text
+
+
+def test_estimativa_e_temas(cliente):
+    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
+    m = mod_moldes.criar(mod_moldes.padrao("Canal"))
+    r = cliente.post("/producao/estimar", data={"molde_id": str(m.id), "temas": "Tema 1\nTema 2\n\n"})
+    assert "2 vídeos" in r.text and "R$" in r.text
+    r = cliente.post("/producao/criar", data={"molde_id": str(m.id), "temas": "Tema 1\nTema 2"}, follow_redirects=True)
+    assert "2 vídeos na fila" in r.text
+    assert [p.tema for p in mod_prod.listar()] == ["Tema 2", "Tema 1"]
+    cliente.post(f"/producao/{mod_prod.listar()[0].id}/cancelar")
+    assert mod_prod.listar()[0].status == "cancelado"
+
+
+def test_dashboard_conta_fila(cliente):
+    m = mod_moldes.criar(mod_moldes.padrao("Canal"))
+    mod_prod.criar(m.id, demo=True)
+    assert "1 vídeo em processamento" in cliente.get("/").text

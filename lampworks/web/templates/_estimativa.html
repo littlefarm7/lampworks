@@ -1,0 +1,2 @@
+{% from "_icones.html" import icone %}
+{% if n %}<p>{{ icone('moeda') }} Este lote de <strong>{{ n }} vídeo{{ 's' if n != 1 }}</strong> deve custar cerca de <strong>{{ e.total_brl | brl }}</strong> em IA ({{ e.por_video_brl | brl }} por vídeo, modo {{ e.modo }}). <small class="meta">Base: {{ e.base }}.</small></p>{% endif %}

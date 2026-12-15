@@ -1,7 +1,9 @@
 # Como operar o LampWorks (guia para agentes de IA)
 
 O LampWorks expõe as mesmas funções em três portas: interface web, CLI (`lampworks ...`) e
-servidor MCP (Fase 6). Use a CLI com `--json` para ler a saída com segurança.
+servidor MCP (`lampworks mcp`, stdio). Com o servidor MCP, prefira as ferramentas dele; elas
+devolvem `precisa_confirmar` nas ações pagas ou públicas (mostre à pessoa e só confirme com o "sim" dela).
+Na CLI, use sempre `--json`.
 
 ## Regras
 
@@ -70,7 +72,15 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
 25. Vídeo que continua privado depois do horário: o projeto do Google Cloud não tem a auditoria do YouTube.
     Explique isso à pessoa; não tente contornar.
 
-Os comandos `painel` e `mcp` chegam na Fase 6.
+### Painel, piloto e MCP (Fase 6)
+
+26. Números do mês: `lampworks painel --json` (`--atualizar` puxa o YouTube Analytics antes).
+27. Lançar venda/parceria: `lampworks receita CANAL venda 150.00 --descricao "..."`
+28. Gastos de IA: `lampworks custo --json`
+29. Piloto automático (**gasta dinheiro todo dia**; só ligue com o "sim" da pessoa e diga o custo/dia):
+    `lampworks piloto configurar MOLDE --ligar --hora 07:00 --videos 2`
+30. Servidor MCP: `lampworks mcp`. Para o Hermes: `lampworks hermes instalar` (ver `docs/hermes.md`).
+31. Skills para agentes ficam em `skills/` (padrão agentskills.io).
 
 ## Para quem edita o código
 
@@ -84,6 +94,9 @@ Os comandos `painel` e `mcp` chegam na Fase 6.
 - Testes de produção usam `LAMPWORKS_VOZ_FORCADA=teste` (voz sintética) e `LAMPWORKS_QUALIDADE=teste`.
 - Upload: `google_oauth.py` (login e tokens cifrados) e `upload.py` (agenda, envio resumível, fila).
   Testes usam o Google falso de `tests/google_falso.py`.
+- Fase 6: `painel.py` (Analytics, receitas, custos), `piloto.py` (piloto + APScheduler), `mcp_servidor.py`
+  (ferramentas MCP), `hermes.py` (instalador), `trabalhos.py` (um só processo cuida das filas).
+  Toda função nova precisa existir nas 3 portas: tela, CLI e MCP.
 - Tabelas novas e colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
   Coluna nova precisa ser opcional ou ter valor padrão.
 - IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.

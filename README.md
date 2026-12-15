@@ -6,8 +6,8 @@ O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais face
 acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e mostra os resultados.
 É de código aberto. Suas chaves e seus vídeos ficam só no seu PC.
 
-> **Status:** Fases 1 a 5 de 6 prontas (base, ideias, Moldes, Produção e Upload).
-> O Painel (Analytics), o servidor MCP e o piloto automático chegam na Fase 6.
+> **Status:** as 6 fases estão prontas: Ideias, Moldes, Produção, Upload, Painel e porta para agentes
+> (CLI, servidor MCP, piloto automático e Hermes).
 
 ## Instalar
 
@@ -195,6 +195,47 @@ O login é sempre numa janela do navegador. O LampWorks nunca vê sua senha.
 o dia seguinte. Cada thumbnail gasta 50 unidades e cada edição de vídeo já enviado, 50.
 A thumbnail personalizada só é aceita em canal **verificado por telefone** no YouTube.
 
+## Painel (Analytics)
+
+- Uma vez por dia (com o app aberto), o LampWorks puxa da **YouTube Analytics API**, para cada canal:
+  views, inscritos ganhos, tempo assistido e receita estimada (só em canal monetizado).
+- Em **Analytics**:
+  - lance **vendas de produto** e **parcerias** (valor e data);
+  - no topo: receita do mês de todos os canais, custo de IA e **lucro = receita − custo**;
+  - abaixo: um bloco por canal, com gráfico de 30 dias.
+- Em **Custos de IA**: quanto cada vídeo e cada canal gastou, por tarefa (texto, visão, voz, imagem).
+- Botão **Atualizar agora** para não esperar o dia seguinte.
+
+## Piloto automático
+
+1. Em **Skills & MCP**, escolha para cada Molde o horário, o nicho e quantos vídeos por dia.
+2. Marque **Ligar o piloto**. A tela mostra o custo estimado por dia.
+3. Com o app aberto, no horário, ele:
+   - caça ideias;
+   - cria um ângulo novo para cada vídeo viral ainda não usado;
+   - produz e agenda nos horários do Molde.
+4. **Rodar agora** faz uma rodada na hora.
+
+## Agentes de IA (MCP) e Hermes
+
+O LampWorks tem um servidor MCP com as mesmas funções do app (caçar, criar Molde, produzir,
+agendar, painel, piloto). Ações que custam dinheiro ou publicam algo pedem confirmação.
+
+- **Claude Code:**
+  ```bash
+  claude mcp add lampworks -- lampworks mcp
+  ```
+- **Codex, OpenCode, Antigravity:** registre o comando `lampworks mcp` (stdio).
+- **Hermes Agent:**
+  ```bash
+  lampworks hermes instalar
+  ```
+  Registra o servidor e copia as 4 skills. Com o gateway do Telegram, dá para mandar
+  "produz 2 vídeos do canal X". Exemplos de tarefas agendadas: [docs/hermes.md](docs/hermes.md).
+
+O servidor MCP também produz e envia vídeos em segundo plano quando o app está fechado.
+Se o app estiver aberto, só um dos dois cuida da fila, sem repetir vídeo.
+
 ## Onde ficam seus dados
 
 | Sistema | Pasta |
@@ -242,6 +283,14 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks upload rodar` | Envia o que está na fila e confere o que já foi publicado |
 | `lampworks upload reagendar ID "AAAA-MM-DD HH:MM"` | Muda a data de publicação |
 | `lampworks upload cancelar ID` | Cancela (se já foi enviado, o vídeo fica privado) |
+| `lampworks painel` | Receita, custo de IA, lucro e números por canal (`--mes AAAA-MM`, `--atualizar`) |
+| `lampworks receita CANAL venda 150.00` | Lança uma venda (ou `parceria`) |
+| `lampworks custo` | Gastos de IA do mês por vídeo e por canal + estimativa (`--videos 20`) |
+| `lampworks piloto listar` | Mostra o piloto automático de cada Molde |
+| `lampworks piloto configurar MOLDE --ligar --hora 07:00 --videos 2` | Liga e configura o piloto |
+| `lampworks piloto rodar MOLDE` | Roda uma rodada do piloto agora |
+| `lampworks mcp` | Liga o servidor MCP (para agentes de IA) |
+| `lampworks hermes instalar` | Registra no Hermes Agent e copia as skills (`--perfil NOME`) |
 
 ## Limites reais do YouTube
 
@@ -288,7 +337,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 3. ✅ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
 4. ✅ **Produção:** roteiro, voz, edição, thumbnail e metadados.
 5. ✅ **Upload:** OAuth, envio, agendamento e fila.
-6. ⏳ **Painel e agentes:** Analytics, custos, CLI completa, servidor MCP e piloto automático.
+6. ✅ **Painel e agentes:** Analytics, custos, CLI completa, servidor MCP e piloto automático.
 
 ## Para desenvolvedores
 

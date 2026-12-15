@@ -1,6 +1,6 @@
 [project]
 name = "lampworks"
-version = "0.5.0"
+version = "0.6.0"
 description = "Descubra. Produza. Publique. Automaticamente. App local para canais faceless do YouTube."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -23,6 +23,9 @@ dependencies = [
     "google-auth-oauthlib>=1.2",
     "cryptography>=42",
     "keyring>=25",
+    "mcp>=2.3",
+    "ruamel.yaml>=0.18",
+    "apscheduler>=3.10,<4",
     "tzdata; sys_platform == 'win32'",
 ]
 
@@ -39,6 +42,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["lampworks"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "lampworks/_skills"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

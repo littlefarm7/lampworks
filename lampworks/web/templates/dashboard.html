@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_grafico.html" import grafico %}
 {% block titulo %}Dashboard{% endblock %}
 {% block conteudo %}
 <header class="topo">
@@ -23,6 +24,8 @@
 </section>
 {% endif %}
 
+{% macro variacao(v) %}{% if v is not none %}<span class="variacao {{ 'sobe' if v >= 0 else 'desce' }}">{{ '↑' if v >= 0 else '↓' }} {{ '%+.1f' | format(v) | replace('.', ',') }}%</span>{% endif %}{% endmacro %}
+
 <section class="metricas">
   <div class="cartao metrica">
     <div class="rotulo"><span class="chip azul">{{ icone('play') }}</span>Canais Ativos</div>
@@ -31,41 +34,38 @@
   </div>
   <div class="cartao metrica">
     <div class="rotulo"><span class="chip azul">{{ icone('olho') }}</span>Visualizações</div>
-    <div class="valor">{{ resumo.views | compacto }}</div>
-    <div class="nota">soma de todos os vídeos</div>
+    <div class="valor">{{ painel.views_30 | compacto }}</div>
+    <div class="nota">{{ variacao(painel.variacao_views) }} últimos 30 dias</div>
   </div>
   <div class="cartao metrica">
     <div class="rotulo"><span class="chip verde">{{ icone('dolar') }}</span>Receita Estimada</div>
-    <div class="valor">{{ resumo.receita | brl }}</div>
-    <div class="nota">via YouTube Analytics (Fase 6)</div>
+    <div class="valor">{{ painel.receita_brl | brl }}</div>
+    <div class="nota">neste mês (AdSense, vendas e parcerias)</div>
   </div>
   <div class="cartao metrica">
     <div class="rotulo"><span class="chip azul">{{ icone('tendencia') }}</span>Custo de IA</div>
-    <div class="valor">{{ resumo.custo_mes | brl }}</div>
-    <div class="nota">neste mês</div>
+    <div class="valor">{{ painel.custo_ia_brl | brl }}</div>
+    <div class="nota">neste mês · lucro {{ painel.lucro_brl | brl }}</div>
   </div>
 </section>
 
 <section class="grade">
   <div class="cartao grafico">
-    <h3>Visualizações</h3>
-    <div class="vazio">
-      <svg viewBox="0 0 400 120" class="linha-fantasma" aria-hidden="true">
-        <polyline points="0,100 40,85 80,90 120,70 160,75 200,55 240,60 280,40 320,48 360,25 400,30"/>
-      </svg>
-      <p>O gráfico aparece quando houver um canal conectado.</p>
-    </div>
+    <div class="cab"><h3>Visualizações</h3><a href="/analytics" class="meta">Ver Analytics →</a></div>
+    {{ grafico(g_views, "Visualizações de todos os canais") }}
   </div>
   <div class="cartao canais">
-    <div class="cab"><h3>Seus Canais</h3></div>
-    {% if resumo.canais %}
+    <div class="cab"><h3>Seus Canais</h3>{% if canais_top %}<a href="/analytics" class="meta">Ver todos →</a>{% endif %}</div>
+    {% if canais_top %}
     <ul class="lista-canais">
-      {% for c in resumo.canais %}
-      <li><span class="avatar">{{ c.nome[:1] }}</span><div><strong>{{ c.nome }}</strong><small>{{ c.inscritos | compacto }} inscritos</small></div></li>
+      {% for c in canais_top %}
+      <li>{% if c.thumbnail %}<img class="avatar" src="{{ c.thumbnail }}" alt="" onerror="this.style.visibility='hidden'">{% else %}<span class="avatar">{{ c.nome[:1] }}</span>{% endif %}
+        <div><strong>{{ c.nome }}</strong><small>{{ c.inscritos | compacto }} inscritos</small></div>
+        {% if c.crescimento_inscritos is not none %}<span class="variacao {{ 'sobe' if c.crescimento_inscritos >= 0 else 'desce' }} direita">{{ '↑' if c.crescimento_inscritos >= 0 else '↓' }} {{ '%.1f' | format(c.crescimento_inscritos | abs) | replace('.', ',') }}%</span>{% endif %}</li>
       {% endfor %}
     </ul>
     {% else %}
-    <div class="vazio"><p>Nenhum canal ainda.</p></div>
+    <div class="vazio"><p>Nenhum canal ainda. <a href="/upload">Conectar</a></p></div>
     {% endif %}
   </div>
 </section>
@@ -82,7 +82,8 @@
   </div>
   <div class="cartao turbo">
     <span class="chip grande azul">{{ icone('raio') }}</span>
-    <div><strong>Modo só Claude</strong><small>Só a chave do Claude já faz tudo funcionar</small></div>
+    <div><strong>Piloto automático</strong><small>Caça, produz e agenda sozinho todo dia</small></div>
+    <a class="botao" href="/skills">Configurar {{ icone('seta') }}</a>
   </div>
 </section>
 {% endblock %}

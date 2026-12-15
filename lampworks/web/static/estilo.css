@@ -301,3 +301,43 @@ img.avatar { object-fit: cover; }
 .form-agendar label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
 @media (max-width: 800px) { .pubs li { grid-template-columns: 90px 1fr; } }
 .cartao > .aviso { margin-top: 14px; }
+
+/* ---------- Fase 6: gráficos e Painel ---------- */
+.grafico-linha { margin: 10px 0 0; }
+.grafico-linha svg { width: 100%; height: auto; display: block; overflow: visible; }
+.grafico-linha .grade { stroke: var(--borda); stroke-width: 1; }
+.grafico-linha .eixo { fill: var(--texto-2); font-size: 11px; font-family: inherit; }
+.grafico-linha .traco { fill: none; stroke: #4FB3FF; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.grafico-linha .area { fill: rgba(79, 179, 255, .12); }
+.grafico-linha .fim { fill: #4FB3FF; stroke: var(--cartao); stroke-width: 2; }
+.grafico-linha .ponto rect { fill: transparent; }
+.grafico-linha .ponto line { stroke: var(--texto-2); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; vector-effect: non-scaling-stroke; }
+.grafico-linha .ponto circle { fill: #4FB3FF; stroke: var(--cartao); stroke-width: 2; opacity: 0; }
+.grafico-linha .ponto:hover line, .grafico-linha .ponto:hover circle { opacity: 1; }
+.tabela-dados summary { font-size: 12.5px; color: var(--texto-2); cursor: pointer; margin-top: 4px; }
+.tabela-dados .tabela { max-width: 320px; }
+.variacao { font-size: 12.5px; font-weight: 600; }
+.variacao.sobe { color: var(--verde); }
+.variacao.desce { color: var(--vermelho); }
+.grade-canais { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 16px; }
+.cab-canal { display: flex; gap: 12px; align-items: center; }
+.cab-canal .direita, .lista-canais .direita { margin-left: auto; text-align: right; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 8px; margin: 12px 0 0; }
+.numeros div { background: var(--fundo-2); border-radius: 8px; padding: 8px 10px; }
+.numeros dt { font-size: 11.5px; color: var(--texto-2); }
+.numeros dd { margin: 2px 0 0; font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.numeros dd.sobe { color: var(--verde); }
+.numeros dd.desce { color: var(--vermelho); }
+.form-receita { align-items: flex-end; gap: 12px; margin: 12px 0; }
+.form-receita label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--texto-2); }
+.form-receita label.largo { flex: 1; min-width: 200px; }
+.form-receita input, .campo-mes { background: var(--fundo-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 9px 10px; font: inherit; font-size: 14px; }
+.pequeno-valor { font-size: 18px !important; }
+.grade-pilotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 12px; }
+.piloto { display: flex; flex-direction: column; gap: 10px; background: var(--fundo-2); }
+.piloto.ligado { border-color: rgba(47, 212, 122, .45); }
+.piloto .grade-campos { grid-template-columns: 1fr 1fr; }
+.piloto input[type=time], .form-agendar input { background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px; padding: 9px 10px; font: inherit; }
+.codigo { background: var(--fundo-2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; font-size: 13px; overflow-x: auto; margin: 4px 0 10px; }
+.ferramentas { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+.grafico-linha .ponto line, .grafico-linha .ponto circle, .grafico-linha .fim, .grafico-linha .traco, .grafico-linha .area { pointer-events: none; }

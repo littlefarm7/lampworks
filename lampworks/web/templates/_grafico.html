@@ -1,0 +1,30 @@
+{% macro grafico(g, rotulo, unidade="views") -%}
+{% if g %}
+<figure class="grafico-linha">
+  <svg viewBox="0 0 {{ g.largura }} {{ g.altura }}" role="img" aria-label="{{ rotulo }}: {{ g.pontos | length }} dias, último {{ g.ultimo.valor | int | compacto }} {{ unidade }}">
+    {% for m in g.marcas_y %}
+    <line class="grade" x1="{{ g.esq }}" x2="{{ g.dir }}" y1="{{ m.y }}" y2="{{ m.y }}"/>
+    <text class="eixo" x="{{ g.esq - 8 }}" y="{{ m.y + 4 }}" text-anchor="end">{{ m.valor | int | compacto }}</text>
+    {% endfor %}
+    {% for m in g.marcas_x %}<text class="eixo" x="{{ m.x }}" y="{{ g.altura - 6 }}" text-anchor="middle">{{ m.rotulo }}</text>{% endfor %}
+    <path class="area" d="{{ g.area }}"/>
+    <path class="traco" d="{{ g.caminho }}"/>
+    <circle class="fim" cx="{{ g.ultimo.x }}" cy="{{ g.ultimo.y }}" r="4"/>
+    {% for p in g.pontos %}
+    <g class="ponto">
+      <rect x="{{ p.hit_x }}" y="{{ g.topo }}" width="{{ p.hit_w }}" height="{{ g.base_y - g.topo }}"/>
+      <line x1="{{ p.x }}" x2="{{ p.x }}" y1="{{ g.topo }}" y2="{{ g.base_y }}"/>
+      <circle cx="{{ p.x }}" cy="{{ p.y }}" r="5"/>
+      <title>{{ p.rotulo }}: {{ "{:,}".format(p.valor | int).replace(",", ".") }} {{ unidade }}</title>
+    </g>
+    {% endfor %}
+  </svg>
+  <details class="tabela-dados"><summary>Ver os números</summary>
+    <table class="tabela"><thead><tr><th>Dia</th><th>{{ unidade | capitalize }}</th></tr></thead>
+      <tbody>{% for p in g.pontos %}<tr><td>{{ p.rotulo }}</td><td>{{ "{:,}".format(p.valor | int).replace(",", ".") }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+</figure>
+{% else %}
+<div class="vazio"><p>O gráfico aparece depois da primeira atualização do Painel (precisa de 2 dias de dados).</p></div>
+{% endif %}
+{%- endmacro %}

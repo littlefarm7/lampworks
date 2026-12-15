@@ -22,19 +22,24 @@ def test_dashboard_vazio_sem_dados_falsos(cliente):
 
 
 def test_dashboard_com_dados(cliente):
+    from datetime import date, timedelta
+    from lampworks.db import MetricaDia
     with sessao() as s:
-        canal = Canal(nome="Fatos Incríveis", inscritos=942_000)
+        canal = Canal(nome="Fatos Incríveis", youtube_id="UC1", inscritos=942_000)
         s.add(canal)
         s.commit()
         s.refresh(canal)
-        s.add(Video(canal_id=canal.id, titulo="x", views=2_800_000, status="publicado"))
-        s.add(CustoIA(canal_id=canal.id, provedor="anthropic", tarefa="texto", valor_brl=96.12))
+        for k in range(1, 31):
+            s.add(MetricaDia(canal_id=canal.id, dia=date.today() - timedelta(days=k), views=90_000 + k * 100,
+                             inscritos_ganhos=400))
+            s.add(MetricaDia(canal_id=canal.id, dia=date.today() - timedelta(days=30 + k), views=80_000))
+        s.add(CustoIA(provedor="anthropic", tarefa="texto", valor_brl=96.12))
         s.commit()
     r = cliente.get("/")
-    assert "Fatos Incríveis" in r.text
-    assert "942K inscritos" in r.text
-    assert "2.8M" in r.text
-    assert "R$ 96,12" in r.text
+    assert "Fatos Incríveis" in r.text and "942K inscritos" in r.text
+    assert "2.7M" in r.text  # 30 dias de ~91 mil views
+    assert "R$ 96,12" in r.text and "↑ +14,4%" in r.text
+    assert "<svg" in r.text and "Ver os números" in r.text
 
 
 def test_boas_vindas_some_com_chaves(cliente):
@@ -381,3 +386,38 @@ def test_canal_ligar_molde_e_desconectar(cliente):
     cliente.post(f"/canais/{c.id}/desconectar")
     with sessao() as s:
         assert not s.get(Canal, c.id).ativo
+
+
+# ---------- Fase 6 ----------
+
+def test_analytics_custos_e_receita(cliente):
+    from lampworks.db import Canal
+    with sessao() as s:
+        c = Canal(nome="Fatos", youtube_id="UC1", inscritos=10)
+        s.add(c)
+        s.commit()
+        s.refresh(c)
+    r = cliente.get("/analytics")
+    assert r.status_code == 200 and "Receita total do mês" in r.text and "Fatos" in r.text
+    r = cliente.post("/analytics/receita", data={"canal_id": str(c.id), "tipo": "venda", "valor": "1.234,50",
+                                                 "descricao": "ebook"}, follow_redirects=True)
+    assert "R$ 1.234,50" in r.text
+    r = cliente.post("/analytics/receita", data={"canal_id": str(c.id), "tipo": "venda", "valor": "abc"},
+                     follow_redirects=True)
+    assert "Valor ou data inválidos" in r.text
+    assert "Por vídeo" in cliente.get("/custos").text
+    assert cliente.get("/analytics?mes=2026-02").status_code == 200
+
+
+def test_skills_mcp_e_piloto(cliente, tmp_path, monkeypatch):
+    m = mod_moldes.criar(mod_moldes.padrao("Fatos", nicho="curiosidades"))
+    r = cliente.get("/skills")
+    assert r.status_code == 200 and "claude mcp add lampworks" in r.text and "ferramentas do servidor MCP" in r.text
+    r = cliente.post(f"/skills/piloto/{m.id}", data={"hora": "08:30", "videos_por_dia": "2", "nicho": ""},
+                     follow_redirects=True)
+    assert "Piloto salvo" in r.text and 'value="08:30"' in r.text
+    r = cliente.post(f"/skills/piloto/{m.id}", data={"hora": "08:30", "videos_por_dia": "2", "ativo": "1"},
+                     follow_redirects=True)
+    assert "chave do Claude" in r.text  # não liga sem a chave
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "sem-hermes"))
+    assert "Instale o Hermes" in cliente.post("/skills/hermes", data={}, follow_redirects=True).text

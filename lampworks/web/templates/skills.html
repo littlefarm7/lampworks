@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Skills & MCP{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Skills & MCP</h1><p class="sub">Piloto automático e agentes de IA (Claude Code, Codex, OpenCode, Antigravity e Hermes).</p></div>
+</header>
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<section class="cartao">
+  <h3>Piloto automático</h3>
+  <p class="sub">Com o app aberto, no horário escolhido: caça ideias no nicho, cria um ângulo novo para cada vídeo viral ainda não usado, produz e agenda nos horários do Molde. <strong>Gasta dinheiro de IA todo dia</strong> enquanto estiver ligado.</p>
+  {% if not tem_ia %}<div class="aviso alerta">O piloto precisa da chave do Claude. <a href="/configuracoes">Configurações</a></div>{% endif %}
+  {% if pilotos %}
+  <div class="grade-pilotos">
+    {% for x in pilotos %}{% set p = x.p %}
+    <form class="cartao piloto {{ 'ligado' if p.ativo }}" method="post" action="/skills/piloto/{{ x.m.id }}">
+      <div class="cab"><strong>{{ x.m.nome }}</strong><span class="status {{ 'pronto' if p.ativo else 'cancelado' }}">{{ "ligado" if p.ativo else "desligado" }}</span></div>
+      <div class="grade-campos">
+        <label>Horário ({{ x.fuso }})<input type="time" name="hora" value="{{ p.hora }}"></label>
+        <label>Vídeos por dia<input type="number" name="videos_por_dia" min="1" max="10" value="{{ p.videos_por_dia }}"></label>
+        <label class="largo">Nicho<input name="nicho" value="{{ p.nicho }}" placeholder="{{ x.nicho_molde or 'defina o nicho' }}"></label>
+        <label class="check"><input type="checkbox" name="ativo" value="1" {{ 'checked' if p.ativo }}> Ligar o piloto</label>
+      </div>
+      <p class="meta">Custo estimado: <strong>{{ x.custo | brl }} por dia</strong>{% if execucoes.get('piloto-' ~ x.m.id) %} · próxima: {{ execucoes['piloto-' ~ x.m.id][:16].replace('T', ' ') }}{% endif %}</p>
+      {% if p.ultimo_resultado %}<p class="meta">Última rodada: {{ p.ultimo_resultado }}</p>{% endif %}
+      <div class="linha-botoes">
+        <button class="botao primario pequeno" type="submit">Salvar</button>
+        <button class="botao pequeno" type="submit" formaction="/skills/piloto/{{ x.m.id }}/rodar"
+                onclick="return confirm('Rodar o piloto agora? Custa cerca de {{ x.custo | brl }} e agenda os vídeos no YouTube.')">Rodar agora</button>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+  {% else %}<p class="sub">Crie um Molde primeiro.</p>{% endif %}
+</section>
+
+<section class="grade">
+  <div class="cartao">
+    <h3>Servidor MCP</h3>
+    <p class="sub">Qualquer agente compatível com MCP opera o LampWorks pelas mesmas funções do app. Ações pagas ou públicas pedem confirmação.</p>
+    <p class="meta">Claude Code</p><pre class="codigo">claude mcp add lampworks -- {{ comando }}</pre>
+    <p class="meta">Codex, OpenCode, Antigravity e outros (stdio)</p><pre class="codigo">{{ comando }}</pre>
+  </div>
+  <div class="cartao">
+    <h3>Hermes Agent</h3>
+    <p class="sub">Registra o servidor MCP no Hermes e copia as skills {{ skills | join(", ") }}. Depois dá para mandar "produz 2 vídeos do canal X" pelo Telegram.</p>
+    <form method="post" action="/skills/hermes" class="linha-botoes form-agendar">
+      <label>Perfil (opcional)<input name="perfil" placeholder="ex.: fatos-incriveis"></label>
+      <button class="botao primario" type="submit">Instalar no Hermes</button>
+    </form>
+    <p class="meta">Exemplos de tarefas agendadas e controle pelo Telegram: <code>docs/hermes.md</code>.</p>
+  </div>
+</section>
+
+<details class="cartao"><summary><strong>{{ ferramentas | length }} ferramentas do servidor MCP</strong></summary>
+  <ul class="ferramentas">{% for f in ferramentas %}<li><code>{{ f.nome }}</code> <span class="meta">{{ f.descricao }}</span></li>{% endfor %}</ul>
+</details>
+{% endblock %}

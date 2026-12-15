@@ -18,7 +18,9 @@ from fastapi import File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
-from lampworks import __version__, cota, estilos, google_oauth, ideias, midia, moldes, producao, referencia, upload
+from lampworks import __version__, cota, estilos, google_oauth, ideias, midia, moldes, painel, producao, referencia, upload
+from lampworks import trabalhos
+from lampworks.web import graficos
 from lampworks.db import Ideia as IdeiaDB
 from lampworks.db import sessao as sessao_db
 from lampworks.producao import fila
@@ -42,9 +44,6 @@ MENU = [
 ]
 
 EM_BREVE = {
-    "analytics": ("Analytics", 6, "Views, inscritos e receita de cada canal, todo dia."),
-    "custos": ("Custos de IA", 6, "Quanto cada vídeo e cada canal gastou em IA."),
-    "skills": ("Skills & MCP", 6, "CLI, servidor MCP e integração com o Hermes Agent."),
 }
 
 
@@ -98,8 +97,11 @@ def create_app() -> FastAPI:
             ("Colar a chave da YouTube Data API", chaves["YOUTUBE_API_KEY"]["configurada"]),
             ("Caçar a primeira ideia", ideias.ja_cacou()),
         ]
+        res = painel.resumo()
+        canais_top = sorted(res["canais"], key=lambda c: -c["inscritos"])[:4]
         return pagina(request, "dashboard.html", "dashboard",
-                      resumo=resumo_painel(), passos=passos,
+                      resumo=resumo_painel(), passos=passos, painel=res, canais_top=canais_top,
+                      g_views=graficos.linha(res["serie_total"]),
                       primeira_vez=not all(feito for _, feito in passos))
 
     @app.get("/configuracoes", response_class=HTMLResponse)
@@ -373,12 +375,12 @@ def create_app() -> FastAPI:
                         criados += 1
         except ValueError as e:
             raise HTTPException(400, str(e))
-        fila.iniciar_trabalhadores()
+        trabalhos.iniciar_tudo()
         return RedirectResponse(f"/producao?criados={criados}", status_code=303)
 
     @app.post("/producao/ligar")
     def ligar_fila():
-        fila.iniciar_trabalhadores()
+        trabalhos.iniciar_tudo()
         return RedirectResponse("/producao", status_code=303)
 
     def _producao_ou_404(pid: int):
@@ -423,7 +425,7 @@ def create_app() -> FastAPI:
     def refazer(pid: int, desde: str = Form("montagem")):
         _producao_ou_404(pid)
         producao.refazer(pid, desde)
-        fila.iniciar_trabalhadores()
+        trabalhos.iniciar_tudo()
         return RedirectResponse(f"/producao/{pid}", status_code=303)
 
     @app.post("/producao/{pid}/cancelar")
@@ -515,7 +517,7 @@ def create_app() -> FastAPI:
             upload.agendar(pid, int(canal_id) if canal_id else None, _quando(quando, p.molde_id))
         except upload.ErroUpload as e:
             return _volta(f"/producao/{pid}", str(e))
-        upload.iniciar_trabalhador()
+        trabalhos.iniciar_tudo()
         return _volta("/upload")
 
     def _pub_ou_404(pub_id: int):
@@ -559,7 +561,7 @@ def create_app() -> FastAPI:
             from lampworks.upload import _atualizar as atualizar_pub
 
             atualizar_pub(pub_id, status="na_fila", erro="", adiado_ate=None)
-            upload.iniciar_trabalhador()
+            trabalhos.iniciar_tudo()
         return _volta("/upload")
 
     @app.get("/upload/{pub_id}/thumb")
@@ -568,6 +570,111 @@ def create_app() -> FastAPI:
         if not pub.thumb or not Path(pub.thumb).exists():
             raise HTTPException(404)
         return FileResponse(pub.thumb, media_type="image/jpeg")
+
+    # ---------- Painel (Analytics) e custos ----------
+
+    @app.get("/analytics", response_class=HTMLResponse)
+    def pagina_analytics(request: Request, mes: str = "", erro: str = "", atualizado: int = 0):
+        from datetime import date
+
+        if mes and not re.fullmatch(r"\d{4}-\d{2}", mes):
+            mes = ""
+        res = painel.resumo(mes or None)
+        for c in res["canais"]:
+            c["grafico"] = graficos.linha(c["serie"], largura=480, altura=180)
+        canais_ = google_oauth.canais()
+        return pagina(request, "analytics.html", "analytics", r=res, erro=erro, atualizado=atualizado,
+                      canais=canais_, nomes={c.id: c.nome for c in canais_},
+                      manuais=painel.receitas_manuais(), hoje=date.today().isoformat())
+
+    @app.post("/analytics/atualizar")
+    def atualizar_analytics():
+        resultados = painel.atualizar_todos()
+        erros = "; ".join(f"{r['canal']}: {r['erro']}" for r in resultados if r.get("erro"))
+        avisos = "; ".join(f"{r['canal']}: {r['aviso']}" for r in resultados if r.get("aviso"))
+        if erros or avisos:
+            return _volta("/analytics", " ".join(x for x in (erros, avisos) if x))
+        return RedirectResponse(f"/analytics?atualizado={len(resultados)}", status_code=303)
+
+    @app.post("/analytics/receita")
+    def nova_receita(canal_id: int = Form(...), tipo: str = Form(...), valor: str = Form(...),
+                     descricao: str = Form(""), dia: str = Form("")):
+        from datetime import date
+
+        try:
+            painel.registrar_receita(canal_id, tipo, float(valor.replace(".", "").replace(",", ".")
+                                                         if "," in valor else valor), descricao,
+                                     date.fromisoformat(dia) if dia else None)
+        except (painel.ErroPainel, ValueError) as e:
+            return _volta("/analytics", str(e) if isinstance(e, painel.ErroPainel) else "Valor ou data inválidos.")
+        return _volta("/analytics")
+
+    @app.post("/analytics/receita/{receita_id}/apagar")
+    def apagar_receita(receita_id: int):
+        painel.apagar_receita(receita_id)
+        return _volta("/analytics")
+
+    @app.get("/custos", response_class=HTMLResponse)
+    def pagina_custos(request: Request, mes: str = ""):
+        if mes and not re.fullmatch(r"\d{4}-\d{2}", mes):
+            mes = ""
+        res = painel.resumo(mes or None)
+        return pagina(request, "custos.html", "custos", r=res, nomes={c.id: c.nome for c in google_oauth.canais()},
+                      estimativa=fila.estimar_custo(1), modelo_roteiro=texto.modelo_roteiro(),
+                      modelo_barato=texto.modelo("barato"), cotacao=texto.cotacao_dolar())
+
+    # ---------- Skills & MCP (piloto automático e agentes) ----------
+
+    @app.get("/skills", response_class=HTMLResponse)
+    async def pagina_skills(request: Request, erro: str = "", ok: str = ""):
+        from lampworks import hermes, piloto
+        from lampworks.mcp_servidor import criar_servidor
+
+        pilotos = []
+        for m in moldes.listar():
+            p = piloto.obter(m.id)
+            pilotos.append({"m": m, "p": p, "custo": piloto.custo_por_dia(m.id),
+                            "nicho_molde": moldes.dados_de(m).nicho, "fuso": moldes.dados_de(m).postagem.fuso})
+        ferramentas = [{"nome": t.name, "descricao": t.description} for t in await criar_servidor().list_tools()]
+        comando, args = hermes.comando_mcp()
+        return pagina(request, "skills.html", "skills", pilotos=pilotos, ferramentas=ferramentas,
+                      comando=" ".join([comando, *args]), skills=hermes.SKILLS, erro=erro, ok=ok,
+                      execucoes={j["id"]: j["quando"] for j in piloto.proximas_execucoes()},
+                      tem_ia=texto.provedor_disponivel() is not None)
+
+    @app.post("/skills/piloto/{molde_id}")
+    def salvar_piloto(molde_id: int, hora: str = Form("07:00"), nicho: str = Form(""),
+                      videos_por_dia: int = Form(1), ativo: str = Form("")):
+        from lampworks import piloto
+
+        try:
+            piloto.configurar(molde_id, bool(ativo), hora, nicho, videos_por_dia)
+        except piloto.ErroPiloto as e:
+            return _volta("/skills", str(e))
+        trabalhos.iniciar_tudo()
+        return RedirectResponse("/skills?ok=Piloto+salvo.", status_code=303)
+
+    @app.post("/skills/piloto/{molde_id}/rodar")
+    def rodar_piloto(molde_id: int):
+        import threading
+
+        from lampworks import piloto
+
+        threading.Thread(target=piloto._rodar_seguro, args=(molde_id,), daemon=True).start()
+        return RedirectResponse("/skills?ok=Piloto+rodando.+Os+vídeos+aparecem+em+Produção.", status_code=303)
+
+    @app.post("/skills/hermes")
+    def instalar_hermes(perfil: str = Form("")):
+        from lampworks import hermes
+
+        try:
+            r = hermes.instalar(perfil.strip() or None)
+        except hermes.ErroHermes as e:
+            return _volta("/skills", str(e))
+        from urllib.parse import quote
+
+        return RedirectResponse("/skills?ok=" + quote(f"Hermes configurado em {r['config']}. Abra uma conversa nova."),
+                                status_code=303)
 
     # ---------- Estilos ----------
 

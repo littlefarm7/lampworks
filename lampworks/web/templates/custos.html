@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Custos de IA{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Custos de IA</h1><p class="sub">Quanto cada vídeo e cada canal gastou em IA. Valores em reais, com dólar a {{ cotacao | brl }}.</p></div>
+  <form method="get" action="/custos" class="linha-botoes"><input type="month" name="mes" value="{{ r.mes }}" aria-label="Mês" class="campo-mes"><button class="botao" type="submit">Ver mês</button></form>
+</header>
+<section class="metricas">
+  <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('moeda') }}</span>Total do mês</div><div class="valor">{{ r.custo_ia_brl | brl }}</div><div class="nota">{{ r.custo_por_video | length }} vídeo(s) com custo</div></div>
+  <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('play') }}</span>Próximo vídeo</div><div class="valor">{{ estimativa.por_video_brl | brl }}</div><div class="nota">{{ estimativa.base }}</div></div>
+  <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('agente') }}</span>Modelos</div><div class="valor pequeno-valor">{{ modelo_roteiro }}</div><div class="nota">roteiro · {{ modelo_barato }} no resto</div></div>
+  <div class="cartao metrica"><div class="rotulo"><span class="chip verde">{{ icone('tendencia') }}</span>Lucro do mês</div><div class="valor">{{ r.lucro_brl | brl }}</div><div class="nota">receita {{ r.receita_brl | brl }}</div></div>
+</section>
+<section class="grade">
+  <div class="cartao">
+    <h3>Por vídeo</h3>
+    {% if r.custo_por_video %}
+    <table class="tabela"><thead><tr><th>Vídeo</th><th>Canal</th><th>Status</th><th>Custo</th></tr></thead>
+      <tbody>{% for v in r.custo_por_video %}<tr><td><a href="/producao/{{ v.id }}">{{ v.titulo }}</a></td><td class="meta">{{ nomes.get(v.canal_id, '—') }}</td><td><span class="status {{ v.status }}">{{ v.status.replace('_', ' ') }}</span></td><td>{{ v.custo_brl | brl }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="sub">Nenhum gasto neste mês.</p>{% endif %}
+  </div>
+  <div class="cartao">
+    <h3>Por canal</h3>
+    <table class="tabela"><tbody>
+      {% for c in r.canais %}<tr><td>{{ c.nome }}</td><td>{{ c.custo_brl | brl }}</td></tr>{% endfor %}
+      <tr><td class="meta">Sem canal (ideias e análises)</td><td>{{ r.sem_canal_brl | brl }}</td></tr>
+    </tbody></table>
+    <h3 class="titulo-secao">Por tarefa</h3>
+    <table class="tabela"><tbody>{% for t, v in r.custo_por_tarefa.items() %}<tr><td>{{ {"texto": "Texto (roteiro, ângulos, metadados)", "visao": "Visão (vídeo de referência)", "voz": "Voz", "imagem": "Imagens"}.get(t, t) }}</td><td>{{ v | brl }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+</section>
+{% endblock %}

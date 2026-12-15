@@ -1,6 +1,6 @@
 # Gera os instaladores do LampWorks e anexa na release da versão atual:
 #   Windows: LampWorks-<versão>-Windows-Setup.exe
-#   macOS:   LampWorks-<versão>-macOS-arm64.dmg (Apple Silicon)
+#   macOS:   LampWorks-<versão>-macOS-<arm64|x86_64>.dmg (conforme a máquina do GitHub)
 #   Linux:   LampWorks-<versão>-Linux-x86_64.AppImage
 # Roda quando o empacotamento muda, ou em Actions > Run workflow.
 name: Instaladores
@@ -26,7 +26,7 @@ jobs:
           - alvo: windows
             os: windows-latest
           - alvo: macos
-            os: macos-14
+            os: macos-latest
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -65,8 +65,9 @@ jobs:
         if: matrix.alvo == 'macos'
         run: |
           mkdir -p ffbin
-          curl -sfL -o ff.zip "https://ffmpeg.martin-riedl.de/redirect/latest/macos/arm64/release/ffmpeg.zip" \
-            || curl -sfL -o ff.zip "https://www.osxexperts.net/ffmpeg71arm.zip"
+          if [ "$(uname -m)" = arm64 ]; then ARQ=arm64; ALT=https://www.osxexperts.net/ffmpeg71arm.zip; else ARQ=amd64; ALT=https://www.osxexperts.net/ffmpeg71intel.zip; fi
+          curl -sfL -o ff.zip "https://ffmpeg.martin-riedl.de/redirect/latest/macos/$ARQ/release/ffmpeg.zip" \
+            || curl -sfL -o ff.zip "$ALT"
           unzip -q -o ff.zip -d ffzip
           cp "$(find ffzip -type f -name ffmpeg | head -1)" ffbin/ffmpeg
           chmod +x ffbin/ffmpeg
@@ -99,9 +100,11 @@ jobs:
 
       - name: Montar o instalador .exe
         if: matrix.alvo == 'windows'
+        shell: pwsh  # no Git Bash, "/DVersao=..." vira caminho de arquivo
         run: |
-          choco install innosetup -y --no-progress
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersao=${{ steps.versao.outputs.valor }}" packaging/windows/lampworks.iss
+          if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersao=${{ steps.versao.outputs.valor }}" "packaging\windows\lampworks.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Montar o .dmg
         if: matrix.alvo == 'macos'
@@ -110,8 +113,9 @@ jobs:
           mkdir -p dmg saida
           cp -R dist/LampWorks.app dmg/
           ln -s /Applications dmg/Aplicativos
+          ARQ=$(uname -m)  # arm64 (Apple Silicon) ou x86_64 (Intel)
           hdiutil create -volname "LampWorks" -srcfolder dmg -ov -format UDZO \
-            "saida/LampWorks-${{ steps.versao.outputs.valor }}-macOS-arm64.dmg"
+            "saida/LampWorks-${{ steps.versao.outputs.valor }}-macOS-$ARQ.dmg"
 
       - uses: actions/upload-artifact@v4
         with:

@@ -19,6 +19,16 @@ app = typer.Typer(help="LampWorks: descubra, produza e publique vídeos automati
                   no_args_is_help=True, add_completion=False)
 chaves_app = typer.Typer(help="Ver, salvar e testar as chaves das IAs.", no_args_is_help=True)
 app.add_typer(chaves_app, name="chaves")
+ideias_app = typer.Typer(help="Ideias guardadas para produção.", no_args_is_help=True)
+app.add_typer(ideias_app, name="ideias")
+
+
+def _falhar(mensagem: str, como_json: bool, codigo: int = 1) -> None:
+    if como_json:
+        typer.echo(json.dumps({"erro": mensagem}, ensure_ascii=False))
+    else:
+        typer.echo(mensagem, err=True)
+    raise typer.Exit(codigo)
 
 
 def _imprimir(dados, como_json: bool, texto: str) -> None:
@@ -113,6 +123,93 @@ def chaves_testar(
     _imprimir(dados, json_, texto or "Nenhuma chave configurada. Use: lampworks chaves definir NOME")
     if any(not r.ok for r in resultados.values()):
         raise typer.Exit(1)
+
+
+@app.command()
+def cacar(
+    nicho: str = typer.Argument(..., help='Ex.: "curiosidades sobre animais"'),
+    idioma: str = typer.Option("pt", help="pt, en ou es."),
+    formato: str = typer.Option("todos", help="todos, shorts ou longos."),
+    forcar: bool = typer.Option(False, "--forcar", help="Ignorar o cache de 24 h."),
+    limite: int = typer.Option(20, help="Quantos vídeos mostrar."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Caça vídeos virais (3x ou mais a mediana do canal) num nicho."""
+    from lampworks import cota, ideias
+
+    try:
+        r = asyncio.run(ideias.cacar(nicho, idioma, formato, forcar=forcar, limite=limite))
+    except (ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube, ValueError) as e:
+        _falhar(str(e), json_)
+    dados = {**r.para_dict(), "cota": cota.uso_hoje()}
+    linhas = [f"{len(r.videos)} vídeos com 3x ou mais em {r.canais} canais"
+              + (" (do cache)" if r.do_cache else "")]
+    for v in r.videos:
+        linhas.append(f"{v['multiplicador']:>6}x  {v['id']}  {v['titulo'][:70]}  "
+                      f"[{v['canal']}, {v['views']} views, {v['idade_dias']}d]")
+    uso = dados["cota"]
+    linhas.append(f"Cota hoje: {uso['unidades']}/{uso['limite_unidades']} unidades, "
+                  f"{uso['buscas']}/{uso['limite_buscas']} buscas")
+    _imprimir(dados, json_, "\n".join(linhas))
+
+
+@app.command()
+def angulos(
+    video_id: str = typer.Argument(..., help="ID do vídeo (da saída de 'lampworks cacar')."),
+    novos: bool = typer.Option(False, "--novos", help="Gerar mais 5 mesmo se já existirem."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Cria 5 ideias novas inspiradas num vídeo viral (usa a IA de texto; custa centavos)."""
+    from lampworks import ideias
+    from lampworks.provedores import texto
+
+    lista = ideias.angulos_salvos(video_id)
+    if novos or not lista:
+        try:
+            asyncio.run(ideias.gerar_angulos(video_id))
+        except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
+            _falhar(str(e), json_)
+        lista = ideias.angulos_salvos(video_id)
+    dados = [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque} for a in lista]
+    texto_saida = "\n".join(f"[{a['id']}] {a['titulo']}\n      Gancho: {a['gancho']}" for a in dados)
+    _imprimir(dados, json_, texto_saida)
+
+
+@ideias_app.command("listar")
+def ideias_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Lista as ideias guardadas para produção."""
+    from lampworks import ideias
+
+    dados = [{"id": i.id, "titulo": i.titulo, "gancho": i.gancho, "nicho": i.nicho,
+              "idioma": i.idioma, "status": i.status} for i in ideias.ideias_guardadas()]
+    _imprimir(dados, json_, "\n".join(f"[{i['id']}] {i['titulo']} ({i['status']})" for i in dados)
+              or "Nenhuma ideia guardada ainda.")
+
+
+@ideias_app.command("guardar")
+def ideias_guardar(
+    angulo_id: int = typer.Argument(..., help="ID do ângulo (da saída de 'lampworks angulos')."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Manda um ângulo para produção (fica esperando um Molde)."""
+    from lampworks import ideias
+
+    try:
+        i = ideias.guardar_ideia(angulo_id)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir({"id": i.id, "titulo": i.titulo, "status": i.status}, json_,
+              f"Ideia guardada: [{i.id}] {i.titulo}")
+
+
+@app.command("cota")
+def ver_cota(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Mostra quanto da cota do YouTube já foi usada hoje."""
+    from lampworks import cota
+
+    u = cota.uso_hoje()
+    _imprimir(u, json_, f"Cota do YouTube hoje ({u['dia']}): {u['unidades']}/{u['limite_unidades']} "
+              f"unidades, {u['buscas']}/{u['limite_buscas']} buscas")
 
 
 if __name__ == "__main__":

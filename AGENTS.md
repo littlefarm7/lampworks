@@ -26,14 +26,30 @@ servidor MCP (Fase 6). Use a CLI com `--json` para ler a saída com segurança.
    `lampworks iniciar` (ou `--navegador`, ou `--sem-abrir` para só ligar o servidor)
 5. Estado do app por HTTP, com o servidor ligado: `GET http://127.0.0.1:8787/api/status`
 
-Os comandos `cacar`, `molde`, `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp`
-chegam nas Fases 2 a 6.
+### Ideias (Fase 2)
+
+6. Caçar vídeos virais num nicho (gasta cota do YouTube, só leitura; o mesmo nicho em 24 h vem do cache):
+   `lampworks cacar "curiosidades sobre animais" --idioma pt --formato shorts --json`
+   Cada vídeo traz `id`, `multiplicador`, `views`, `velocidade`, `idade_dias` e `short`.
+7. Ver a cota do dia: `lampworks cota --json`. Não passe do limite; ele zera à meia-noite do Pacífico.
+8. Criar 5 ângulos novos para um vídeo (**gasta dinheiro**: poucos centavos; pergunte antes):
+   `lampworks angulos VIDEO_ID --json`
+9. Mandar um ângulo para produção: `lampworks ideias guardar ANGULO_ID --json`
+10. Ver as ideias guardadas: `lampworks ideias listar --json`
+
+Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída 1.
+
+Os comandos `molde`, `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp`
+chegam nas Fases 3 a 6.
 
 ## Para quem edita o código
 
 - Python 3.12, FastAPI, SQLModel (SQLite), Jinja2 + HTMX (sem build de front-end).
 - Código em `lampworks/`: `config.py` (pastas e .env), `db.py` (tabelas),
-  `provedores/` (IAs e serviços), `web/` (telas), `cli.py` (terminal).
+  `provedores/` (IAs e serviços), `web/` (telas), `cli.py` (terminal),
+  `youtube.py` (API do YouTube), `cota.py` (contador de cota), `ideias.py` (Módulo 1).
+- IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.
+- Testes de rede usam o YouTube falso de `tests/youtube_falso.py`; nunca chame APIs reais nos testes.
 - Testes: `.venv/bin/pytest`. Rode antes de dizer que terminou.
 - Textos para o usuário em português simples.
 - Commits pequenos, um por etapa.

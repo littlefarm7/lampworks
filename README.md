@@ -6,8 +6,8 @@ O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais face
 acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e mostra os resultados.
 É de código aberto. Suas chaves e seus vídeos ficam só no seu PC.
 
-> **Status:** Fase 1 de 6 pronta (base, telas, configurações e teste de chaves).
-> Os módulos Ideias, Moldes, Produção, Upload e Painel chegam nas próximas fases.
+> **Status:** Fases 1 e 2 de 6 prontas (base, configurações e caçador de ideias).
+> Os módulos Moldes, Produção, Upload e Painel chegam nas próximas fases.
 
 ## Instalar
 
@@ -67,6 +67,21 @@ O app abre numa janela própria. Se a janela não abrir, ele usa o navegador em
 3. Vá em **APIs e serviços → Credenciais → Criar credenciais → Chave de API**.
 4. Copie a chave e cole no LampWorks.
 
+## Caçar ideias
+
+1. Clique em **Ideias**.
+2. Digite um nicho (ex.: "curiosidades sobre animais"), escolha o idioma e o formato.
+3. Clique em **Caçar**. Aparecem os vídeos com **3x ou mais** views que a mediana
+   dos últimos 30 vídeos do próprio canal, do maior para o menor.
+4. Clique em **Gerar ângulos** num vídeo. O Claude cria 5 ideias novas inspiradas nele,
+   sem copiar. Custa poucos centavos, e o custo fica registrado.
+5. Clique em **Mandar para produção** na ideia que gostar. Ela fica guardada para os Moldes (Fase 3).
+
+**Como a cota é usada:** cada caçada nova gasta cerca de 100 a 130 unidades
+(1 busca de 100 unidades + leituras de 1 unidade). O mesmo nicho dentro de 24 h vem do cache
+e não gasta nada. Canais já lidos nas últimas 24 h também são reaproveitados em outros nichos.
+O contador no canto da tela mostra o uso do dia.
+
 ## Onde ficam seus dados
 
 | Sistema | Pasta |
@@ -88,6 +103,11 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks chaves listar` | Mostra quais chaves estão configuradas (sem mostrar o valor) |
 | `lampworks chaves definir NOME` | Salva uma chave (digitação escondida) |
 | `lampworks chaves testar [NOME]` | Testa as chaves com chamadas grátis |
+| `lampworks cacar "NICHO"` | Caça vídeos virais (`--idioma`, `--formato`, `--forcar`) |
+| `lampworks angulos VIDEO_ID` | Cria 5 ideias novas com a IA (custa centavos) |
+| `lampworks ideias listar` | Lista as ideias guardadas |
+| `lampworks ideias guardar ANGULO_ID` | Manda um ângulo para produção |
+| `lampworks cota` | Mostra a cota do YouTube usada hoje |
 
 ## Limites reais do YouTube
 
@@ -96,6 +116,16 @@ Todos aceitam `--json` para uso por agentes de IA.
   Para mais, o Google pede uma auditoria.
 - O YouTube pode **desmonetizar** conteúdo repetitivo ou feito em massa sem variação.
 - O YouTube exige **marcar conteúdo realista feito com IA**. O LampWorks preenche esse campo no upload.
+
+## Ajustes opcionais (arquivo .env)
+
+| Nome | Para que serve | Padrão |
+|---|---|---|
+| `LAMPWORKS_MODELO_BARATO` | Modelo do Claude para tarefas simples (ângulos) | `claude-haiku-5-5` |
+| `LAMPWORKS_MODELO_FORTE` | Modelo do Claude para roteiro (Fase 4) | `claude-opus-5-5` |
+| `LAMPWORKS_DOLAR` | Cotação do dólar para mostrar custos em reais | `5.5` |
+| `LAMPWORKS_COTA_UNIDADES` | Limite diário de unidades do YouTube | `10000` |
+| `LAMPWORKS_COTA_BUSCAS` | Limite diário de buscas do YouTube | `100` |
 
 ## Vários canais com segurança
 
@@ -111,7 +141,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 ## Fases do projeto
 
 1. ✅ **Base:** estrutura, banco, tela inicial, configurações e teste de chaves.
-2. ⏳ **Ideias:** caçador de outliers com cache e contador de cota.
+2. ✅ **Ideias:** caçador de outliers com cache e contador de cota.
 3. ⏳ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
 4. ⏳ **Produção:** roteiro, voz, edição, thumbnail e metadados.
 5. ⏳ **Upload:** OAuth, envio, agendamento e fila.

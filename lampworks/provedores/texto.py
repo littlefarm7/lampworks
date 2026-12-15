@@ -8,6 +8,7 @@ Cada chamada devolve quanto custou em reais (princípio 5: custo visível).
 
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass
 from typing import Literal, Type, TypeVar
 
@@ -71,8 +72,12 @@ def provedor_disponivel() -> str | None:
 
 
 async def gerar_estruturado(sistema: str, pedido: str, formato: Type[T],
-                            nivel: Nivel = "barato", esforco: str = "low") -> RespostaIA:
-    """Pede à IA uma resposta que segue o modelo `formato` (JSON validado)."""
+                            nivel: Nivel = "barato", esforco: str = "low",
+                            imagens: list[bytes] | None = None) -> RespostaIA:
+    """Pede à IA uma resposta que segue o modelo `formato` (JSON validado).
+
+    `imagens` (JPEG) vão antes do texto, para tarefas de visão.
+    """
     if provedor_disponivel() != "anthropic":
         raise SemProvedor("Configure a chave do Claude em Configurações para usar a IA.")
 
@@ -80,8 +85,14 @@ async def gerar_estruturado(sistema: str, pedido: str, formato: Type[T],
 
     nome = modelo(nivel)
     cliente = anthropic.AsyncAnthropic(api_key=ler_chave("ANTHROPIC_API_KEY"))
+    conteudo: list[dict] = [
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                     "data": base64.standard_b64encode(img).decode()}}
+        for img in (imagens or [])
+    ]
+    conteudo.append({"type": "text", "text": pedido})
     args = dict(model=nome, max_tokens=16000, system=sistema,
-                messages=[{"role": "user", "content": pedido}],
+                messages=[{"role": "user", "content": conteudo}],
                 output_format=formato, output_config={"effort": esforco})
     try:
         if nome in COM_FALLBACK:

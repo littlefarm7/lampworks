@@ -75,3 +75,54 @@ def test_angulos_e_ideias(monkeypatch):
     lista = json.loads(runner.invoke(app, ["ideias", "listar", "--json"]).stdout)
     assert [i["titulo"] for i in lista] == ["Ideia 0"]
     assert json.loads(runner.invoke(app, ["cota", "--json"]).stdout)["buscas"] == 1
+
+
+# ---------- Fase 3 ----------
+
+def test_molde_criar_listar_ver_e_ligar():
+    r = runner.invoke(app, ["molde", "criar", "--nome", "Fatos", "--formato", "longo", "--estilo", "documentario", "--json"])
+    assert r.exit_code == 0, r.output
+    m = json.loads(r.stdout)
+    assert m["duracao_alvo_s"] == 480 and m["estilo_edicao"] == "documentario"
+    assert json.loads(runner.invoke(app, ["molde", "listar", "--json"]).stdout)[0]["nome_canal"] == "Fatos"
+    assert json.loads(runner.invoke(app, ["molde", "ver", str(m["id"])]).stdout)["formato"] == "longo"
+    ruim = runner.invoke(app, ["molde", "criar", "--nome", "X", "--estilo", "nada", "--json"])
+    assert ruim.exit_code == 1 and "estilo" in json.loads(ruim.stdout)["erro"]
+
+    from lampworks.db import Ideia, sessao
+    with sessao() as s:
+        i = Ideia(titulo="T")
+        s.add(i)
+        s.commit()
+        s.refresh(i)
+    r = runner.invoke(app, ["ideias", "molde", str(i.id), str(m["id"]), "--json"])
+    assert json.loads(r.stdout)["status"] == "pronta"
+
+
+def test_molde_de_arquivo(tmp_path):
+    arq = tmp_path / "m.json"
+    arq.write_text(json.dumps({"nome_canal": "Do Arquivo", "estilo_edicao": "neon"}))
+    r = runner.invoke(app, ["molde", "criar", "--arquivo", str(arq), "--json"])
+    assert json.loads(r.stdout)["nome_canal"] == "Do Arquivo"
+
+
+def test_estilos_json():
+    dados = json.loads(runner.invoke(app, ["estilos", "--json"]).stdout)
+    assert len(dados) == 14 and dados[0]["slug"] == "dinamico"
+
+
+def test_molde_aprender(tmp_path, monkeypatch):
+    import subprocess
+
+    from lampworks import referencia
+    monkeypatch.setattr(referencia, "transcrever", lambda c: {"texto": "", "idioma": None})
+    video = tmp_path / "Canal Bom.mp4"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "color=c=red:s=180x320:d=1.5:r=30", "-f", "lavfi", "-i", "color=c=blue:s=180x320:d=1.5:r=30",
+                    "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]",
+                    "-c:v", "mpeg4", str(video)], check=True)
+    r = runner.invoke(app, ["molde", "aprender", str(video), "--salvar", "--json"])
+    assert r.exit_code == 0, r.output
+    dados = json.loads(r.stdout)
+    assert dados["metricas"]["cenas"] == 2 and dados["molde_id"]
+    assert runner.invoke(app, ["molde", "aprender", str(tmp_path / "nada.mp4")]).exit_code == 1

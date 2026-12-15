@@ -21,6 +21,8 @@ chaves_app = typer.Typer(help="Ver, salvar e testar as chaves das IAs.", no_args
 app.add_typer(chaves_app, name="chaves")
 ideias_app = typer.Typer(help="Ideias guardadas para produção.", no_args_is_help=True)
 app.add_typer(ideias_app, name="ideias")
+molde_app = typer.Typer(help="Moldes: o perfil de cada canal.", no_args_is_help=True)
+app.add_typer(molde_app, name="molde")
 
 
 def _falhar(mensagem: str, como_json: bool, codigo: int = 1) -> None:
@@ -200,6 +202,141 @@ def ideias_guardar(
         _falhar(str(e), json_)
     _imprimir({"id": i.id, "titulo": i.titulo, "status": i.status}, json_,
               f"Ideia guardada: [{i.id}] {i.titulo}")
+
+
+@ideias_app.command("molde")
+def ideias_molde(
+    ideia_id: int = typer.Argument(..., help="ID da ideia (de 'lampworks ideias listar')."),
+    molde_id: int = typer.Argument(..., help="ID do Molde (de 'lampworks molde listar')."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Leva uma ideia guardada para um Molde (fica pronta para produzir)."""
+    from lampworks import moldes
+
+    try:
+        i = moldes.ligar_ideia(ideia_id, molde_id)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir({"id": i.id, "molde_id": i.molde_id, "status": i.status}, json_,
+              f"Ideia [{i.id}] pronta para produzir no Molde {i.molde_id}.")
+
+
+# ---------- Moldes (Fase 3) ----------
+
+def _resumo_molde(m) -> dict:
+    from lampworks import moldes
+
+    d = moldes.dados_de(m)
+    return {"id": m.id, "nome_canal": d.nome_canal, "nicho": d.nicho, "idioma": d.idioma,
+            "formato": d.formato, "duracao_alvo_s": d.duracao_alvo_s, "estilo_edicao": d.estilo_edicao,
+            "canais_irmaos": [c.idioma for c in d.canais_irmaos]}
+
+
+@molde_app.command("listar")
+def molde_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Lista os Moldes."""
+    from lampworks import moldes
+
+    dados = [_resumo_molde(m) for m in moldes.listar()]
+    _imprimir(dados, json_, "\n".join(
+        f"[{d['id']}] {d['nome_canal']} · {d['formato']} {d['duracao_alvo_s']}s · {d['estilo_edicao']}"
+        for d in dados) or "Nenhum Molde ainda. Use: lampworks molde criar --nome 'Meu canal'")
+
+
+@molde_app.command("criar")
+def molde_criar(
+    nome: Optional[str] = typer.Option(None, "--nome", help="Nome do canal."),
+    nicho: str = typer.Option("", help="Nicho do canal."),
+    idioma: str = typer.Option("pt", help="pt, en ou es."),
+    formato: str = typer.Option("short", help="short ou longo."),
+    duracao: Optional[int] = typer.Option(None, help="Duração alvo em segundos."),
+    estilo: str = typer.Option("dinamico", help="Slug do estilo (veja 'lampworks estilos')."),
+    arquivo: Optional[str] = typer.Option(None, "--arquivo", help="Criar a partir de um JSON exportado."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Cria um Molde (pelos campos principais ou por um arquivo JSON)."""
+    from pathlib import Path
+
+    from pydantic import ValidationError
+
+    from lampworks import moldes
+
+    try:
+        if arquivo:
+            dados = moldes.MoldeDados.model_validate_json(Path(arquivo).expanduser().read_text(encoding="utf-8"))
+        else:
+            if not nome:
+                _falhar("Informe --nome ou --arquivo.", json_, 2)
+            extra = {"nicho": nicho, "formato": formato, "estilo_edicao": estilo}
+            if duracao:
+                extra["duracao_alvo_s"] = duracao
+            elif formato == "longo":
+                extra["duracao_alvo_s"] = 480
+            dados = moldes.padrao(nome, idioma, **extra)
+    except ValidationError as e:
+        _falhar("; ".join(moldes.erros_legiveis(e)), json_)
+    except OSError as e:
+        _falhar(f"Não deu para ler o arquivo: {e}", json_)
+    m = moldes.criar(dados)
+    _imprimir(_resumo_molde(m), json_, f"Molde criado: [{m.id}] {m.nome}")
+
+
+@molde_app.command("ver")
+def molde_ver(molde_id: int = typer.Argument(...)):
+    """Mostra o Molde completo em JSON."""
+    from lampworks import moldes
+
+    try:
+        typer.echo(json.dumps(moldes.exportar(molde_id), ensure_ascii=False, indent=2))
+    except ValueError as e:
+        _falhar(str(e), False)
+
+
+@molde_app.command("aprender")
+def molde_aprender(
+    video: str = typer.Argument(..., help="Caminho do vídeo de referência."),
+    salvar: bool = typer.Option(False, "--salvar", help="Salvar o Molde sugerido (com o estilo aprendido)."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Analisa um vídeo de referência e sugere um Molde (e um estilo novo)."""
+    from pathlib import Path
+
+    from lampworks import moldes, referencia
+
+    caminho = Path(video).expanduser()
+    if not caminho.is_file():
+        _falhar("Vídeo não encontrado.", json_)
+    try:
+        aid = referencia.iniciar(caminho, em_segundo_plano=False)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    a = referencia.obter(aid)
+    if a.status != "pronta":
+        _falhar(a.erro, json_)
+    res = referencia.resultado(aid)
+    saida = {"analise_id": aid, **res}
+    if salvar:
+        m = referencia.salvar_molde(aid, moldes.MoldeDados.model_validate(res["molde"]), True)
+        saida["molde_id"] = m.id
+    met = res["metricas"]
+    texto_saida = (
+        f"{met['cenas']} cenas, média de {met['duracao_media_cena_s']} s, {met['cortes_por_minuto']} cortes/min\n"
+        f"Formato: {met['formato']} · estilo mais parecido: {res['molde']['estilo_edicao']}\n"
+        + "".join(f"Aviso: {x}\n" for x in res["avisos"])
+        + (f"Molde salvo: [{saida['molde_id']}]" if salvar else "Use --salvar para guardar o Molde."))
+    _imprimir(saida, json_, texto_saida)
+
+
+@app.command("estilos")
+def listar_estilos(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Lista os 14 estilos de edição e os aprendidos."""
+    from lampworks import estilos
+
+    lista = estilos.listar()
+    dados = [{"slug": e.slug, "nome": e.nome, "descricao": e.descricao, "visual": e.visual,
+              "personalizado": e.personalizado} for e in lista]
+    _imprimir(dados, json_, "\n".join(f"{e['slug']:<18} {e['nome']}" + (" (aprendido)" if e["personalizado"] else "")
+                                      for e in dados))
 
 
 @app.command("cota")

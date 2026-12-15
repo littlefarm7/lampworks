@@ -144,7 +144,7 @@ def test_produzir_demo_agora_e_fila(monkeypatch):
     r = runner.invoke(app, ["fila", "rodar", "--qualidade", "teste", "--json"])
     assert "chave do Claude" in json.loads(r.stdout)[0]["erro"]
     assert json.loads(runner.invoke(app, ["fila", "listar", "--json"]).stdout)["resumo"]["erro"] == 1
-    assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["quantidade"] == 5
+    assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["estimativa"]["quantidade"] == 5
     assert runner.invoke(app, ["produzir", "--json"]).exit_code == 2
 
 
@@ -174,3 +174,32 @@ def test_postar_e_upload(monkeypatch):
     assert dados["enviados"][0]["status"] == "agendado" and dados["enviados"][0]["youtube_id"] == "VID123"
     lista = json.loads(runner.invoke(app, ["upload", "listar", "--json"]).stdout)
     assert lista["resumo"]["agendado"] == 1
+
+
+# ---------- Fase 6 ----------
+
+def test_painel_custo_piloto_receita():
+    from lampworks.db import Canal, sessao
+    with sessao() as s:
+        c = Canal(nome="Fatos", youtube_id="UC1")
+        s.add(c)
+        s.commit()
+        s.refresh(c)
+    assert runner.invoke(app, ["receita", str(c.id), "venda", "99.9", "--descricao", "ebook"]).exit_code == 0
+    p = json.loads(runner.invoke(app, ["painel", "--json"]).stdout)
+    assert p["vendas_brl"] == 99.9 and p["canais"][0]["nome"] == "Fatos"
+    custo = json.loads(runner.invoke(app, ["custo", "--videos", "3", "--json"]).stdout)
+    assert custo["estimativa"]["quantidade"] == 3 and "por_video" in custo
+    m = json.loads(runner.invoke(app, ["molde", "criar", "--nome", "Fatos", "--nicho", "fatos", "--json"]).stdout)
+    r = runner.invoke(app, ["piloto", "configurar", str(m["id"]), "--hora", "08:15", "--videos", "2"])
+    assert r.exit_code == 0 and "08:15" in r.stdout
+    assert runner.invoke(app, ["piloto", "configurar", str(m["id"]), "--ligar"]).exit_code == 1  # sem chave do Claude
+    lista = json.loads(runner.invoke(app, ["piloto", "listar", "--json"]).stdout)
+    assert lista[0]["videos_por_dia"] == 2 and not lista[0]["ativo"]
+
+
+def test_hermes_instalar_cli(tmp_path, monkeypatch):
+    (tmp_path / "h").mkdir()
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "h"))
+    r = runner.invoke(app, ["hermes", "instalar", "--json"])
+    assert r.exit_code == 0 and len(json.loads(r.stdout)["skills"]) == 4

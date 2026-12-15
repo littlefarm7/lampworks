@@ -29,6 +29,10 @@ canais_app = typer.Typer(help="Canais do YouTube conectados por login do Google.
 app.add_typer(canais_app, name="canais")
 upload_app = typer.Typer(help="Fila de publicações no YouTube.", no_args_is_help=True)
 app.add_typer(upload_app, name="upload")
+piloto_app = typer.Typer(help="Piloto automático: caçar, produzir e agendar todo dia.", no_args_is_help=True)
+app.add_typer(piloto_app, name="piloto")
+hermes_app = typer.Typer(help="Integração com o Hermes Agent.", no_args_is_help=True)
+app.add_typer(hermes_app, name="hermes")
 
 
 def _falhar(mensagem: str, como_json: bool, codigo: int = 1) -> None:
@@ -61,12 +65,10 @@ def iniciar(
 
     from lampworks.web.app import create_app
 
-    from lampworks.producao import fila
+    from lampworks import trabalhos
 
-    from lampworks import upload
-
-    fila.iniciar_trabalhadores()  # produz os vídeos da fila em segundo plano
-    upload.iniciar_trabalhador()  # envia e agenda os vídeos no YouTube
+    # produz, envia, agenda e roda o piloto em segundo plano (se nenhum outro processo já faz isso)
+    trabalhos.iniciar_tudo()
     url = f"http://127.0.0.1:{porta}"
     config = uvicorn.Config(create_app(), host="127.0.0.1", port=porta, log_level="warning")
     servidor = uvicorn.Server(config)
@@ -466,14 +468,139 @@ def video(video_id: int = typer.Argument(...), json_: bool = typer.Option(False,
 def custo(
     videos: int = typer.Option(1, "--videos", help="Quantos vídeos estimar."),
     molde: Optional[int] = typer.Option(None, "--molde", help="Molde do lote."),
+    mes: Optional[str] = typer.Option(None, "--mes", help="Relatório de gastos do mês (AAAA-MM)."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
 ):
-    """Estima quanto um lote de vídeos deve custar em IA."""
+    """Quanto a IA custou no mês (por vídeo e por canal) e quanto um lote deve custar."""
+    from lampworks import painel as mod
     from lampworks.producao import fila
 
     e = fila.estimar_custo(videos, molde)
-    _imprimir(e, json_, f"{videos} vídeo(s): cerca de R$ {e['total_brl']:.2f} "
-              f"(R$ {e['por_video_brl']:.2f} por vídeo, modo {e['modo']}). Base: {e['base']}.")
+    r = mod.resumo(mes)
+    dados = {"estimativa": e, "mes": r["mes"], "total_mes_brl": r["custo_ia_brl"],
+             "por_canal": {c["nome"]: c["custo_brl"] for c in r["canais"]}, "sem_canal_brl": r["sem_canal_brl"],
+             "por_tarefa": r["custo_por_tarefa"], "por_video": r["custo_por_video"]}
+    linhas = [f"Custo de IA em {r['mes']}: R$ {r['custo_ia_brl']:.2f}"]
+    linhas += [f"  {v['titulo'][:60]}: R$ {v['custo_brl']:.4f}" for v in r["custo_por_video"][:15]]
+    linhas.append(f"Estimativa para {videos} vídeo(s): R$ {e['total_brl']:.2f} (R$ {e['por_video_brl']:.2f} "
+                  f"por vídeo, modo {e['modo']}). Base: {e['base']}.")
+    _imprimir(dados, json_, "\n".join(linhas))
+
+
+@app.command("painel")
+def ver_painel(
+    mes: Optional[str] = typer.Option(None, "--mes", help="AAAA-MM (padrão: mês atual)."),
+    atualizar: bool = typer.Option(False, "--atualizar", help="Puxar os números do YouTube antes."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Receita do mês (AdSense, vendas, parcerias), custo de IA, lucro e números por canal."""
+    from lampworks import painel as mod
+
+    avisos = mod.atualizar_todos() if atualizar else []
+    r = mod.resumo(mes)
+    for c in r["canais"]:
+        c["atualizado"] = c["atualizado"].isoformat() if c["atualizado"] else None
+    r["atualizacao"] = avisos
+    linhas = [f"{r['mes']}: receita R$ {r['receita_brl']:.2f} · custo IA R$ {r['custo_ia_brl']:.2f} · "
+              f"lucro R$ {r['lucro_brl']:.2f} · views 30d {r['views_30']}"]
+    for c in r["canais"]:
+        linhas.append(f"  {c['nome']}: {c['inscritos']} inscritos, {c['views_30']} views/30d, "
+                      f"receita R$ {c['receita_brl']:.2f}, lucro R$ {c['lucro_brl']:.2f}")
+    linhas += [f"  ! {a['canal']}: {a.get('erro') or a.get('aviso')}" for a in avisos if a.get("erro") or a.get("aviso")]
+    _imprimir(r, json_, "\n".join(linhas))
+
+
+@app.command("receita")
+def lancar_receita(
+    canal: int = typer.Argument(..., help="ID do canal."),
+    tipo: str = typer.Argument(..., help="venda ou parceria"),
+    valor: float = typer.Argument(..., help="Valor em reais, ex.: 150.00"),
+    descricao: str = typer.Option("", help="Descrição."),
+    dia: Optional[str] = typer.Option(None, help="AAAA-MM-DD (padrão: hoje)."),
+):
+    """Lança uma venda de produto ou parceria no Painel."""
+    from datetime import date
+
+    from lampworks import painel as mod
+
+    try:
+        r = mod.registrar_receita(canal, tipo, valor, descricao, date.fromisoformat(dia) if dia else None)
+    except (mod.ErroPainel, ValueError) as e:
+        _falhar(str(e), False)
+    typer.echo(f"Lançado: {r.tipo} de R$ {r.valor_brl:.2f} em {r.dia.isoformat()}.")
+
+
+@piloto_app.command("listar")
+def piloto_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Mostra o piloto automático de cada Molde."""
+    from lampworks import moldes, piloto
+
+    dados = []
+    for m in moldes.listar():
+        p = piloto.obter(m.id)
+        dados.append({"molde_id": m.id, "canal": m.nome, "ativo": p.ativo, "hora": p.hora, "nicho": p.nicho,
+                      "videos_por_dia": p.videos_por_dia, "custo_dia_brl": piloto.custo_por_dia(m.id),
+                      "ultimo_resultado": p.ultimo_resultado})
+    _imprimir(dados, json_, "\n".join(f"[{d['molde_id']}] {d['canal']}: {'LIGADO' if d['ativo'] else 'desligado'} "
+                                      f"às {d['hora']}, {d['videos_por_dia']}/dia (~R$ {d['custo_dia_brl']:.2f}/dia)"
+                                      for d in dados) or "Nenhum Molde.")
+
+
+@piloto_app.command("configurar")
+def piloto_configurar(
+    molde: int = typer.Argument(..., help="ID do Molde."),
+    ligar: Optional[bool] = typer.Option(None, "--ligar/--desligar", help="Liga (gasta dinheiro todo dia) ou desliga."),
+    hora: Optional[str] = typer.Option(None, help="HH:MM no fuso do Molde."),
+    nicho: Optional[str] = typer.Option(None, help="Nicho para caçar (vazio = nicho do Molde)."),
+    videos: Optional[int] = typer.Option(None, "--videos", help="Vídeos por dia (1 a 10)."),
+):
+    """Configura o piloto automático de um Molde."""
+    from lampworks import piloto
+
+    try:
+        p = piloto.configurar(molde, ligar, hora, nicho, videos)
+    except piloto.ErroPiloto as e:
+        _falhar(str(e), False)
+    typer.echo(f"Piloto do Molde {molde}: {'LIGADO' if p.ativo else 'desligado'} às {p.hora}, "
+               f"{p.videos_por_dia} vídeo(s)/dia, ~R$ {piloto.custo_por_dia(molde):.2f}/dia.")
+
+
+@piloto_app.command("rodar")
+def piloto_rodar(molde: int = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Roda o piloto agora (caça, cria ângulos e põe vídeos na fila; gasta dinheiro)."""
+    from lampworks import ideias, piloto
+
+    try:
+        r = piloto.rodar(molde)
+    except (piloto.ErroPiloto, ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube) as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, "\n".join(f"[{c['producao_id']}] {c['tema']}" for c in r["criados"]) or r["aviso"])
+
+
+@app.command()
+def mcp():
+    """Liga o servidor MCP (stdio) para Claude Code, Codex, OpenCode, Antigravity e Hermes."""
+    from lampworks import mcp_servidor
+
+    mcp_servidor.rodar()
+
+
+@hermes_app.command("instalar")
+def hermes_instalar(
+    perfil: Optional[str] = typer.Option(None, "--perfil", help="Perfil do Hermes (um por canal, opcional)."),
+    sem_skills: bool = typer.Option(False, "--sem-skills", help="Só registra o servidor MCP."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Registra o servidor MCP no Hermes e copia as skills do LampWorks."""
+    from lampworks import hermes
+
+    try:
+        r = hermes.instalar(perfil, copiar_skills=not sem_skills)
+    except hermes.ErroHermes as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Hermes configurado em {r['config']}\nServidor MCP 'lampworks': {r['comando']} mcp\n"
+              f"Skills copiadas: {', '.join(r['skills']) or 'nenhuma'}\n"
+              "Abra uma nova conversa no Hermes (ou use /reload mcp) para ver as ferramentas.")
 
 
 # ---------- Upload (Fase 5) ----------

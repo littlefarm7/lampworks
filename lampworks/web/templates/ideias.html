@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}Ideias{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Ideias — Caçador de Oportunidades</h1>
+    <p class="sub">Vídeos que tiveram 3x ou mais views que a mediana do próprio canal.</p>
+  </div>
+  {% include "_cota.html" %}
+</header>
+
+{% if not tem_chave %}
+<div class="aviso alerta" role="status">{{ icone('chave') }} Para caçar ideias, cole a chave da YouTube Data API em <a href="/configuracoes">Configurações</a>.</div>
+{% endif %}
+
+<form class="cartao caca" hx-post="/ideias/cacar" hx-target="#resultados" hx-indicator="#cacando" hx-disabled-elt="find button">
+  <div class="busca">
+    {{ icone('lupa') }}
+    <input name="nicho" type="search" required maxlength="120" autocomplete="off"
+           placeholder="Pesquise um nicho... (ex: animais, curiosidades, tech)" aria-label="Nicho">
+  </div>
+  <select name="idioma" aria-label="Idioma">
+    {% for cod, nome in idiomas.items() %}<option value="{{ cod }}">{{ nome }}</option>{% endfor %}
+  </select>
+  <select name="formato" aria-label="Formato">
+    <option value="todos">Todos</option><option value="shorts">Só Shorts</option><option value="longos">Só longos</option>
+  </select>
+  <button class="botao primario" type="submit">{{ icone('lupa') }} Caçar</button>
+  <label class="forcar"><input type="checkbox" name="forcar" value="1"> buscar de novo (ignora o cache de 24 h)</label>
+  {% if recentes %}
+  <div class="recentes">Recentes:
+    {% for b in recentes %}
+    <button type="button" class="pilula" hx-post="/ideias/cacar" hx-vals='{"nicho": {{ b.nicho|tojson }}, "idioma": "{{ b.idioma }}"}'
+            hx-target="#resultados" hx-indicator="#cacando">{{ b.nicho }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</form>
+
+<div id="cacando" class="htmx-indicator carregando-grande">Caçando vídeos virais… isso leva alguns segundos.</div>
+<section id="resultados" aria-live="polite"></section>
+
+{% include "_guardadas.html" %}
+{% endblock %}

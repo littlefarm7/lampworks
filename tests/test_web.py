@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lampworks.config import ler_chave, salvar_chave
-from lampworks.db import Canal, CustoIA, Video, sessao
+from lampworks.db import Busca, Canal, CustoIA, Video, sessao
 from lampworks.provedores import chaves as mod_chaves
 from lampworks.web.app import EM_BREVE, create_app
 
@@ -40,6 +40,10 @@ def test_dashboard_com_dados(cliente):
 def test_boas_vindas_some_com_chaves(cliente):
     salvar_chave("ANTHROPIC_API_KEY", "sk-ant-1234567890")
     salvar_chave("YOUTUBE_API_KEY", "AIza1234567890")
+    assert "Bem-vindo ao LampWorks" in cliente.get("/").text  # falta a 1ª caçada
+    with sessao() as s:
+        s.add(Busca(nicho="gatos"))
+        s.commit()
     assert "Bem-vindo ao LampWorks" not in cliente.get("/").text
 
 
@@ -89,3 +93,67 @@ def test_api_status_sem_valores(cliente):
 def test_arquivos_estaticos(cliente):
     assert cliente.get("/static/estilo.css").status_code == 200
     assert cliente.get("/static/htmx.min.js").status_code == 200
+
+
+# ---------- Fase 2: Ideias ----------
+
+from lampworks import ideias as mod_ideias  # noqa: E402
+from lampworks.provedores import texto  # noqa: E402
+from tests.youtube_falso import YouTubeFalso  # noqa: E402
+
+
+def test_pagina_ideias_sem_chave(cliente):
+    r = cliente.get("/ideias")
+    assert r.status_code == 200
+    assert "Caçador de Oportunidades" in r.text
+    assert "cole a chave da YouTube Data API" in r.text
+    assert "Cota do YouTube hoje" in r.text
+
+
+def test_cacar_pela_tela(cliente, monkeypatch):
+    salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
+    YouTubeFalso().instalar(monkeypatch)
+    r = cliente.post("/ideias/cacar", data={"nicho": "curiosidades", "idioma": "pt", "formato": "todos"})
+    assert r.status_code == 200
+    assert "15.0x" in r.text and "Fatos Incríveis" in r.text
+    assert "Outros vídeos de alto desempenho" in r.text
+    assert 'hx-swap-oob="true"' in r.text and "105 / 10.000" in r.text
+    # Sem chave do Claude, o botão de ângulos fica desligado.
+    assert "Cole a chave do Claude" in r.text
+    r2 = cliente.post("/ideias/cacar", data={"nicho": "curiosidades"})
+    assert "do cache" in r2.text
+    assert "curiosidades" in cliente.get("/ideias").text  # buscas recentes
+
+
+def test_cacar_erro_aparece_na_tela(cliente):
+    r = cliente.post("/ideias/cacar", data={"nicho": "gatos"})
+    assert "aviso erro" in r.text and "YouTube Data API" in r.text
+
+
+def test_angulos_e_guardar_pela_tela(cliente, monkeypatch):
+    salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
+    YouTubeFalso().instalar(monkeypatch)
+    cliente.post("/ideias/cacar", data={"nicho": "gatos"})
+
+    async def falso(sistema, pedido, formato, nivel="barato", esforco="low"):
+        dados = formato(angulos=[{"titulo": f"Ideia {i}", "gancho": "G", "porque": "P"} for i in range(5)])
+        return texto.RespostaIA(dados, "anthropic", "claude-haiku-5-5", 10, 10, 0.001)
+
+    monkeypatch.setattr(texto, "gerar_estruturado", falso)
+    r = cliente.post("/ideias/angulos/a_viral")
+    assert r.text.count("Mandar para produção") == 5
+    angulo_id = mod_ideias.angulos_salvos("a_viral")[0].id
+    assert "Guardada" in cliente.post(f"/ideias/guardar/{angulo_id}").text
+    # Ao abrir de novo, não gasta IA e mostra o que já foi guardado.
+    assert "Guardada" in cliente.post("/ideias/angulos/a_viral").text
+    assert len(mod_ideias.angulos_salvos("a_viral")) == 5
+    assert "Ideia 0" in cliente.get("/ideias").text
+    # "Gerar mais 5" soma às anteriores.
+    assert cliente.post("/ideias/angulos/a_viral", data={"novos": "1"}).text.count("<li>") == 10
+
+
+def test_angulos_sem_claude_mostra_erro(cliente, monkeypatch):
+    salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
+    YouTubeFalso().instalar(monkeypatch)
+    cliente.post("/ideias/cacar", data={"nicho": "gatos"})
+    assert "chave do Claude" in cliente.post("/ideias/angulos/a_viral").text

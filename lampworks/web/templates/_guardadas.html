@@ -1,0 +1,12 @@
+<section class="cartao" id="guardadas"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <h3>Ideias guardadas para produção</h3>
+  {% if guardadas %}
+  <ul class="guardadas">
+    {% for i in guardadas %}
+    <li><strong>{{ i.titulo }}</strong><small>{{ i.nicho }} · {{ i.gancho }}</small><span class="selo">aguardando Molde</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="sub">Nenhuma ainda. Gere ângulos num vídeo e clique em "Mandar para produção".</p>
+  {% endif %}
+</section>

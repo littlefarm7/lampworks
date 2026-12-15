@@ -9,8 +9,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from lampworks import __version__
-from lampworks.config import pasta_dados, salvar_chave
+from lampworks import __version__, cota, ideias
+from lampworks.provedores import texto
+from lampworks.config import ler_chave, pasta_dados, salvar_chave
 from lampworks.db import obter_engine, resumo_painel
 from lampworks.provedores.chaves import POR_NOME, estado_chaves, testar_chave
 
@@ -29,8 +30,6 @@ MENU = [
 ]
 
 EM_BREVE = {
-    "ideias": ("Ideias — Caçador de Oportunidades", 2,
-               "Busca vídeos que performam muito acima da média do canal (outliers)."),
     "moldes": ("Moldes", 3, "Perfil de cada canal e 14 estilos de edição prontos."),
     "producao": ("Produção", 4, "Roteiro, voz, edição, thumbnail e metadados com um clique."),
     "upload": ("Upload — Fila de Publicações", 5, "Envio e agendamento no YouTube por OAuth."),
@@ -72,11 +71,11 @@ def create_app() -> FastAPI:
         passos = [
             ("Colar a chave do Claude", chaves["ANTHROPIC_API_KEY"]["configurada"]),
             ("Colar a chave da YouTube Data API", chaves["YOUTUBE_API_KEY"]["configurada"]),
-            ("Caçar a primeira ideia (Fase 2)", False),
+            ("Caçar a primeira ideia", ideias.ja_cacou()),
         ]
         return pagina(request, "dashboard.html", "dashboard",
                       resumo=resumo_painel(), passos=passos,
-                      primeira_vez=not all(feito for _, feito in passos[:2]))
+                      primeira_vez=not all(feito for _, feito in passos))
 
     @app.get("/configuracoes", response_class=HTMLResponse)
     def configuracoes(request: Request, salvo: int = 0):
@@ -113,6 +112,50 @@ def create_app() -> FastAPI:
             "chaves": {c["nome"]: c["configurada"] for c in estado_chaves()},
             "painel": {k: v for k, v in resumo_painel().items() if k != "canais"},
         }
+
+    # ---------- Ideias ----------
+
+    @app.get("/ideias", response_class=HTMLResponse)
+    def pagina_ideias(request: Request):
+        return pagina(request, "ideias.html", "ideias",
+                      tem_chave=bool(ler_chave("YOUTUBE_API_KEY")),
+                      tem_ia=texto.provedor_disponivel() is not None,
+                      uso=cota.uso_hoje(), recentes=ideias.buscas_recentes(),
+                      guardadas=ideias.ideias_guardadas(), idiomas=ideias.IDIOMAS)
+
+    @app.post("/ideias/cacar", response_class=HTMLResponse)
+    async def cacar(request: Request, nicho: str = Form(""), idioma: str = Form("pt"),
+                    formato: str = Form("todos"), forcar: str = Form("")):
+        erro, resultado = None, None
+        try:
+            resultado = await ideias.cacar(nicho, idioma, formato, forcar=bool(forcar))
+        except (ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube, ValueError) as e:
+            erro = str(e)
+        return templates.TemplateResponse(request, "_resultados.html", {
+            "r": resultado, "erro": erro, "uso": cota.uso_hoje(),
+            "tem_ia": texto.provedor_disponivel() is not None})
+
+    @app.post("/ideias/angulos/{video_id}", response_class=HTMLResponse)
+    async def angulos(request: Request, video_id: str, novos: str = Form("")):
+        erro, lista = None, ideias.angulos_salvos(video_id)
+        if novos or not lista:
+            try:
+                await ideias.gerar_angulos(video_id)
+                lista = ideias.angulos_salvos(video_id)
+            except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
+                erro = str(e)
+        guardados = {i.angulo_id for i in ideias.ideias_guardadas()}
+        return templates.TemplateResponse(request, "_angulos.html", {
+            "angulos": lista, "erro": erro, "video_id": video_id, "guardados": guardados})
+
+    @app.post("/ideias/guardar/{angulo_id}", response_class=HTMLResponse)
+    def guardar(request: Request, angulo_id: int):
+        try:
+            ideias.guardar_ideia(angulo_id)
+        except ValueError as e:
+            return HTMLResponse(f'<span class="res erro">{e}</span>')
+        return templates.TemplateResponse(request, "_guardada.html", {
+            "guardadas": ideias.ideias_guardadas(), "oob": True})
 
     def _em_breve(chave: str):
         titulo, fase, texto = EM_BREVE[chave]

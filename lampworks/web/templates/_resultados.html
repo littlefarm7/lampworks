@@ -1,0 +1,42 @@
+{% from "_icones.html" import icone %}
+{% with oob=True %}{% include "_cota.html" %}{% endwith %}
+{% if erro %}
+<div class="aviso erro" role="alert">{{ erro }}</div>
+{% elif r and not r.videos %}
+<div class="cartao vazio grande"><p>Nenhum vídeo com 3x ou mais em {{ r.canais }} canais de "{{ r.nicho }}". Tente outro nicho ou outro formato.</p></div>
+{% elif r %}
+<p class="sub info-busca">{{ r.videos|length }} vídeo{{ 's' if r.videos|length != 1 }} com 3x ou mais em {{ r.canais }} canais de "{{ r.nicho }}"
+  {% if r.do_cache %}· do cache, sem gastar cota{% endif %}</p>
+{% set destaque = r.videos[0] %}
+<article class="cartao destaque">
+  <a class="thumb grande" href="{{ destaque.url }}" target="_blank" rel="noopener">
+    <img src="{{ destaque.thumbnail }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="mult">{{ destaque.multiplicador }}x</span>
+    {% if destaque.short %}<span class="tag">Short</span>{% endif %}
+  </a>
+  <div class="info-video">
+    <h2>{{ destaque.titulo }}</h2>
+    {% include "_meta_video.html" with context %}
+  </div>
+  <div class="numero"><strong>{{ destaque.multiplicador }}x</strong><small>Multiplicador</small></div>
+  <div class="acoes-video">{% with v=destaque %}{% include "_botao_angulos.html" %}{% endwith %}</div>
+  <div id="angulos-{{ destaque.id }}" class="angulos"></div>
+</article>
+
+{% if r.videos|length > 1 %}
+<h3 class="titulo-secao">Outros vídeos de alto desempenho</h3>
+<div class="grade-videos">
+  {% for v in r.videos[1:] %}
+  <article class="cartao video">
+    <a class="thumb" href="{{ v.url }}" target="_blank" rel="noopener">
+      <img src="{{ v.thumbnail }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="mult">{{ v.multiplicador }}x</span>
+      {% if v.short %}<span class="tag">Short</span>{% endif %}
+    </a>
+    <h4>{{ v.titulo }}</h4>
+    {% with destaque=v %}{% include "_meta_video.html" %}{% endwith %}
+    {% include "_botao_angulos.html" %}
+    <div id="angulos-{{ v.id }}" class="angulos"></div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endif %}

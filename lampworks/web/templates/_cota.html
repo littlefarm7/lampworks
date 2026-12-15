@@ -1,0 +1,6 @@
+<div class="cota" id="cota"{% if oob %} hx-swap-oob="true"{% endif %} title="Cota da YouTube Data API. Zera à meia-noite do Pacífico.">
+  <small>Cota do YouTube hoje</small>
+  <strong>{{ "{:,}".format(uso.unidades).replace(",", ".") }} / {{ "{:,}".format(uso.limite_unidades).replace(",", ".") }}</strong>
+  <div class="barra"><span style="width: {{ uso.porcentagem }}%"></span></div>
+  <small>{{ uso.buscas }} de {{ uso.limite_buscas }} buscas</small>
+</div>

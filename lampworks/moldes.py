@@ -1,0 +1,262 @@
+"""Módulo 2 — Moldes: o perfil de cada canal. Todo vídeo do canal segue o Molde."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from sqlmodel import col, select
+
+from lampworks import estilos
+from lampworks.db import Ideia, Molde, agora, sessao
+
+HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+VOZES_PADRAO = {  # Edge TTS (grátis)
+    "pt": "pt-BR-AntonioNeural", "en": "en-US-GuyNeural", "es": "es-MX-JorgeNeural",
+}
+PROVEDORES_VOZ = ("edge", "piper", "elevenlabs", "openai")
+
+
+class Estrutura(BaseModel):
+    gancho_3s: bool = True
+    blocos: int = Field(3, ge=1, le=12)
+    final: Literal["loop", "cta"] = "loop"
+    cta: str = Field("", max_length=200)
+
+
+class Voz(BaseModel):
+    provedor: Literal["edge", "piper", "elevenlabs", "openai"] = "edge"
+    voz: str = Field("pt-BR-AntonioNeural", max_length=80)
+    velocidade: float = Field(1.0, ge=0.5, le=2.0)
+
+
+class LegendaMolde(BaseModel):
+    fonte: str = Field("Montserrat ExtraBold", max_length=60)
+    posicao: Literal["topo", "centro", "baixo"] = "centro"
+    caixa_alta: bool = True
+
+
+class RegrasThumb(BaseModel):
+    max_palavras: int = Field(4, ge=1, le=6)
+    elemento: Literal["rosto", "objeto", "cena"] = "objeto"
+    cores: list[str] = Field(default_factory=lambda: ["#FFD400", "#FFFFFF"])
+
+    @field_validator("cores")
+    @classmethod
+    def _cores(cls, v):
+        ruins = [c for c in v if not HEX.match(c)]
+        if ruins:
+            raise ValueError(f"cores inválidas: {', '.join(ruins)} (use #RRGGBB)")
+        return [c.upper() for c in v][:5]
+
+
+class Postagem(BaseModel):
+    por_semana: int = Field(7, ge=0, le=70)
+    horarios: list[str] = Field(default_factory=lambda: ["18:00"])
+    fuso: str = "America/Sao_Paulo"
+
+    @field_validator("horarios")
+    @classmethod
+    def _horarios(cls, v):
+        ruins = [h for h in v if not HORA.match(h)]
+        if ruins:
+            raise ValueError(f"horários inválidos: {', '.join(ruins)} (use HH:MM)")
+        return sorted(set(v))
+
+
+class CanalIrmao(BaseModel):
+    idioma: str = Field(min_length=2, max_length=5)
+    nome_canal: str = Field(min_length=1, max_length=80)
+    voz: str = ""
+
+
+class MoldeDados(BaseModel):
+    nome_canal: str = Field(min_length=1, max_length=80)
+    nicho: str = Field("", max_length=120)
+    idioma: str = Field("pt", min_length=2, max_length=5)
+    publico: str = Field("", max_length=200)
+    tom_voz: str = Field("curioso, direto e animado", max_length=200)
+    formato: Literal["short", "longo"] = "short"
+    duracao_alvo_s: int = Field(45, ge=10, le=3600)
+    estrutura: Estrutura = Estrutura()
+    voz: Voz = Voz()
+    estilo_edicao: str = "dinamico"
+    paleta: list[str] = Field(default_factory=lambda: ["#FFD400", "#FFFFFF", "#111111"])
+    legenda: LegendaMolde = LegendaMolde()
+    clima_musica: str = Field("curiosa e animada", max_length=120)
+    thumbnail: RegrasThumb = RegrasThumb()
+    produto: str = Field("", max_length=200)
+    link_afiliado: str = Field("", max_length=300)
+    palavras_proibidas: list[str] = Field(default_factory=list)
+    postagem: Postagem = Postagem()
+    feito_para_criancas: bool = False
+    canais_irmaos: list[CanalIrmao] = Field(default_factory=list)
+
+    @field_validator("paleta")
+    @classmethod
+    def _paleta(cls, v):
+        ruins = [c for c in v if not HEX.match(c)]
+        if ruins:
+            raise ValueError(f"cores inválidas: {', '.join(ruins)} (use #RRGGBB)")
+        return [c.upper() for c in v][:8]
+
+    @field_validator("estilo_edicao")
+    @classmethod
+    def _estilo(cls, v):
+        if estilos.obter(v) is None:
+            raise ValueError(f"estilo de edição desconhecido: {v}")
+        return v
+
+    @field_validator("palavras_proibidas")
+    @classmethod
+    def _proibidas(cls, v):
+        return [p.strip() for p in v if p.strip()][:100]
+
+    @field_validator("link_afiliado")
+    @classmethod
+    def _link(cls, v):
+        if v and not v.startswith(("http://", "https://")):
+            raise ValueError("o link precisa começar com http:// ou https://")
+        return v
+
+    @model_validator(mode="after")
+    def _coerencia(self):
+        if self.formato == "short" and self.duracao_alvo_s > 180:
+            raise ValueError("Short tem no máximo 180 segundos")
+        idiomas = [c.idioma for c in self.canais_irmaos]
+        if self.idioma in idiomas or len(set(idiomas)) != len(idiomas):
+            raise ValueError("cada canal irmão precisa de um idioma diferente do principal")
+        return self
+
+
+def padrao(nome_canal: str = "Meu canal", idioma: str = "pt", **extra) -> MoldeDados:
+    voz = Voz(voz=VOZES_PADRAO.get(idioma, VOZES_PADRAO["pt"]))
+    return MoldeDados(nome_canal=nome_canal, idioma=idioma, voz=voz, **extra)
+
+
+def erros_legiveis(e: ValidationError) -> list[str]:
+    saida = []
+    for err in e.errors():
+        campo = ".".join(str(p) for p in err["loc"]) or "molde"
+        msg = err["msg"].removeprefix("Value error, ")
+        saida.append(f"{campo}: {msg}")
+    return saida
+
+
+def dados_de(m: Molde) -> MoldeDados:
+    return MoldeDados.model_validate_json(m.dados)
+
+
+def criar(dados: MoldeDados) -> Molde:
+    m = Molde(nome=dados.nome_canal, dados=dados.model_dump_json())
+    with sessao() as s:
+        s.add(m)
+        s.commit()
+        s.refresh(m)
+    return m
+
+
+def atualizar(molde_id: int, dados: MoldeDados) -> Molde:
+    with sessao() as s:
+        m = s.get(Molde, molde_id)
+        if m is None:
+            raise ValueError("Molde não encontrado.")
+        m.nome, m.dados, m.atualizado_em = dados.nome_canal, dados.model_dump_json(), agora()
+        s.add(m)
+        s.commit()
+        s.refresh(m)
+        return m
+
+
+def obter(molde_id: int) -> Molde | None:
+    with sessao() as s:
+        return s.get(Molde, molde_id)
+
+
+def listar() -> list[Molde]:
+    with sessao() as s:
+        return list(s.exec(select(Molde).order_by(col(Molde.nome))))
+
+
+def apagar(molde_id: int) -> None:
+    with sessao() as s:
+        m = s.get(Molde, molde_id)
+        if m is None:
+            return
+        for ideia in s.exec(select(Ideia).where(Ideia.molde_id == molde_id)):
+            ideia.molde_id, ideia.status = None, "aguardando_molde"
+            s.add(ideia)
+        s.delete(m)
+        s.commit()
+
+
+def exportar(molde_id: int) -> dict:
+    m = obter(molde_id)
+    if m is None:
+        raise ValueError("Molde não encontrado.")
+    return json.loads(m.dados)
+
+
+def ligar_ideia(ideia_id: int, molde_id: int) -> Ideia:
+    """Leva uma ideia guardada para um Molde (fica pronta para produzir na Fase 4)."""
+    with sessao() as s:
+        ideia, molde = s.get(Ideia, ideia_id), s.get(Molde, molde_id)
+        if ideia is None:
+            raise ValueError("Ideia não encontrada.")
+        if molde is None:
+            raise ValueError("Molde não encontrado.")
+        ideia.molde_id, ideia.status = molde_id, "pronta"
+        s.add(ideia)
+        s.commit()
+        s.refresh(ideia)
+        return ideia
+
+
+# ---------- Formulário da tela ----------
+
+def _lista(texto: str) -> list[str]:
+    return [p.strip() for p in re.split(r"[,\n]", texto or "") if p.strip()]
+
+
+def de_formulario(form: dict) -> dict:
+    """Converte os campos do formulário web (texto) no dicionário do Molde."""
+    g = lambda k, d="": str(form.get(k, d)).strip()  # noqa: E731
+    irmaos = []
+    for linha in (form.get("canais_irmaos") or "").splitlines():
+        partes = [p.strip() for p in linha.split("|")]
+        if len(partes) >= 2 and partes[0] and partes[1]:
+            irmaos.append({"idioma": partes[0], "nome_canal": partes[1],
+                           "voz": partes[2] if len(partes) > 2 else ""})
+
+    def numero(k, d, tipo=int):
+        try:
+            return tipo(g(k, d).replace(",", "."))
+        except ValueError:
+            return d
+
+    return {
+        "nome_canal": g("nome_canal"), "nicho": g("nicho"), "idioma": g("idioma", "pt"),
+        "publico": g("publico"), "tom_voz": g("tom_voz"), "formato": g("formato", "short"),
+        "duracao_alvo_s": numero("duracao_alvo_s", 45),
+        "estrutura": {"gancho_3s": bool(form.get("gancho_3s")), "blocos": numero("blocos", 3),
+                      "final": g("final", "loop"), "cta": g("cta")},
+        "voz": {"provedor": g("voz_provedor", "edge"), "voz": g("voz_voz"),
+                "velocidade": numero("voz_velocidade", 1.0, float)},
+        "estilo_edicao": g("estilo_edicao", "dinamico"),
+        "paleta": _lista(g("paleta")),
+        "legenda": {"fonte": g("legenda_fonte"), "posicao": g("legenda_posicao", "centro"),
+                    "caixa_alta": bool(form.get("legenda_caixa_alta"))},
+        "clima_musica": g("clima_musica"),
+        "thumbnail": {"max_palavras": numero("thumb_max_palavras", 4),
+                      "elemento": g("thumb_elemento", "objeto"), "cores": _lista(g("thumb_cores"))},
+        "produto": g("produto"), "link_afiliado": g("link_afiliado"),
+        "palavras_proibidas": _lista(g("palavras_proibidas")),
+        "postagem": {"por_semana": numero("por_semana", 7), "horarios": _lista(g("horarios")),
+                     "fuso": g("fuso", "America/Sao_Paulo")},
+        "feito_para_criancas": bool(form.get("feito_para_criancas")),
+        "canais_irmaos": irmaos,
+    }

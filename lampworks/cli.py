@@ -23,6 +23,8 @@ ideias_app = typer.Typer(help="Ideias guardadas para produção.", no_args_is_he
 app.add_typer(ideias_app, name="ideias")
 molde_app = typer.Typer(help="Moldes: o perfil de cada canal.", no_args_is_help=True)
 app.add_typer(molde_app, name="molde")
+fila_app = typer.Typer(help="Fila de produção (vídeos em massa).", no_args_is_help=True)
+app.add_typer(fila_app, name="fila")
 
 
 def _falhar(mensagem: str, como_json: bool, codigo: int = 1) -> None:
@@ -55,6 +57,9 @@ def iniciar(
 
     from lampworks.web.app import create_app
 
+    from lampworks.producao import fila
+
+    fila.iniciar_trabalhadores()  # produz os vídeos da fila em segundo plano
     url = f"http://127.0.0.1:{porta}"
     config = uvicorn.Config(create_app(), host="127.0.0.1", port=porta, log_level="warning")
     servidor = uvicorn.Server(config)
@@ -337,6 +342,131 @@ def listar_estilos(json_: bool = typer.Option(False, "--json", help="Saída em J
               "personalizado": e.personalizado} for e in lista]
     _imprimir(dados, json_, "\n".join(f"{e['slug']:<18} {e['nome']}" + (" (aprendido)" if e["personalizado"] else "")
                                       for e in dados))
+
+
+# ---------- Produção (Fase 4) ----------
+
+def _resumo_producao(p) -> dict:
+    return {"id": p.id, "titulo": p.titulo, "tema": p.tema, "molde_id": p.molde_id, "idioma": p.idioma,
+            "status": p.status, "etapa": p.etapa, "erro": p.erro, "custo_brl": round(p.custo_brl, 4),
+            "duracao_s": p.duracao_s, "demo": p.demo, "pasta": p.pasta}
+
+
+@app.command()
+def produzir(
+    ideia: Optional[list[int]] = typer.Option(None, "--ideia", help="ID de ideia pronta (pode repetir)."),
+    molde: Optional[int] = typer.Option(None, "--molde", help="Molde para os temas."),
+    tema: Optional[list[str]] = typer.Option(None, "--tema", help="Tema livre (pode repetir)."),
+    demo: bool = typer.Option(False, "--demo", help="Vídeo de demonstração, sem gastar nada."),
+    agora_: bool = typer.Option(False, "--agora", help="Produzir já, neste terminal, e esperar terminar."),
+    qualidade: str = typer.Option("final", help="final (1080p), rapida (540p) ou teste."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Põe vídeos na fila de produção (com IA paga, pergunte antes de rodar em massa)."""
+    from lampworks import producao
+    from lampworks.db import Ideia, sessao
+    from lampworks.producao import fila
+
+    criados = []
+    try:
+        for i in ideia or []:
+            with sessao() as s:
+                obj = s.get(Ideia, i)
+            if obj is None or not obj.molde_id:
+                _falhar(f"A ideia {i} não existe ou não está ligada a um Molde.", json_)
+            criados.append(producao.criar(obj.molde_id, ideia_id=i))
+        if tema or demo:
+            if molde is None:
+                _falhar("Informe --molde.", json_, 2)
+            if demo:
+                criados.append(producao.criar(molde, demo=True))
+            for t in tema or []:
+                criados.append(producao.criar(molde, tema=t))
+    except ValueError as e:
+        _falhar(str(e), json_)
+    if not criados:
+        _falhar("Nada para produzir. Use --ideia, --tema ou --demo.", json_, 2)
+    if agora_:
+        ids = [p.id for p in criados]
+        for pid in ids:
+            producao.executar(pid, qualidade)
+        criados = [producao.obter(pid) for pid in ids]
+    dados = [_resumo_producao(p) for p in criados]
+    linhas = [f"[{d['id']}] {d['titulo'] or d['tema']}: {d['status']}" + (f" ({d['erro']})" if d["erro"] else "")
+              for d in dados]
+    if not agora_:
+        linhas.append("Os vídeos vão ser produzidos com o app aberto ou com: lampworks fila rodar")
+    _imprimir(dados, json_, "\n".join(linhas))
+    if agora_ and any(d["status"] == "erro" for d in dados):
+        raise typer.Exit(1)
+
+
+@fila_app.command("listar")
+def fila_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Mostra a fila de produção."""
+    from lampworks import producao
+    from lampworks.producao import fila
+
+    dados = {"resumo": fila.resumo(), "videos": [_resumo_producao(p) for p in producao.listar()]}
+    linhas = [f"[{v['id']}] {v['status']:<10} {v['titulo'] or v['tema']}" for v in dados["videos"]]
+    _imprimir(dados, json_, "\n".join(linhas) or "Fila vazia.")
+
+
+@fila_app.command("rodar")
+def fila_rodar(
+    qualidade: str = typer.Option("final", help="final (1080p), rapida (540p) ou teste."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Produz todos os vídeos da fila, um por vez, e sai quando a fila esvaziar."""
+    from lampworks import producao
+    from lampworks.producao import fila
+
+    fila.recuperar_travados()
+    feitos = fila.rodar_ate_esvaziar(qualidade)
+    dados = [_resumo_producao(producao.obter(i)) for i in feitos]
+    _imprimir(dados, json_, "\n".join(f"[{d['id']}] {d['status']}: {d['titulo']}" for d in dados)
+              or "Fila vazia.")
+
+
+@fila_app.command("cancelar")
+def fila_cancelar(video_id: int = typer.Argument(...)):
+    """Tira um vídeo da fila."""
+    from lampworks.producao import fila
+
+    if not fila.cancelar(video_id):
+        _falhar("Só dá para cancelar vídeo na fila ou com erro.", False)
+    typer.echo(f"Vídeo {video_id} cancelado.")
+
+
+@app.command()
+def video(video_id: int = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Mostra um vídeo produzido: arquivos, metadados e checagem."""
+    from pathlib import Path
+
+    from lampworks import producao
+
+    p = producao.obter(video_id)
+    if p is None:
+        _falhar("Vídeo não encontrado.", json_)
+    arq = producao.arquivos(p)
+    dados = {**_resumo_producao(p), "arquivo_video": str(Path(p.pasta) / "video.mp4") if arq["video"] else None,
+             "thumbs": [str(Path(p.pasta) / t) for t in arq["thumbs"]], "metadados": arq["metadados"],
+             "checagem": arq["checagem"]}
+    _imprimir(dados, json_, f"[{p.id}] {p.titulo} — {p.status}\nVídeo: {dados['arquivo_video']}")
+
+
+@app.command()
+def custo(
+    videos: int = typer.Option(1, "--videos", help="Quantos vídeos estimar."),
+    molde: Optional[int] = typer.Option(None, "--molde", help="Molde do lote."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Estima quanto um lote de vídeos deve custar em IA."""
+    from lampworks.producao import fila
+
+    e = fila.estimar_custo(videos, molde)
+    _imprimir(e, json_, f"{videos} vídeo(s): cerca de R$ {e['total_brl']:.2f} "
+              f"(R$ {e['por_video_brl']:.2f} por vídeo, modo {e['modo']}). Base: {e['base']}.")
 
 
 @app.command("cota")

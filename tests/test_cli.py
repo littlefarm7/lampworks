@@ -126,3 +126,23 @@ def test_molde_aprender(tmp_path, monkeypatch):
     dados = json.loads(r.stdout)
     assert dados["metricas"]["cenas"] == 2 and dados["molde_id"]
     assert runner.invoke(app, ["molde", "aprender", str(tmp_path / "nada.mp4")]).exit_code == 1
+
+
+# ---------- Fase 4 ----------
+
+def test_produzir_demo_agora_e_fila(monkeypatch):
+    monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
+    m = json.loads(runner.invoke(app, ["molde", "criar", "--nome", "Canal", "--duracao", "20", "--json"]).stdout)
+    r = runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--demo", "--agora", "--qualidade", "teste", "--json"])
+    assert r.exit_code == 0, r.output
+    v = json.loads(r.stdout)[0]
+    assert v["status"] == "pronto" and v["custo_brl"] == 0
+    info = json.loads(runner.invoke(app, ["video", str(v["id"]), "--json"]).stdout)
+    assert info["arquivo_video"].endswith("video.mp4") and info["checagem"]["ok"]
+    # Sem chave do Claude, tema livre falha com mensagem clara.
+    runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--tema", "Céu azul", "--json"])
+    r = runner.invoke(app, ["fila", "rodar", "--qualidade", "teste", "--json"])
+    assert "chave do Claude" in json.loads(r.stdout)[0]["erro"]
+    assert json.loads(runner.invoke(app, ["fila", "listar", "--json"]).stdout)["resumo"]["erro"] == 1
+    assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["quantidade"] == 5
+    assert runner.invoke(app, ["produzir", "--json"]).exit_code == 2

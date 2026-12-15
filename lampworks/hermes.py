@@ -1,0 +1,91 @@
+"""Integração com o Hermes Agent (Nous Research).
+
+`lampworks hermes instalar`:
+1. registra o servidor MCP em ~/.hermes/config.yaml (chave mcp_servers.lampworks),
+   preservando os comentários e guardando um backup do arquivo;
+2. copia as skills do LampWorks para ~/.hermes/skills/lampworks/.
+Com --perfil NOME, faz isso em ~/.hermes/profiles/NOME/ (um perfil por canal).
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from lampworks.config import pasta_dados
+
+SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario")
+
+
+class ErroHermes(Exception):
+    pass
+
+
+def home_hermes(perfil: str | None = None) -> Path:
+    if os.environ.get("HERMES_HOME"):
+        base = Path(os.environ["HERMES_HOME"])
+    elif sys.platform.startswith("win"):
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "hermes"
+    else:
+        base = Path.home() / ".hermes"
+    if perfil:
+        if not perfil.replace("-", "").replace("_", "").isalnum():
+            raise ErroHermes("Nome de perfil inválido (use letras, números, - e _).")
+        return base / "profiles" / perfil
+    return base
+
+
+def pasta_skills() -> Path:
+    """skills/ na raiz do código (desenvolvimento) ou dentro do pacote instalado."""
+    for candidato in (Path(__file__).resolve().parent.parent / "skills", Path(__file__).resolve().parent / "_skills"):
+        if (candidato / SKILLS[0] / "SKILL.md").exists():
+            return candidato
+    raise ErroHermes("Não achei a pasta de skills do LampWorks. Reinstale o LampWorks.")
+
+
+def comando_mcp() -> tuple[str, list[str]]:
+    exe = shutil.which("lampworks")
+    if exe:
+        return exe, ["mcp"]
+    return sys.executable, ["-m", "lampworks.cli", "mcp"]
+
+
+def instalar(perfil: str | None = None, copiar_skills: bool = True) -> dict:
+    from ruamel.yaml import YAML
+
+    home = home_hermes(perfil)
+    if not home.exists():
+        if perfil:
+            raise ErroHermes(f"O perfil '{perfil}' não existe. Crie com: hermes profile create {perfil}")
+        raise ErroHermes(f"Hermes não encontrado em {home}. Instale o Hermes Agent primeiro.")
+    config = home / "config.yaml"
+    yaml = YAML()
+    yaml.preserve_quotes = True
+    dados = {}
+    if config.exists():
+        shutil.copyfile(config, config.with_name("config.yaml.bak-lampworks"))
+        dados = yaml.load(config.read_text(encoding="utf-8")) or {}
+    comando, args = comando_mcp()
+    servidores = dados.get("mcp_servers") or {}
+    servidores["lampworks"] = {
+        "command": comando, "args": args,
+        "env": {"LAMPWORKS_DADOS": str(pasta_dados())},  # o mesmo banco do app
+        "timeout": 600,  # produzir e enviar podem demorar
+    }
+    dados["mcp_servers"] = servidores
+    with config.open("w", encoding="utf-8") as f:
+        yaml.dump(dados, f)
+    copiadas = []
+    if copiar_skills:
+        origem = pasta_skills()
+        destino = home / "skills" / "lampworks"
+        for nome in SKILLS:
+            alvo = destino / nome
+            if alvo.exists():
+                shutil.rmtree(alvo)
+            shutil.copytree(origem / nome, alvo)
+            copiadas.append(nome)
+    return {"config": str(config), "comando": " ".join([comando, *args[:-1]]).strip() or comando,
+            "skills": copiadas, "pasta_skills": str(home / "skills" / "lampworks"), "perfil": perfil}

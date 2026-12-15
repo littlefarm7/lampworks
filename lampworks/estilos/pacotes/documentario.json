@@ -1,0 +1,38 @@
+{
+  "slug": "documentario",
+  "nome": "Documentário",
+  "descricao": "Ritmo calmo, efeito Ken Burns e cores de cinema. Bom para vídeos longos.",
+  "visual": "banco",
+  "duracao_cena": [
+    4.0,
+    7.0
+  ],
+  "transicoes": [
+    "fade",
+    "dissolve"
+  ],
+  "duracao_transicao": 0.8,
+  "movimento": {
+    "tipo": "alternar",
+    "intensidade": 0.1
+  },
+  "filtro_cor": "eq=contrast=1.08:saturation=0.9,colorbalance=rs=0.05:bs=-0.05",
+  "sobreposicoes": [
+    "vinheta"
+  ],
+  "fonte": "Playfair Display Bold",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#E9C46A",
+  "legenda": {
+    "animacao": "fade",
+    "palavras_por_vez": 4,
+    "posicao": "baixo",
+    "caixa_alta": false
+  },
+  "efeitos_sonoros": [],
+  "paleta": [
+    "#1D1D1D",
+    "#E9C46A",
+    "#F4F1DE"
+  ]
+}

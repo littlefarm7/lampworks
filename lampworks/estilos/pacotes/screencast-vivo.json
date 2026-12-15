@@ -1,0 +1,39 @@
+{
+  "slug": "screencast-vivo",
+  "nome": "Screencast vivo",
+  "descricao": "Tela de computador gravada com zoom no ponto importante e cursor destacado.",
+  "visual": "codigo",
+  "duracao_cena": [
+    3.0,
+    6.0
+  ],
+  "transicoes": [
+    "fade",
+    "zoomin"
+  ],
+  "duracao_transicao": 0.3,
+  "movimento": {
+    "tipo": "zoom_in",
+    "intensidade": 0.3
+  },
+  "filtro_cor": "eq=contrast=1.05:saturation=1.05",
+  "sobreposicoes": [],
+  "fonte": "Inter SemiBold",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#22C55E",
+  "legenda": {
+    "animacao": "pop",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": false
+  },
+  "efeitos_sonoros": [
+    "clique",
+    "teclado"
+  ],
+  "paleta": [
+    "#0F172A",
+    "#22C55E",
+    "#FFFFFF"
+  ]
+}

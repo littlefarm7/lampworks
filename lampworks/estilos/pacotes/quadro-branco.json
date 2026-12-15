@@ -1,0 +1,41 @@
+{
+  "slug": "quadro-branco",
+  "nome": "Quadro branco",
+  "descricao": "Desenhos simples num quadro branco, como uma aula explicada à mão.",
+  "visual": "codigo",
+  "duracao_cena": [
+    3.0,
+    5.0
+  ],
+  "transicoes": [
+    "wipeleft",
+    "fade"
+  ],
+  "duracao_transicao": 0.4,
+  "movimento": {
+    "tipo": "pan_esquerda",
+    "intensidade": 0.08
+  },
+  "filtro_cor": "eq=brightness=0.06:contrast=1.1:saturation=0.6",
+  "sobreposicoes": [
+    "quadriculado"
+  ],
+  "fonte": "Patrick Hand",
+  "cor_texto": "#1F2937",
+  "cor_destaque": "#2563EB",
+  "legenda": {
+    "animacao": "maquina_escrever",
+    "palavras_por_vez": 4,
+    "posicao": "baixo",
+    "caixa_alta": false
+  },
+  "efeitos_sonoros": [
+    "caneta"
+  ],
+  "paleta": [
+    "#FFFFFF",
+    "#1F2937",
+    "#2563EB",
+    "#DC2626"
+  ]
+}

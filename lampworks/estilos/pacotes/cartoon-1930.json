@@ -1,0 +1,42 @@
+{
+  "slug": "cartoon-1930",
+  "nome": "Cartoon 1930",
+  "descricao": "Preto e branco, granulado de filme antigo e tremido de projetor.",
+  "visual": "ia",
+  "duracao_cena": [
+    2.5,
+    4.0
+  ],
+  "transicoes": [
+    "fadeblack",
+    "circleclose"
+  ],
+  "duracao_transicao": 0.4,
+  "movimento": {
+    "tipo": "tremor",
+    "intensidade": 0.03
+  },
+  "filtro_cor": "hue=s=0,eq=contrast=1.3",
+  "sobreposicoes": [
+    "granulado",
+    "vinheta"
+  ],
+  "fonte": "Rye",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#FFFFFF",
+  "legenda": {
+    "animacao": "fade",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "projetor",
+    "buzina"
+  ],
+  "paleta": [
+    "#000000",
+    "#FFFFFF",
+    "#8A8A8A"
+  ]
+}

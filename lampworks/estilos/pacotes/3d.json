@@ -1,0 +1,41 @@
+{
+  "slug": "3d",
+  "nome": "3D",
+  "descricao": "Cenas com profundidade, zoom suave e brilho. Combina com imagens de IA.",
+  "visual": "ia",
+  "duracao_cena": [
+    2.5,
+    4.0
+  ],
+  "transicoes": [
+    "zoomin",
+    "fadeblack",
+    "circleopen"
+  ],
+  "duracao_transicao": 0.4,
+  "movimento": {
+    "tipo": "zoom_in",
+    "intensidade": 0.22
+  },
+  "filtro_cor": "eq=contrast=1.15:saturation=1.25:brightness=0.02",
+  "sobreposicoes": [
+    "vinheta"
+  ],
+  "fonte": "Poppins Bold",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#4FB3FF",
+  "legenda": {
+    "animacao": "fade",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": false
+  },
+  "efeitos_sonoros": [
+    "whoosh"
+  ],
+  "paleta": [
+    "#0B1E3F",
+    "#4FB3FF",
+    "#FFFFFF"
+  ]
+}

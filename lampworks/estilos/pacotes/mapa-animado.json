@@ -1,0 +1,41 @@
+{
+  "slug": "mapa-animado",
+  "nome": "Mapa animado",
+  "descricao": "Mapas desenhados por código com rotas, pontos e zoom em lugares.",
+  "visual": "codigo",
+  "duracao_cena": [
+    3.0,
+    5.0
+  ],
+  "transicoes": [
+    "zoomin",
+    "fade"
+  ],
+  "duracao_transicao": 0.5,
+  "movimento": {
+    "tipo": "zoom_in",
+    "intensidade": 0.35
+  },
+  "filtro_cor": "eq=contrast=1.05:saturation=1.1",
+  "sobreposicoes": [
+    "vinheta"
+  ],
+  "fonte": "Oswald Bold",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#F97316",
+  "legenda": {
+    "animacao": "pop",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "whoosh",
+    "ping"
+  ],
+  "paleta": [
+    "#0E3B43",
+    "#F2E8CF",
+    "#F97316"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "slug": "backrooms",
+  "nome": "Backrooms",
+  "descricao": "Clima liminar: amarelo velho, câmera tremida de VHS e silêncio inquietante.",
+  "visual": "ia",
+  "duracao_cena": [
+    3.0,
+    5.0
+  ],
+  "transicoes": [
+    "fadeblack",
+    "dissolve"
+  ],
+  "duracao_transicao": 0.6,
+  "movimento": {
+    "tipo": "zoom_in",
+    "intensidade": 0.12
+  },
+  "filtro_cor": "colorbalance=rs=0.12:gs=0.08:bs=-0.15,eq=saturation=0.8:contrast=0.95",
+  "sobreposicoes": [
+    "vhs",
+    "granulado",
+    "vinheta"
+  ],
+  "fonte": "VT323",
+  "cor_texto": "#F5F0C8",
+  "cor_destaque": "#FFFFFF",
+  "legenda": {
+    "animacao": "fade",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "zumbido"
+  ],
+  "paleta": [
+    "#C8B560",
+    "#6B5B2A",
+    "#F5F0C8"
+  ]
+}

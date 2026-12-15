@@ -1,0 +1,42 @@
+{
+  "slug": "colagem",
+  "nome": "Colagem",
+  "descricao": "Recortes de papel, texturas e imagens que entram e saem como numa colagem.",
+  "visual": "banco",
+  "duracao_cena": [
+    2.0,
+    3.5
+  ],
+  "transicoes": [
+    "slideup",
+    "slidedown",
+    "wipeleft"
+  ],
+  "duracao_transicao": 0.3,
+  "movimento": {
+    "tipo": "pan_direita",
+    "intensidade": 0.1
+  },
+  "filtro_cor": "eq=contrast=1.05:saturation=1.1,curves=preset=vintage",
+  "sobreposicoes": [
+    "granulado"
+  ],
+  "fonte": "Archivo Black",
+  "cor_texto": "#1B1B1B",
+  "cor_destaque": "#E63946",
+  "legenda": {
+    "animacao": "pop",
+    "palavras_por_vez": 3,
+    "posicao": "baixo",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "papel",
+    "pop"
+  ],
+  "paleta": [
+    "#F1E3C8",
+    "#E63946",
+    "#1B1B1B"
+  ]
+}

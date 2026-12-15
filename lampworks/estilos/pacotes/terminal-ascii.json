@@ -1,0 +1,42 @@
+{
+  "slug": "terminal-ascii",
+  "nome": "Terminal ASCII",
+  "descricao": "Texto verde de terminal, letras em ASCII e linhas de monitor antigo.",
+  "visual": "codigo",
+  "duracao_cena": [
+    2.0,
+    4.0
+  ],
+  "transicoes": [
+    "fadeblack",
+    "wipedown"
+  ],
+  "duracao_transicao": 0.2,
+  "movimento": {
+    "tipo": "nenhum",
+    "intensidade": 0.0
+  },
+  "filtro_cor": "colorchannelmixer=rr=0.2:rg=0.3:rb=0.1:gr=0.3:gg=0.9:gb=0.2:br=0.1:bg=0.3:bb=0.1",
+  "sobreposicoes": [
+    "scanlines",
+    "vinheta"
+  ],
+  "fonte": "JetBrains Mono",
+  "cor_texto": "#33FF66",
+  "cor_destaque": "#B6FFC8",
+  "legenda": {
+    "animacao": "maquina_escrever",
+    "palavras_por_vez": 4,
+    "posicao": "centro",
+    "caixa_alta": false
+  },
+  "efeitos_sonoros": [
+    "teclado",
+    "bip"
+  ],
+  "paleta": [
+    "#000000",
+    "#33FF66",
+    "#0A3D1A"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "slug": "neon",
+  "nome": "Neon",
+  "descricao": "Cores vibrantes, brilho neon e fundo escuro. Ótimo para tech e games.",
+  "visual": "ia",
+  "duracao_cena": [
+    1.5,
+    3.0
+  ],
+  "transicoes": [
+    "slideleft",
+    "radial",
+    "fadewhite"
+  ],
+  "duracao_transicao": 0.25,
+  "movimento": {
+    "tipo": "alternar",
+    "intensidade": 0.2
+  },
+  "filtro_cor": "eq=contrast=1.2:saturation=1.6:brightness=-0.02",
+  "sobreposicoes": [
+    "vhs",
+    "vinheta"
+  ],
+  "fonte": "Orbitron Bold",
+  "cor_texto": "#FFFFFF",
+  "cor_destaque": "#FF2BD6",
+  "legenda": {
+    "animacao": "pop",
+    "palavras_por_vez": 2,
+    "posicao": "centro",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "synth",
+    "whoosh"
+  ],
+  "paleta": [
+    "#0A0018",
+    "#FF2BD6",
+    "#00E5FF"
+  ]
+}

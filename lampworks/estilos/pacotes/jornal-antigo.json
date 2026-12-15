@@ -1,0 +1,42 @@
+{
+  "slug": "jornal-antigo",
+  "nome": "Jornal antigo",
+  "descricao": "Papel envelhecido, sépia e manchetes como em jornal de época.",
+  "visual": "banco",
+  "duracao_cena": [
+    3.0,
+    5.0
+  ],
+  "transicoes": [
+    "slideleft",
+    "fade"
+  ],
+  "duracao_transicao": 0.4,
+  "movimento": {
+    "tipo": "pan_direita",
+    "intensidade": 0.08
+  },
+  "filtro_cor": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131,eq=contrast=1.1",
+  "sobreposicoes": [
+    "granulado",
+    "vinheta"
+  ],
+  "fonte": "Old Standard TT Bold",
+  "cor_texto": "#2B2118",
+  "cor_destaque": "#7A1F12",
+  "legenda": {
+    "animacao": "fade",
+    "palavras_por_vez": 4,
+    "posicao": "baixo",
+    "caixa_alta": true
+  },
+  "efeitos_sonoros": [
+    "papel",
+    "maquina"
+  ],
+  "paleta": [
+    "#E8D9B5",
+    "#2B2118",
+    "#7A1F12"
+  ]
+}

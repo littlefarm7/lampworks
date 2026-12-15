@@ -1,6 +1,6 @@
 [project]
 name = "lampworks"
-version = "0.4.0"
+version = "0.5.0"
 description = "Descubra. Produza. Publique. Automaticamente. App local para canais faceless do YouTube."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -20,6 +20,9 @@ dependencies = [
     "faster-whisper>=1.0",
     "edge-tts>=7",
     "piper-tts>=1.3",
+    "google-auth-oauthlib>=1.2",
+    "cryptography>=42",
+    "keyring>=25",
     "tzdata; sys_platform == 'win32'",
 ]
 

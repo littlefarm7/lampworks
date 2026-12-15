@@ -59,7 +59,18 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
 20. Ver o resultado: `lampworks video ID --json` (caminho do vídeo, thumbnails, metadados e checagem).
     Vídeo com `status: erro` não vai para o upload; o campo `erro` diz o motivo.
 
-Os comandos `postar`, `painel` e `mcp` chegam nas Fases 5 e 6.
+### Upload (Fase 5)
+
+21. Conectar canal: **quem faz é a pessoa**, no navegador. Rode `lampworks canais conectar` só se ela pedir,
+    e nunca peça senha ou código do Google no chat.
+22. Ver canais: `lampworks canais listar --json`. Ligar canal ao Molde: `lampworks canais molde CANAL MOLDE --idioma pt`
+23. Agendar (**ação pública**: confirme título, canal e data com a pessoa antes):
+    `lampworks postar VIDEO_ID --quando "2026-12-20 18:00" --json` (sem `--quando`: próximo horário do Molde)
+24. Acompanhar: `lampworks upload listar --json`. Com o app fechado: `lampworks upload rodar --json`
+25. Vídeo que continua privado depois do horário: o projeto do Google Cloud não tem a auditoria do YouTube.
+    Explique isso à pessoa; não tente contornar.
+
+Os comandos `painel` e `mcp` chegam na Fase 6.
 
 ## Para quem edita o código
 
@@ -71,6 +82,8 @@ Os comandos `postar`, `painel` e `mcp` chegam nas Fases 5 e 6.
   (aprender com vídeo), `midia.py` (FFmpeg/ffprobe), `producao/` (Módulo 3: roteiro, voz,
   visuais, legendas, montagem, thumbnail, checagem e fila), `fontes/` (fontes livres OFL).
 - Testes de produção usam `LAMPWORKS_VOZ_FORCADA=teste` (voz sintética) e `LAMPWORKS_QUALIDADE=teste`.
+- Upload: `google_oauth.py` (login e tokens cifrados) e `upload.py` (agenda, envio resumível, fila).
+  Testes usam o Google falso de `tests/google_falso.py`.
 - Tabelas novas e colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
   Coluna nova precisa ser opcional ou ter valor padrão.
 - IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.

@@ -6,8 +6,8 @@ O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais face
 acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e mostra os resultados.
 É de código aberto. Suas chaves e seus vídeos ficam só no seu PC.
 
-> **Status:** Fases 1 a 4 de 6 prontas (base, caçador de ideias, Moldes e Produção).
-> Os módulos Upload e Painel chegam nas próximas fases.
+> **Status:** Fases 1 a 5 de 6 prontas (base, ideias, Moldes, Produção e Upload).
+> O Painel (Analytics), o servidor MCP e o piloto automático chegam na Fase 6.
 
 ## Instalar
 
@@ -144,6 +144,57 @@ O custo real de cada vídeo aparece na fila.
 
 **Tempo de render:** num PC de 4 núcleos, cerca de 1 minuto para cada minuto de vídeo.
 
+## Conectar o YouTube
+
+O login é sempre numa janela do navegador. O LampWorks nunca vê sua senha.
+
+**1. Criar o arquivo OAuth (uma vez só)**
+
+1. Entre em <https://console.cloud.google.com/> e abra o mesmo projeto da chave da YouTube Data API.
+2. Vá em **APIs e serviços → Biblioteca** e ative também a **YouTube Analytics API** (usada na Fase 6).
+3. Vá em **APIs e serviços → Tela de consentimento OAuth** (ou "Google Auth Platform"):
+   - Tipo de usuário: **Externo**.
+   - Preencha o nome do app (ex.: "LampWorks") e o seu e-mail.
+   - Em **Público-alvo / Usuários de teste**, adicione o e-mail de cada conta Google dos seus canais.
+4. Vá em **Credenciais → Criar credenciais → ID do cliente OAuth**:
+   - Tipo: **App para computador** (Desktop).
+   - Baixe o arquivo JSON e guarde fora da pasta do código (ex.: `~/Documentos/lampworks/client_secret.json`).
+5. No LampWorks, em **Configurações → Arquivo OAuth do Google**, cole o caminho do arquivo e clique em **Testar**.
+
+> **Login que vence em 7 dias:** enquanto o app do Google Cloud estiver no modo "Teste",
+> o Google derruba o login a cada 7 dias. Para não precisar reconectar, mude o status de
+> publicação para **"Em produção"**. Para uso pessoal, o Google só mostra o aviso
+> "app não verificado" no login; clique em **Avançado → Continuar**.
+
+**2. Conectar cada canal**
+
+1. Clique em **Upload → + Conectar canal do YouTube**. Marque "monetizado" se o canal já ganha dinheiro.
+2. Na janela do navegador, entre na conta e **escolha o canal** (Conta de Marca, se for o caso).
+3. De volta ao LampWorks, ligue o canal ao **Molde** dele e escolha o idioma.
+   Canais irmãos (outros idiomas) ficam ligados ao mesmo Molde, cada um com seu idioma.
+
+**3. Agendar**
+
+1. Abra um vídeo pronto em **Produção** e clique em **Agendar no YouTube**.
+   Sem data, ele vai para o próximo horário livre do Molde (respeitando os vídeos por semana).
+2. O vídeo sobe como **privado** com data de publicação. A fila mostra: na fila, enviando,
+   agendado, publicado ou erro. Dá para editar título e descrição, reagendar e cancelar.
+3. Com o app aberto, o envio acontece sozinho. Se a internet cair, ele continua de onde parou
+   (até 3 tentativas). O LampWorks também preenche sozinho:
+   - aviso de **conteúdo alterado ou sintético** quando há imagem realista de IA;
+   - **"feito para crianças"** conforme o Molde;
+   - idioma e categoria.
+
+> **Regra importante do Google:** vídeos enviados pela API por um projeto **sem a auditoria
+> do YouTube** ficam **presos como privados**. O agendamento é aceito, mas o vídeo só fica
+> público depois que o projeto passa pela [auditoria de conformidade da API](https://support.google.com/youtube/contact/yt_api_form).
+> Enquanto isso, você pode publicar cada vídeo pelo YouTube Studio. O LampWorks avisa quando
+> um vídeo continua privado depois do horário.
+
+**Cotas:** por padrão, 100 uploads por dia por projeto. Ao chegar no limite, o resto fica para
+o dia seguinte. Cada thumbnail gasta 50 unidades e cada edição de vídeo já enviado, 50.
+A thumbnail personalizada só é aceita em canal **verificado por telefone** no YouTube.
+
 ## Onde ficam seus dados
 
 | Sistema | Pasta |
@@ -183,6 +234,14 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks fila rodar` | Produz tudo o que está na fila e sai |
 | `lampworks video ID` | Mostra um vídeo: arquivo, thumbnails, metadados e checagem |
 | `lampworks custo --videos 20` | Estima quanto um lote vai custar |
+| `lampworks canais conectar` | Abre o login do Google e conecta um canal (`--monetizado`) |
+| `lampworks canais listar` | Lista os canais conectados |
+| `lampworks canais molde CANAL MOLDE` | Liga o canal a um Molde (`--idioma en` para canal irmão) |
+| `lampworks postar VIDEO_ID` | Agenda no YouTube (`--quando "2026-12-20 18:00"`, `--canal`, `--enviar-ja`) |
+| `lampworks upload listar` | Mostra a fila de publicações |
+| `lampworks upload rodar` | Envia o que está na fila e confere o que já foi publicado |
+| `lampworks upload reagendar ID "AAAA-MM-DD HH:MM"` | Muda a data de publicação |
+| `lampworks upload cancelar ID` | Cancela (se já foi enviado, o vídeo fica privado) |
 
 ## Limites reais do YouTube
 
@@ -208,11 +267,13 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_PARALELO` | Vídeos produzidos ao mesmo tempo (1 ou 2) | `1` |
 | `LAMPWORKS_IMAGEM_IA` | `openai` liga a IA de imagem (custa mais por vídeo) | desligada |
 | `LAMPWORKS_PIPER_VOZ` | Voz do Piper (ex.: `pt_BR-faber-medium`) | por idioma |
+| `LAMPWORKS_COTA_UPLOADS` | Limite diário de uploads do seu projeto | `100` |
 
 ## Vários canais com segurança
 
 1. Use **um canal por Conta de Marca** do Google.
-2. Conecte cada canal com seu **próprio login OAuth**. O LampWorks guarda um token por canal.
+2. Conecte cada canal com seu **próprio login OAuth**. O LampWorks guarda um token por canal,
+   cifrado (a chave fica no chaveiro do sistema ou num arquivo que só você lê).
 3. Em canal novo, **comece devagar**: poucos vídeos por semana e aumente aos poucos.
 4. Faça cada vídeo **diferente de verdade**: roteiro original, visuais variados, narração com valor.
 5. Use só **música, imagem e vídeo com licença livre**.
@@ -226,7 +287,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 2. ✅ **Ideias:** caçador de outliers com cache e contador de cota.
 3. ✅ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
 4. ✅ **Produção:** roteiro, voz, edição, thumbnail e metadados.
-5. ⏳ **Upload:** OAuth, envio, agendamento e fila.
+5. ✅ **Upload:** OAuth, envio, agendamento e fila.
 6. ⏳ **Painel e agentes:** Analytics, custos, CLI completa, servidor MCP e piloto automático.
 
 ## Para desenvolvedores

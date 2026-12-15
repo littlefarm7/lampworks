@@ -1,0 +1,47 @@
+# Solta as releases do LampWorks (uma por fase) a partir de .github/releases/.
+# Roda sozinho quando este arquivo ou as notas mudam. Também dá para rodar em Actions > Run workflow.
+# Não duplica: release que já existe é pulada.
+name: Criar releases
+
+on:
+  push:
+    paths:
+      - ".github/workflows/releases.yml"
+      - ".github/releases/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  releases:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Gerar o pacote (wheel) da última versão
+        run: uv build --wheel
+
+      - name: Criar as releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ultima=$(jq -r '.[-1].tag' .github/releases/releases.json)
+          jq -c '.[]' .github/releases/releases.json | while read -r r; do
+            tag=$(echo "$r" | jq -r .tag)
+            commit=$(echo "$r" | jq -r .commit)
+            titulo=$(echo "$r" | jq -r .titulo)
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Já existe: $tag"
+              continue
+            fi
+            extra=()
+            if [ "$tag" = "$ultima" ]; then extra=(dist/*.whl); fi
+            gh release create "$tag" "${extra[@]}" --target "$commit" --title "$titulo" \
+              --notes-file ".github/releases/$tag.md" --prerelease
+            echo "Criada: $tag"
+          done

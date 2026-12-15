@@ -1,0 +1,32 @@
+[
+  {
+    "tag": "v0.1.0",
+    "commit": "1a8deb3e39a0f1dc5b5e6660091713806d1b8926",
+    "titulo": "Fase 1 — Base"
+  },
+  {
+    "tag": "v0.2.0",
+    "commit": "2f20bb3abcc7125b94d4b13af5f804fb6128527f",
+    "titulo": "Fase 2 — Ideias (caçador de outliers)"
+  },
+  {
+    "tag": "v0.3.0",
+    "commit": "5c2b8a1609bd44a0618572f418253782972e412c",
+    "titulo": "Fase 3 — Moldes e 14 estilos"
+  },
+  {
+    "tag": "v0.4.0",
+    "commit": "4c48abd79f1a37657b13138666e87746022462c2",
+    "titulo": "Fase 4 — Produção"
+  },
+  {
+    "tag": "v0.5.0",
+    "commit": "43eb7c5d538d72270d91a8a121640b9bffb653ec",
+    "titulo": "Fase 5 — Upload e agendamento"
+  },
+  {
+    "tag": "v0.6.0",
+    "commit": "257ee39b81ebf7f198668beb75ddf7ddea86eac0",
+    "titulo": "Fase 6 — Painel e agentes"
+  }
+]

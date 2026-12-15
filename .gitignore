@@ -1,0 +1,15 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Chaves e dados do usuário (nunca vão para o Git)
+.env
+*.env
+!.env.example
+client_secret*.json
+tokens/

@@ -166,6 +166,7 @@ class Producao(SQLModel, table=True):
     # na_fila, produzindo, pronto, erro, cancelado
     status: str = Field(default="na_fila", index=True)
     etapa: str = ""
+    auto_agendar: bool = False  # piloto automático: agenda sozinho quando ficar pronto
     pasta: str = ""
     erro: str = ""
     custo_brl: float = 0.0
@@ -198,6 +199,45 @@ class Publicacao(SQLModel, table=True):
     adiado_ate: Optional[datetime] = None  # cota de uploads cheia
     criado_em: datetime = Field(default_factory=agora)
     enviado_em: Optional[datetime] = None
+
+
+class MetricaDia(SQLModel, table=True):
+    """Números de um canal num dia (YouTube Analytics)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    canal_id: int = Field(foreign_key="canal.id", index=True)
+    dia: date = Field(index=True)
+    views: int = 0
+    minutos: float = 0.0
+    inscritos_ganhos: int = 0
+    inscritos_perdidos: int = 0
+    receita_brl: Optional[float] = None  # só canal monetizado
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class ReceitaManual(SQLModel, table=True):
+    """Vendas de produto e parcerias, lançadas à mão."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    canal_id: int = Field(foreign_key="canal.id", index=True)
+    tipo: str = "venda"  # venda, parceria
+    descricao: str = ""
+    valor_brl: float = 0.0
+    dia: date = Field(index=True)
+    criado_em: datetime = Field(default_factory=agora)
+
+
+class Piloto(SQLModel, table=True):
+    """Piloto automático de um Molde: caçar, produzir e agendar todo dia."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    molde_id: int = Field(foreign_key="molde.id", index=True, unique=True)
+    ativo: bool = False
+    hora: str = "07:00"  # no fuso do Molde
+    nicho: str = ""  # vazio = nicho do Molde
+    videos_por_dia: int = 1
+    ultimo_em: Optional[datetime] = None
+    ultimo_resultado: str = ""
 
 
 def como_utc(dt: datetime) -> datetime:

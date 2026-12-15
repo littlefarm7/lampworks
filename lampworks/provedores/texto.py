@@ -61,6 +61,13 @@ def modelo(nivel: Nivel) -> str:
     return ler_chave(nome) or MODELOS_PADRAO[nivel]
 
 
+def modelo_roteiro() -> str:
+    """Modo completo usa o modelo forte; modo econômico usa um modelo mais barato."""
+    if (ler_chave("LAMPWORKS_MODO") or "completo").lower().startswith("econ"):
+        return ler_chave("LAMPWORKS_MODELO_ECONOMICO") or "claude-sonnet-5-5"
+    return modelo("forte")
+
+
 def custo_brl(nome_modelo: str, entrada: int, saida: int) -> float:
     preco_in, preco_out = PRECOS_USD.get(nome_modelo, (0.0, 0.0))
     usd = entrada / 1e6 * preco_in + saida / 1e6 * preco_out
@@ -73,7 +80,8 @@ def provedor_disponivel() -> str | None:
 
 async def gerar_estruturado(sistema: str, pedido: str, formato: Type[T],
                             nivel: Nivel = "barato", esforco: str = "low",
-                            imagens: list[bytes] | None = None) -> RespostaIA:
+                            imagens: list[bytes] | None = None,
+                            modelo_nome: str | None = None) -> RespostaIA:
     """Pede à IA uma resposta que segue o modelo `formato` (JSON validado).
 
     `imagens` (JPEG) vão antes do texto, para tarefas de visão.
@@ -83,7 +91,7 @@ async def gerar_estruturado(sistema: str, pedido: str, formato: Type[T],
 
     import anthropic
 
-    nome = modelo(nivel)
+    nome = modelo_nome or modelo(nivel)
     cliente = anthropic.AsyncAnthropic(api_key=ler_chave("ANTHROPIC_API_KEY"))
     conteudo: list[dict] = [
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",

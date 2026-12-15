@@ -70,8 +70,10 @@ def iniciar(
     # produz, envia, agenda e roda o piloto em segundo plano (se nenhum outro processo já faz isso)
     trabalhos.iniciar_tudo()
     url = f"http://127.0.0.1:{porta}"
-    config = uvicorn.Config(create_app(), host="127.0.0.1", port=porta, log_level="warning")
+    aplicativo = create_app()
+    config = uvicorn.Config(aplicativo, host="127.0.0.1", port=porta, log_level="warning")
     servidor = uvicorn.Server(config)
+    aplicativo.state.ao_sair = lambda: setattr(servidor, "should_exit", True)
 
     janela = None
     if not (navegador or sem_abrir):

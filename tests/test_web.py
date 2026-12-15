@@ -421,3 +421,25 @@ def test_skills_mcp_e_piloto(cliente, tmp_path, monkeypatch):
     assert "chave do Claude" in r.text  # não liga sem a chave
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "sem-hermes"))
     assert "Instale o Hermes" in cliente.post("/skills/hermes", data={}, follow_redirects=True).text
+
+
+def test_fechar_o_app(cliente):
+    from lampworks.web.app import create_app
+    from fastapi.testclient import TestClient
+    app = create_app()
+    chamado = []
+    app.state.ao_sair = lambda: chamado.append(1)
+    c = TestClient(app)
+    assert "Fechar o app" in c.get("/").text
+    assert "LampWorks fechado" in c.post("/sair").text
+    import time
+    time.sleep(0.8)
+    assert chamado == [1]
+    assert "Ctrl+C" in cliente.post("/sair").text  # aberto pelo terminal: não fecha
+
+
+def test_ffmpeg_embutido(tmp_path, monkeypatch):
+    from lampworks import midia
+    (tmp_path / "ffmpeg").write_text("")
+    monkeypatch.setenv("LAMPWORKS_FFMPEG_DIR", str(tmp_path))
+    assert midia._binario("ffmpeg") == str(tmp_path / "ffmpeg")

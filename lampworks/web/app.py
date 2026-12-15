@@ -676,6 +676,22 @@ def create_app() -> FastAPI:
         return RedirectResponse("/skills?ok=" + quote(f"Hermes configurado em {r['config']}. Abra uma conversa nova."),
                                 status_code=303)
 
+    # ---------- Fechar o app (versão de desktop) ----------
+
+    @app.post("/sair", response_class=HTMLResponse)
+    def sair(request: Request):
+        if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+            raise HTTPException(403)
+        parar = getattr(request.app.state, "ao_sair", None)
+        if parar is None:
+            return HTMLResponse("<p>Este LampWorks foi aberto pelo terminal: feche com Ctrl+C.</p>")
+        import threading
+
+        threading.Timer(0.5, parar).start()
+        return HTMLResponse('<!DOCTYPE html><meta charset="utf-8"><title>LampWorks</title>'
+                            '<body style="background:#050b1a;color:#e8eefc;font-family:system-ui;padding:40px">'
+                            '<h1>LampWorks fechado</h1><p>Pode fechar esta aba.</p></body>')
+
     # ---------- Estilos ----------
 
     @app.get("/estilos", response_class=HTMLResponse)

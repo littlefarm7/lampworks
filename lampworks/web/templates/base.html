@@ -20,7 +20,12 @@
         </a>
         {% endfor %}
       </nav>
-      <div class="rodape-lateral">v{{ versao }} · local</div>
+      <div class="rodape-lateral">
+        <form method="post" action="/sair" onsubmit="return confirm('Fechar o LampWorks? A produção e os envios em andamento param até você abrir de novo.')">
+          <button class="botao pequeno sair" type="submit">Fechar o app</button>
+        </form>
+        v{{ versao }} · local
+      </div>
     </aside>
     <main class="conteudo">
       {% block conteudo %}{% endblock %}

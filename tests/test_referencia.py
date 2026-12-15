@@ -96,3 +96,17 @@ def test_arquivo_que_nao_e_video(tmp_path):
     assert referencia.obter(aid).status == "erro"
     with pytest.raises(ValueError):
         referencia.iniciar(tmp_path / "foto.png")
+
+
+def test_cortes_pelo_ffmpeg_sem_opencv(video_ref):
+    cenas = referencia.cenas_ffmpeg(video_ref, 6.0)
+    assert len(cenas) == 3
+    assert cenas[1][0] == pytest.approx(2.0, abs=0.1) and cenas[-1][1] == 6.0
+
+
+def test_sondar_sem_ffprobe(video_ref, monkeypatch):
+    from lampworks import midia
+    monkeypatch.setattr(midia.shutil, "which", lambda nome: None if nome == "ffprobe" else "/usr/bin/" + nome)
+    info = midia.sondar(video_ref)
+    assert (info["largura"], info["altura"], info["tem_audio"]) == (270, 480, True)
+    assert info["duracao_s"] == pytest.approx(6.0, abs=0.1)

@@ -46,6 +46,11 @@ def pasta_skills() -> Path:
 
 
 def comando_mcp() -> tuple[str, list[str]]:
+    if getattr(sys, "frozen", False):  # app empacotado
+        if os.environ.get("APPIMAGE"):
+            return os.environ["APPIMAGE"], ["mcp"]
+        cli = Path(sys.executable).parent / ("lampworks-cli.exe" if sys.platform.startswith("win") else "lampworks-cli")
+        return str(cli), ["mcp"]
     exe = shutil.which("lampworks")
     if exe:
         return exe, ["mcp"]

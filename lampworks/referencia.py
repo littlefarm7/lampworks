@@ -38,11 +38,30 @@ def pasta_referencias() -> Path:
 # ---------- Medições ----------
 
 def medir_cenas(caminho: Path, duracao: float) -> list[tuple[float, float]]:
-    from scenedetect import ContentDetector, detect
-
+    """Cortes com o PySceneDetect; sem ele (app empacotado), com o filtro 'scene' do FFmpeg."""
+    try:
+        from scenedetect import ContentDetector, detect
+    except ImportError:
+        return cenas_ffmpeg(caminho, duracao)
     cenas = [(a.seconds, b.seconds)
              for a, b in detect(str(caminho), ContentDetector(threshold=27.0, min_scene_len=8))]
     return cenas or [(0.0, duracao)]
+
+
+def cenas_ffmpeg(caminho: Path, duracao: float, limiar: float = 0.3) -> list[tuple[float, float]]:
+    import re
+
+    proc = midia.ffmpeg("-i", str(caminho), "-an", "-filter:v", f"select='gt(scene,{limiar})',showinfo",
+                        "-f", "null", "-", tempo_limite=1800)
+    cortes = [float(t) for t in re.findall(r"pts_time:([\d.]+)", proc.stderr)]
+    marcas = [0.0] + [t for t in cortes if 0.25 < t < duracao - 0.25] + [duracao]
+    limpas = [marcas[0]]
+    for t in marcas[1:]:
+        if t - limpas[-1] >= 0.25:  # ignora cortes colados (menos de 8 quadros)
+            limpas.append(t)
+    if limpas[-1] != duracao:
+        limpas[-1] = duracao
+    return [(a, b) for a, b in zip(limpas, limpas[1:])] or [(0.0, duracao)]
 
 
 def tirar_quadros(caminho: Path, cenas: list[tuple[float, float]], destino: Path) -> list[Path]:

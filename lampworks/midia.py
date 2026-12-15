@@ -14,7 +14,27 @@ class ErroMidia(Exception):
     pass
 
 
+def _pasta_embutida() -> Path | None:
+    """FFmpeg que vem dentro do app empacotado (Windows, macOS, AppImage)."""
+    import os
+    import sys
+
+    if os.environ.get("LAMPWORKS_FFMPEG_DIR"):
+        return Path(os.environ["LAMPWORKS_FFMPEG_DIR"])
+    if getattr(sys, "frozen", False):
+        base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+        return base / "ffmpeg"
+    return None
+
+
 def _binario(nome: str) -> str:
+    import sys
+
+    pasta = _pasta_embutida()
+    if pasta is not None:
+        exe = pasta / (nome + (".exe" if sys.platform.startswith("win") else ""))
+        if exe.exists():
+            return str(exe)
     caminho = shutil.which(nome)
     if not caminho:
         raise ErroMidia(f"{nome} não encontrado. Rode o instalador de novo (ele instala o FFmpeg).")
@@ -37,8 +57,40 @@ def ffmpeg(*args: str, tempo_limite: int = 600) -> subprocess.CompletedProcess:
     return rodar([_binario("ffmpeg"), "-hide_banner", "-nostdin", "-y", *args], tempo_limite)
 
 
+def _sondar_av(caminho: Path) -> dict | None:
+    """Lê o arquivo com o PyAV (no app empacotado não vai o ffprobe)."""
+    try:
+        import av
+    except ImportError:
+        return None
+    try:
+        with av.open(str(caminho)) as c:
+            videos = c.streams.video
+            if not videos:
+                raise ErroMidia("O arquivo não tem vídeo. Envie um MP4, MOV, MKV ou WEBM.")
+            vs = videos[0]
+            largura, altura = vs.codec_context.width, vs.codec_context.height
+            fps = float(vs.average_rate) if vs.average_rate else 30.0
+            rotacao = 0
+            try:
+                rotacao = abs(int(next(c.decode(video=0)).rotation or 0))
+            except (StopIteration, AttributeError, av.error.FFmpegError):
+                pass
+            duracao = (c.duration or 0) / 1e6 or float((vs.duration or 0) * (vs.time_base or 0))
+            tem_audio = bool(c.streams.audio)
+    except av.error.FFmpegError as e:
+        raise ErroMidia("Não deu para ler o vídeo. O arquivo pode estar corrompido.") from e
+    if rotacao in (90, 270):
+        largura, altura = altura, largura
+    return {"duracao_s": float(duracao), "largura": largura, "altura": altura,
+            "fps": round(fps, 2), "tem_audio": tem_audio}
+
+
 def sondar(caminho: Path) -> dict:
     """Duração, tamanho, fps e se tem áudio."""
+    pelo_av = _sondar_av(caminho)
+    if pelo_av is not None:
+        return pelo_av
     proc = rodar([_binario("ffprobe"), "-v", "error", "-print_format", "json",
                   "-show_format", "-show_streams", str(caminho)], 120)
     dados = json.loads(proc.stdout or "{}")
@@ -62,6 +114,18 @@ def sondar(caminho: Path) -> dict:
 
 def sondar_audio(caminho: Path) -> float:
     """Duração de um arquivo de áudio, em segundos."""
+    try:
+        import av
+
+        with av.open(str(caminho)) as c:
+            if c.duration:
+                return c.duration / 1e6
+            st = c.streams.audio[0]
+            return float(st.duration * st.time_base)
+    except ImportError:
+        pass
+    except Exception as e:  # arquivo ruim
+        raise ErroMidia("Não deu para ler o áudio gerado.") from e
     proc = rodar([_binario("ffprobe"), "-v", "error", "-show_entries", "format=duration",
                   "-of", "default=nw=1:nk=1", str(caminho)], 60)
     try:

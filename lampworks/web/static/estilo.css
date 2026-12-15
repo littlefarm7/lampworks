@@ -188,3 +188,47 @@ select { background: var(--fundo-2); color: var(--texto); border: 1px solid var(
   .cota { text-align: left; }
   .topo { flex-direction: column; gap: 12px; }
 }
+
+/* ---------- Fase 3: Moldes e estilos ---------- */
+.botoes, .linha-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.grade-moldes { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.molde { display: flex; gap: 14px; }
+.previa-molde { width: 96px; aspect-ratio: 9 / 16; align-self: flex-start; object-fit: cover; border-radius: 10px; background: var(--fundo-2); }
+.previa-molde.longo { width: 150px; aspect-ratio: 16 / 9; }
+.molde-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.molde-info h3 { font-size: 16px; }
+.paleta { display: inline-flex; gap: 4px; margin: 6px 0; }
+.paleta span { width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, .2); display: inline-block; }
+.form-molde { display: flex; flex-direction: column; gap: 16px; }
+.grade-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 18px; }
+.grade-campos label { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--texto-2); }
+.grade-campos label.largo { grid-column: 1 / -1; }
+.grade-campos label.check { flex-direction: row; align-items: center; color: var(--texto); }
+.grade-campos input:not([type=checkbox]), textarea {
+  background: var(--fundo-2); color: var(--texto); border: 1px solid var(--borda); border-radius: 10px;
+  padding: 10px 12px; font: inherit; font-size: 14px; width: 100%;
+}
+textarea { resize: vertical; }
+.aviso ul { margin: 6px 0 0; padding-left: 18px; }
+.botao.perigo { color: var(--vermelho); border-color: rgba(255, 90, 106, .4); margin-right: auto; }
+.acoes { gap: 10px; }
+.envio { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 36px 20px; border-style: dashed; }
+.ic.grande { width: 48px; height: 48px; color: var(--azul-claro); }
+.progresso .etapas { margin: 12px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: var(--texto-2); }
+.etapas li.feita { color: var(--verde); }
+.etapas li.atual { color: var(--texto); font-weight: 600; }
+.medidas { display: grid; grid-template-columns: 110px 1fr; gap: 8px 12px; margin: 12px 0 0; font-size: 14px; }
+.medidas dt { color: var(--texto-2); }
+.medidas dd { margin: 0; }
+.quadros { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.quadros img { height: 160px; border-radius: 8px; border: 1px solid var(--borda); }
+.grade-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.estilo { display: flex; flex-direction: column; gap: 6px; }
+.estilo h3 { margin-top: 6px; }
+.previa-estilo { border: 0; padding: 0; cursor: pointer; width: 100%; }
+.previa-estilo .tag { left: auto; right: 8px; top: auto; bottom: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; padding: 0; }
+.previa-estilo .tag .ic { width: 14px; height: 14px; }
+video.thumb { width: 100%; }
+.ligar { display: flex; gap: 6px; align-items: center; grid-column: 2; grid-row: 1 / span 2; }
+.guardadas li { grid-template-columns: 1fr auto; }
+.guardadas .ligar .selo { white-space: nowrap; }

@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block titulo %}{{ "Editar Molde" if molde_id else "Novo Molde" }}{% endblock %}
+{% block conteudo %}
+{% set e = d.estrutura %}{% set v = d.voz %}{% set l = d.legenda %}{% set t = d.thumbnail %}{% set p = d.postagem %}
+<header class="topo">
+  <div>
+    <h1>{{ "Editar Molde" if molde_id else "Novo Molde" }}</h1>
+    <p class="sub">{% if analise %}Sugerido a partir do vídeo "{{ analise.get('nome', '') or 'de referência' }}". Revise e salve.{% else %}Preencha o perfil do canal. Os campos já vêm com valores bons para começar.{% endif %}</p>
+  </div>
+  <a class="botao" href="/moldes">Voltar</a>
+</header>
+
+{% if erros %}
+<div class="aviso erro" role="alert"><div><strong>Confira estes campos:</strong><ul>{% for x in erros %}<li>{{ x }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+<form method="post" action="/moldes/salvar" class="form-molde">
+  {% if molde_id %}<input type="hidden" name="molde_id" value="{{ molde_id }}">{% endif %}
+  {% if analise %}<input type="hidden" name="analise_id" value="{{ analise.id }}">{% endif %}
+
+  <fieldset class="cartao"><legend>Canal</legend>
+    <div class="grade-campos">
+      <label>Nome do canal<input name="nome_canal" value="{{ d.nome_canal }}" required maxlength="80"></label>
+      <label>Nicho<input name="nicho" value="{{ d.nicho }}" maxlength="120" placeholder="ex.: curiosidades sobre animais"></label>
+      <label>Idioma
+        <select name="idioma">{% for cod, nome in [("pt","Português"),("en","Inglês"),("es","Espanhol")] %}<option value="{{ cod }}" {{ 'selected' if d.idioma == cod }}>{{ nome }}</option>{% endfor %}</select></label>
+      <label>Público<input name="publico" value="{{ d.publico }}" maxlength="200" placeholder="ex.: jovens de 13 a 25 anos"></label>
+      <label class="largo">Tom de voz<input name="tom_voz" value="{{ d.tom_voz }}" maxlength="200"></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Formato e roteiro</legend>
+    <div class="grade-campos">
+      <label>Formato<select name="formato"><option value="short" {{ 'selected' if d.formato == 'short' }}>Short 9:16</option><option value="longo" {{ 'selected' if d.formato == 'longo' }}>Longo 16:9</option></select></label>
+      <label>Duração alvo (segundos)<input name="duracao_alvo_s" type="number" min="10" max="3600" value="{{ d.duracao_alvo_s }}"></label>
+      <label>Blocos do roteiro<input name="blocos" type="number" min="1" max="12" value="{{ e.blocos }}"></label>
+      <label>Final<select name="final"><option value="loop" {{ 'selected' if e.final == 'loop' }}>Loop (volta ao começo)</option><option value="cta" {{ 'selected' if e.final == 'cta' }}>Chamada para ação</option></select></label>
+      <label class="largo">Texto da chamada para ação (se escolheu CTA)<input name="cta" value="{{ e.cta }}" maxlength="200" placeholder="ex.: Inscreva-se para mais curiosidades"></label>
+      <label class="check"><input type="checkbox" name="gancho_3s" {{ 'checked' if e.gancho_3s }}> Gancho forte nos 3 primeiros segundos</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Voz</legend>
+    <div class="grade-campos">
+      <label>Provedor<select name="voz_provedor">{% for pv in provedores_voz %}<option value="{{ pv }}" {{ 'selected' if v.provedor == pv }}>{{ {"edge": "Edge TTS (grátis)", "piper": "Piper (local, grátis)", "elevenlabs": "ElevenLabs", "openai": "OpenAI"}[pv] }}</option>{% endfor %}</select></label>
+      <label>Voz<input name="voz_voz" value="{{ v.voz }}" maxlength="80"></label>
+      <label>Velocidade<input name="voz_velocidade" type="number" step="0.05" min="0.5" max="2" value="{{ v.velocidade }}"></label>
+      <label>Clima da música<input name="clima_musica" value="{{ d.clima_musica }}" maxlength="120"></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Edição e legendas</legend>
+    <div class="grade-campos">
+      <label class="largo">Estilo de edição <a href="/estilos" target="_blank">ver os 14 estilos</a>
+        <select name="estilo_edicao">
+          {% if analise %}<option value="__aprendido__" {{ 'selected' if d.estilo_edicao == '__aprendido__' }}>Estilo aprendido deste vídeo (novo)</option>{% endif %}
+          {% for x in estilos %}<option value="{{ x.slug }}" {{ 'selected' if d.estilo_edicao == x.slug and not (analise and d.estilo_edicao == '__aprendido__') }}>{{ x.nome }}</option>{% endfor %}
+        </select></label>
+      <label>Paleta de cores<input name="paleta" value="{{ d.paleta | join(', ') }}" placeholder="#FFD400, #FFFFFF"></label>
+      <label>Fonte da legenda<input name="legenda_fonte" value="{{ l.fonte }}" maxlength="60"></label>
+      <label>Posição da legenda<select name="legenda_posicao">{% for pos, nome in [("topo","Topo"),("centro","Centro"),("baixo","Embaixo")] %}<option value="{{ pos }}" {{ 'selected' if l.posicao == pos }}>{{ nome }}</option>{% endfor %}</select></label>
+      <label class="check"><input type="checkbox" name="legenda_caixa_alta" {{ 'checked' if l.caixa_alta }}> Legenda em CAIXA ALTA</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Thumbnail</legend>
+    <div class="grade-campos">
+      <label>Máximo de palavras<input name="thumb_max_palavras" type="number" min="1" max="6" value="{{ t.max_palavras }}"></label>
+      <label>Elemento principal<select name="thumb_elemento">{% for el, nome in [("rosto","Rosto / expressão"),("objeto","Objeto"),("cena","Cena")] %}<option value="{{ el }}" {{ 'selected' if t.elemento == el }}>{{ nome }}</option>{% endfor %}</select></label>
+      <label>Cores do texto<input name="thumb_cores" value="{{ t.cores | join(', ') }}"></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Produto e regras</legend>
+    <div class="grade-campos">
+      <label>Produto (opcional)<input name="produto" value="{{ d.produto }}" maxlength="200"></label>
+      <label>Link de afiliado (opcional)<input name="link_afiliado" value="{{ d.link_afiliado }}" maxlength="300" placeholder="https://"></label>
+      <label class="largo">Palavras proibidas (separe por vírgula)<input name="palavras_proibidas" value="{{ d.palavras_proibidas | join(', ') }}"></label>
+      <label class="check"><input type="checkbox" name="feito_para_criancas" {{ 'checked' if d.feito_para_criancas }}> Conteúdo feito para crianças (regra do YouTube)</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Postagem</legend>
+    <div class="grade-campos">
+      <label>Vídeos por semana<input name="por_semana" type="number" min="0" max="70" value="{{ p.por_semana }}"></label>
+      <label>Horários (HH:MM, separe por vírgula)<input name="horarios" value="{{ p.horarios | join(', ') }}"></label>
+      <label>Fuso horário<input name="fuso" value="{{ p.fuso }}"></label>
+    </div>
+  </fieldset>
+
+  <fieldset class="cartao"><legend>Canais irmãos em outros idiomas</legend>
+    <p class="ajuda">O mesmo roteiro é adaptado (não só traduzido), ganha voz no idioma certo e vai para o canal daquele idioma. Uma linha por canal: <code>idioma | nome do canal | voz (opcional)</code></p>
+    <textarea name="canais_irmaos" rows="3" placeholder="en | Amazing Facts | en-US-GuyNeural">{% for c in d.canais_irmaos %}{{ c.idioma }} | {{ c.nome_canal }}{% if c.voz %} | {{ c.voz }}{% endif %}
+{% endfor %}</textarea>
+  </fieldset>
+
+  <div class="acoes">
+    {% if molde_id %}<button class="botao perigo" type="submit" formaction="/moldes/{{ molde_id }}/apagar" formnovalidate onclick="return confirm('Apagar este Molde? As ideias ligadas a ele voltam a esperar um Molde.')">Apagar</button>{% endif %}
+    <button class="botao primario" type="submit">Salvar Molde</button>
+  </div>
+</form>
+{% endblock %}

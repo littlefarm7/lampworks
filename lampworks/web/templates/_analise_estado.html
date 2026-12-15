@@ -1,0 +1,11 @@
+{% if a.status in ("na_fila", "processando") %}
+<div class="cartao progresso" hx-get="/aprender/{{ a.id }}/estado" hx-trigger="every 2s" hx-swap="outerHTML">
+  <h3>Analisando…</h3>
+  <ol class="etapas">{% set atual = etapas.index(a.etapa) if a.etapa in etapas else -1 %}
+    {% for e in etapas %}<li class="{{ 'feita' if loop.index0 < atual else ('atual' if loop.index0 == atual else '') }}">{{ e }}</li>{% endfor %}
+  </ol>
+  <p class="sub">Vídeos longos levam alguns minutos. Na primeira vez, o modelo de transcrição é baixado (cerca de 150 MB).</p>
+</div>
+{% elif a.status == "erro" %}
+<div class="aviso erro" role="alert">A análise falhou: {{ a.erro }}</div>
+{% endif %}

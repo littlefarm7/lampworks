@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}Moldes{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Moldes</h1>
+    <p class="sub">O perfil de cada canal. Todo vídeo do canal segue o seu Molde.</p>
+  </div>
+  <div class="botoes">
+    <a class="botao" href="/estilos">{{ icone('camadas') }} 14 estilos</a>
+    <a class="botao" href="/aprender">{{ icone('play') }} Aprender com vídeo</a>
+    <a class="botao primario" href="/moldes/novo">+ Novo Molde</a>
+  </div>
+</header>
+
+{% if salvo %}<div class="aviso ok" role="status">{{ icone('check') }} Molde salvo.</div>{% endif %}
+
+{% if itens %}
+<div class="grade-moldes">
+  {% for m in itens %}
+  <article class="cartao molde">
+    <img class="previa-molde {{ m.d.formato }}" src="/estilos/{{ m.d.estilo_edicao }}/previa.jpg?formato={{ m.d.formato }}" alt="" loading="lazy">
+    <div class="molde-info">
+      <h3>{{ m.d.nome_canal }}</h3>
+      <p class="meta">{{ m.d.nicho or "sem nicho" }} · {{ m.d.idioma }}{% for c in m.d.canais_irmaos %} + {{ c.idioma }}{% endfor %}</p>
+      <p class="meta">{{ "Short 9:16" if m.d.formato == "short" else "Longo 16:9" }} · {{ m.d.duracao_alvo_s }} s · {{ m.estilo.nome if m.estilo else m.d.estilo_edicao }}</p>
+      <div class="paleta">{% for c in m.d.paleta %}<span style="background: {{ c }}" title="{{ c }}"></span>{% endfor %}</div>
+      <div class="linha-botoes">
+        <a class="botao pequeno" href="/moldes/{{ m.id }}">Editar</a>
+        <a class="botao pequeno" href="/moldes/{{ m.id }}/exportar">Exportar JSON</a>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao vazio grande">
+  <p>Nenhum Molde ainda. Crie um do zero ou deixe o LampWorks aprender com um vídeo que você admira.</p>
+  <div class="botoes"><a class="botao" href="/aprender">Aprender com vídeo</a><a class="botao primario" href="/moldes/novo">Criar do zero</a></div>
+</div>
+{% endif %}
+{% endblock %}

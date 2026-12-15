@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titulo %}Análise do vídeo{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Análise: {{ a.nome_original }}</h1><p class="sub">O vídeo é usado só para aprender o estilo.</p></div>
+  <a class="botao" href="/aprender">Voltar</a>
+</header>
+{% include "_analise_estado.html" %}
+{% if res %}
+<section class="grade">
+  <div class="cartao">
+    <h3>O que foi medido</h3>
+    {% set m = res.metricas %}
+    <dl class="medidas">
+      <dt>Duração</dt><dd>{{ m.duracao_s }} s ({{ m.largura }}×{{ m.altura }}, {{ "Short" if m.formato == "short" else "longo" }})</dd>
+      <dt>Cenas</dt><dd>{{ m.cenas }} · média de {{ m.duracao_media_cena_s }} s · {{ m.cortes_por_minuto }} cortes/min</dd>
+      <dt>Volume</dt><dd>{{ (m.volume_lufs ~ " LUFS") if m.volume_lufs is not none else "sem áudio" }}</dd>
+      <dt>Narração</dt><dd>{{ (m.palavras_por_minuto ~ " palavras/min") if m.palavras_por_minuto else "sem narração detectada" }}{% if m.idioma_detectado %} · idioma: {{ m.idioma_detectado }}{% endif %}</dd>
+      <dt>Cores</dt><dd><span class="paleta">{% for c in res.molde.paleta %}<span style="background: {{ c }}" title="{{ c }}"></span>{% endfor %}</span></dd>
+    </dl>
+    {% if res.custo_brl %}<p class="sub">Custo da IA nesta análise: {{ res.custo_brl | brl }}</p>{% endif %}
+  </div>
+  <div class="cartao">
+    <h3>{{ "Estimativa (sem IA)" if res.descricao.tipo_imagem == "(estimado sem IA)" else "O que a IA viu" }}</h3>
+    <dl class="medidas">
+      <dt>Imagens</dt><dd>{{ res.descricao.tipo_imagem }}</dd>
+      <dt>Câmera</dt><dd>{{ res.descricao.movimento_camera }}</dd>
+      <dt>Legendas</dt><dd>{{ res.descricao.legendas }}</dd>
+      <dt>Cores</dt><dd>{{ res.descricao.cores }}</dd>
+      <dt>Transições</dt><dd>{{ res.descricao.transicoes }}</dd>
+      <dt>Narração</dt><dd>{{ res.descricao.narracao }}</dd>
+    </dl>
+  </div>
+</section>
+{% for aviso in res.avisos %}<div class="aviso alerta">{{ aviso }}</div>{% endfor %}
+<div class="quadros">{% for q in res.quadros %}<img src="/aprender/{{ a.id }}/quadro/{{ q }}" alt="Quadro {{ loop.index }}" loading="lazy">{% endfor %}</div>
+<div class="acoes"><a class="botao primario" href="/moldes/novo?analise={{ a.id }}">Revisar e salvar o Molde</a></div>
+{% endif %}
+{% endblock %}

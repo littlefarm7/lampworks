@@ -9,7 +9,16 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from lampworks import __version__, cota, ideias
+import json
+import re
+import shutil
+import uuid
+
+from fastapi import File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import ValidationError
+
+from lampworks import __version__, cota, estilos, ideias, midia, moldes, referencia
 from lampworks.provedores import texto
 from lampworks.config import ler_chave, pasta_dados, salvar_chave
 from lampworks.db import obter_engine, resumo_painel
@@ -30,7 +39,6 @@ MENU = [
 ]
 
 EM_BREVE = {
-    "moldes": ("Moldes", 3, "Perfil de cada canal e 14 estilos de edição prontos."),
     "producao": ("Produção", 4, "Roteiro, voz, edição, thumbnail e metadados com um clique."),
     "upload": ("Upload — Fila de Publicações", 5, "Envio e agendamento no YouTube por OAuth."),
     "analytics": ("Analytics", 6, "Views, inscritos e receita de cada canal, todo dia."),
@@ -121,7 +129,8 @@ def create_app() -> FastAPI:
                       tem_chave=bool(ler_chave("YOUTUBE_API_KEY")),
                       tem_ia=texto.provedor_disponivel() is not None,
                       uso=cota.uso_hoje(), recentes=ideias.buscas_recentes(),
-                      guardadas=ideias.ideias_guardadas(), idiomas=ideias.IDIOMAS)
+                      guardadas=ideias.ideias_guardadas(), idiomas=ideias.IDIOMAS,
+                      lista_moldes=moldes.listar())
 
     @app.post("/ideias/cacar", response_class=HTMLResponse)
     async def cacar(request: Request, nicho: str = Form(""), idioma: str = Form("pt"),
@@ -155,7 +164,171 @@ def create_app() -> FastAPI:
         except ValueError as e:
             return HTMLResponse(f'<span class="res erro">{e}</span>')
         return templates.TemplateResponse(request, "_guardada.html", {
-            "guardadas": ideias.ideias_guardadas(), "oob": True})
+            "guardadas": ideias.ideias_guardadas(), "oob": True, "lista_moldes": moldes.listar()})
+
+    @app.post("/ideias/{ideia_id}/molde", response_class=HTMLResponse)
+    def ligar_molde(request: Request, ideia_id: int, molde_id: int = Form(...)):
+        erro = None
+        try:
+            moldes.ligar_ideia(ideia_id, molde_id)
+        except ValueError as e:
+            erro = str(e)
+        return templates.TemplateResponse(request, "_guardadas.html", {
+            "guardadas": ideias.ideias_guardadas(), "lista_moldes": moldes.listar(), "erro": erro})
+
+    # ---------- Moldes ----------
+
+    def _form_molde(request: Request, d: dict, molde_id=None, analise=None, erros=None,
+                    status_code: int = 200):
+        return templates.TemplateResponse(request, "molde_form.html", {
+            "ativo": "moldes", "d": d, "molde_id": molde_id, "analise": analise,
+            "erros": erros or [], "estilos": estilos.listar(),
+            "provedores_voz": moldes.PROVEDORES_VOZ}, status_code=status_code)
+
+    def _analise_ctx(analise_id: int | None) -> dict | None:
+        if analise_id is None:
+            return None
+        a, res = referencia.obter(analise_id), referencia.resultado(analise_id)
+        return {"id": analise_id, "nome": a.nome_original, **res} if a and res else None
+
+    @app.get("/moldes", response_class=HTMLResponse)
+    def lista_moldes(request: Request, salvo: int = 0):
+        itens = []
+        for m in moldes.listar():
+            d = moldes.dados_de(m)
+            itens.append({"id": m.id, "d": d, "estilo": estilos.obter(d.estilo_edicao)})
+        return pagina(request, "moldes.html", "moldes", itens=itens, salvo=salvo,
+                      analises=referencia.recentes())
+
+    @app.get("/moldes/novo", response_class=HTMLResponse)
+    def novo_molde(request: Request, analise: int | None = None):
+        if analise is not None:
+            ctx = _analise_ctx(analise)
+            if ctx is None:
+                raise HTTPException(404, "Análise não encontrada ou ainda não terminou.")
+            return _form_molde(request, {**ctx["molde"], "estilo_edicao": "__aprendido__"}, analise=ctx)
+        return _form_molde(request, moldes.padrao("Meu canal").model_dump())
+
+    @app.get("/moldes/{molde_id}", response_class=HTMLResponse)
+    def editar_molde(request: Request, molde_id: int):
+        m = moldes.obter(molde_id)
+        if m is None:
+            raise HTTPException(404, "Molde não encontrado.")
+        return _form_molde(request, json.loads(m.dados), molde_id=molde_id)
+
+    @app.post("/moldes/salvar")
+    async def salvar_molde(request: Request):
+        form = dict(await request.form())
+        bruto = moldes.de_formulario(form)
+        molde_id = int(form["molde_id"]) if form.get("molde_id") else None
+        analise_id = int(form["analise_id"]) if form.get("analise_id") else None
+        aprendido = bruto["estilo_edicao"] == "__aprendido__"
+        validar = {**bruto, "estilo_edicao": "dinamico"} if aprendido else bruto
+        analise = _analise_ctx(analise_id)
+        try:
+            dados = moldes.MoldeDados.model_validate(validar)
+            if aprendido:
+                if analise is None:
+                    raise ValueError("A análise do vídeo não existe mais.")
+                referencia.salvar_molde(analise_id, dados, usar_estilo_aprendido=True)
+            elif molde_id:
+                moldes.atualizar(molde_id, dados)
+            else:
+                moldes.criar(dados)
+        except ValidationError as e:
+            return _form_molde(request, bruto, molde_id, analise, moldes.erros_legiveis(e), 422)
+        except ValueError as e:
+            return _form_molde(request, bruto, molde_id, analise, [str(e)], 422)
+        return RedirectResponse("/moldes?salvo=1", status_code=303)
+
+    @app.post("/moldes/{molde_id}/apagar")
+    def apagar_molde(molde_id: int):
+        moldes.apagar(molde_id)
+        return RedirectResponse("/moldes", status_code=303)
+
+    @app.get("/moldes/{molde_id}/exportar")
+    def exportar_molde(molde_id: int):
+        try:
+            dados = moldes.exportar(molde_id)
+        except ValueError:
+            raise HTTPException(404, "Molde não encontrado.")
+        nome = estilos.slug_de(dados["nome_canal"])
+        return JSONResponse(dados, headers={"Content-Disposition": f'attachment; filename="molde-{nome}.json"'})
+
+    # ---------- Aprender com vídeo de referência ----------
+
+    @app.get("/aprender", response_class=HTMLResponse)
+    def pagina_aprender(request: Request):
+        return pagina(request, "aprender.html", "moldes", analises=referencia.recentes(),
+                      tem_ia=texto.provedor_disponivel() is not None)
+
+    @app.post("/aprender")
+    async def enviar_referencia(arquivo: UploadFile = File(...)):
+        nome = arquivo.filename or "video.mp4"
+        sufixo = ("." + nome.rsplit(".", 1)[-1].lower()) if "." in nome else ""
+        if sufixo not in referencia.EXTENSOES:
+            raise HTTPException(400, "Formato não suportado. Envie MP4, MOV, MKV, WEBM, AVI ou M4V.")
+        destino = referencia.pasta_referencias() / f"{uuid.uuid4().hex}{sufixo}"
+        with destino.open("wb") as f:
+            shutil.copyfileobj(arquivo.file, f)
+        analise_id = referencia.iniciar(destino, nome_original=nome, copiar=False)
+        return RedirectResponse(f"/aprender/{analise_id}", status_code=303)
+
+    @app.get("/aprender/{analise_id}", response_class=HTMLResponse)
+    def ver_analise(request: Request, analise_id: int):
+        a = referencia.obter(analise_id)
+        if a is None:
+            raise HTTPException(404, "Análise não encontrada.")
+        return pagina(request, "analise.html", "moldes", a=a, etapas=referencia.ETAPAS,
+                      res=referencia.resultado(analise_id))
+
+    @app.get("/aprender/{analise_id}/estado", response_class=HTMLResponse)
+    def estado_analise(request: Request, analise_id: int):
+        a = referencia.obter(analise_id)
+        if a is None:
+            raise HTTPException(404, "Análise não encontrada.")
+        resp = templates.TemplateResponse(request, "_analise_estado.html", {
+            "a": a, "etapas": referencia.ETAPAS, "res": referencia.resultado(analise_id)})
+        if a.status in ("pronta", "erro"):
+            resp.headers["HX-Refresh"] = "true"  # recarrega a página com o resultado
+        return resp
+
+    @app.get("/aprender/{analise_id}/quadro/{nome}")
+    def quadro(analise_id: int, nome: str):
+        if not re.fullmatch(r"quadro_\d{2}\.jpg", nome):
+            raise HTTPException(404)
+        caminho = referencia.pasta_quadros(analise_id) / nome
+        if not caminho.exists():
+            raise HTTPException(404)
+        return FileResponse(caminho, media_type="image/jpeg")
+
+    # ---------- Estilos ----------
+
+    @app.get("/estilos", response_class=HTMLResponse)
+    def galeria(request: Request):
+        return pagina(request, "estilos.html", "moldes", lista=estilos.listar())
+
+    def _estilo_ou_404(slug: str) -> estilos.EstiloPacote:
+        e = estilos.obter(slug)
+        if e is None:
+            raise HTTPException(404, "Estilo não encontrado.")
+        return e
+
+    @app.get("/estilos/{slug}/previa.jpg")
+    def previa(slug: str, formato: str = "longo"):
+        try:
+            caminho = estilos.previa_imagem(_estilo_ou_404(slug), "short" if formato == "short" else "longo")
+        except midia.ErroMidia as e:
+            raise HTTPException(500, str(e))
+        return FileResponse(caminho, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+    @app.get("/estilos/{slug}/clipe.mp4")
+    def clipe(slug: str):
+        try:
+            caminho = estilos.previa_clipe(_estilo_ou_404(slug))
+        except midia.ErroMidia as e:
+            raise HTTPException(500, str(e))
+        return FileResponse(caminho, media_type="video/mp4")
 
     def _em_breve(chave: str):
         titulo, fase, texto = EM_BREVE[chave]

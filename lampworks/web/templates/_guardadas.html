@@ -1,9 +1,18 @@
 <section class="cartao" id="guardadas"{% if oob %} hx-swap-oob="true"{% endif %}>
   <h3>Ideias guardadas para produção</h3>
+  {% if erro %}<div class="aviso erro">{{ erro }}</div>{% endif %}
   {% if guardadas %}
   <ul class="guardadas">
     {% for i in guardadas %}
-    <li><strong>{{ i.titulo }}</strong><small>{{ i.nicho }} · {{ i.gancho }}</small><span class="selo">aguardando Molde</span></li>
+    <li><strong>{{ i.titulo }}</strong><small>{{ i.nicho }} · {{ i.gancho }}</small>
+      <form class="ligar" hx-post="/ideias/{{ i.id }}/molde" hx-target="#guardadas" hx-swap="outerHTML">
+        {% if lista_moldes %}
+        <select name="molde_id" aria-label="Molde">{% for m in lista_moldes %}<option value="{{ m.id }}" {{ 'selected' if i.molde_id == m.id }}>{{ m.nome }}</option>{% endfor %}</select>
+        <button class="botao pequeno" type="submit">{{ "Trocar" if i.molde_id else "Levar ao Molde" }}</button>
+        {% else %}<a class="botao pequeno" href="/moldes/novo">Criar um Molde</a>{% endif %}
+        <span class="selo">{{ "pronta para produzir" if i.status == "pronta" else "aguardando Molde" }}</span>
+      </form>
+    </li>
     {% endfor %}
   </ul>
   {% else %}

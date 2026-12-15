@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Estilos de edição{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Estilos de edição</h1><p class="sub">14 prontos e os que você aprendeu com vídeos. Clique numa prévia para ver em movimento.</p></div>
+  <a class="botao" href="/moldes">Voltar</a>
+</header>
+<div class="grade-estilos">
+  {% for e in lista %}
+  <article class="cartao estilo">
+    <button type="button" class="thumb previa-estilo" title="Ver em movimento"
+            onclick="this.outerHTML='<video src=&quot;/estilos/{{ e.slug }}/clipe.mp4&quot; autoplay loop muted playsinline class=&quot;thumb&quot;></video>'">
+      <img src="/estilos/{{ e.slug }}/previa.jpg" alt="Prévia do estilo {{ e.nome }}" loading="lazy">
+      <span class="tag">{{ icone('play') }}</span>
+    </button>
+    <h3>{{ e.nome }}{% if e.personalizado %} <span class="selo">aprendido</span>{% endif %}</h3>
+    <p class="meta">{{ e.descricao }}</p>
+    <p class="meta">Cenas de {{ e.duracao_cena[0] }}–{{ e.duracao_cena[1] }} s · {{ e.transicoes | join(", ") }} · visuais: {{ {"banco": "banco grátis", "ia": "imagem de IA", "codigo": "desenhados por código"}[e.visual] }}</p>
+    <div class="paleta">{% for c in e.paleta %}<span style="background: {{ c }}"></span>{% endfor %}</div>
+  </article>
+  {% endfor %}
+</div>
+{% endblock %}

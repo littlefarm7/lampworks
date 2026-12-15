@@ -157,3 +157,103 @@ def test_angulos_sem_claude_mostra_erro(cliente, monkeypatch):
     YouTubeFalso().instalar(monkeypatch)
     cliente.post("/ideias/cacar", data={"nicho": "gatos"})
     assert "chave do Claude" in cliente.post("/ideias/angulos/a_viral").text
+
+
+# ---------- Fase 3: Moldes ----------
+
+from lampworks import estilos as mod_estilos  # noqa: E402
+from lampworks import moldes as mod_moldes  # noqa: E402
+from lampworks import referencia as mod_ref  # noqa: E402
+from lampworks.db import Ideia  # noqa: E402
+
+FORM_OK = {"nome_canal": "Fatos Incríveis", "nicho": "curiosidades", "idioma": "pt", "formato": "short",
+           "duracao_alvo_s": "45", "blocos": "3", "final": "loop", "gancho_3s": "on", "voz_provedor": "edge",
+           "voz_voz": "pt-BR-AntonioNeural", "voz_velocidade": "1", "estilo_edicao": "neon",
+           "paleta": "#FF2BD6, #00E5FF", "legenda_posicao": "centro", "legenda_caixa_alta": "on",
+           "thumb_max_palavras": "4", "thumb_elemento": "rosto", "thumb_cores": "#FFFFFF",
+           "por_semana": "7", "horarios": "18:00", "fuso": "America/Sao_Paulo",
+           "canais_irmaos": "en | Amazing Facts"}
+
+
+def test_moldes_vazio_e_formulario(cliente):
+    assert "Nenhum Molde ainda" in cliente.get("/moldes").text
+    r = cliente.get("/moldes/novo")
+    assert r.status_code == 200 and "Canais irmãos" in r.text and "Neon" in r.text
+
+
+def test_criar_editar_exportar_apagar_molde(cliente):
+    r = cliente.post("/moldes/salvar", data=FORM_OK, follow_redirects=True)
+    assert "Molde salvo" in r.text and "Fatos Incríveis" in r.text and "+ en" in r.text
+    m = mod_moldes.listar()[0]
+    assert cliente.get(f"/moldes/{m.id}").status_code == 200
+    cliente.post("/moldes/salvar", data={**FORM_OK, "molde_id": str(m.id), "nicho": "animais"})
+    assert mod_moldes.dados_de(mod_moldes.obter(m.id)).nicho == "animais"
+    exp = cliente.get(f"/moldes/{m.id}/exportar")
+    assert exp.json()["estilo_edicao"] == "neon" and "attachment" in exp.headers["content-disposition"]
+    cliente.post(f"/moldes/{m.id}/apagar")
+    assert mod_moldes.listar() == []
+
+
+def test_erros_aparecem_e_valores_ficam(cliente):
+    r = cliente.post("/moldes/salvar", data={**FORM_OK, "duracao_alvo_s": "900", "horarios": "25:00"})
+    assert r.status_code == 422
+    assert "Short tem no máximo 180" in r.text or "horários inválidos" in r.text
+    assert 'value="Fatos Incríveis"' in r.text
+    assert mod_moldes.listar() == []
+
+
+def test_galeria_e_previas(cliente):
+    r = cliente.get("/estilos")
+    assert r.text.count('class="cartao estilo"') == 14
+    img = cliente.get("/estilos/pixel-rpg/previa.jpg")
+    assert img.status_code == 200 and img.headers["content-type"] == "image/jpeg"
+    assert cliente.get("/estilos/nao-existe/previa.jpg").status_code == 404
+    assert cliente.get("/estilos/keynote/clipe.mp4").headers["content-type"] == "video/mp4"
+
+
+def test_aprender_pela_tela(cliente, monkeypatch, tmp_path):
+    import subprocess
+    video = tmp_path / "ref.mp4"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+                    "color=c=red:s=320x180:d=1.5:r=30", "-f", "lavfi", "-i", "color=c=blue:s=320x180:d=1.5:r=30",
+                    "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0[v]", "-map", "[v]",
+                    "-c:v", "mpeg4", str(video)], check=True)
+    # roda a análise na mesma thread para o teste ser previsível
+    original = mod_ref.iniciar
+    monkeypatch.setattr(mod_ref, "iniciar", lambda c, nome_original="", copiar=True, em_segundo_plano=True:
+                        original(c, nome_original, copiar, em_segundo_plano=False))
+    with video.open("rb") as f:
+        r = cliente.post("/aprender", files={"arquivo": ("Meu Canal Favorito.mp4", f, "video/mp4")},
+                         follow_redirects=True)
+    assert r.status_code == 200 and "O que foi medido" in r.text and "Revisar e salvar" in r.text
+    aid = mod_ref.recentes()[0].id
+    assert cliente.get(f"/aprender/{aid}/quadro/quadro_00.jpg").status_code == 200
+    assert cliente.get(f"/aprender/{aid}/quadro/..%2F..%2Fsegredo").status_code == 404
+    estado = cliente.get(f"/aprender/{aid}/estado")
+    assert estado.headers.get("HX-Refresh") == "true"
+    form = cliente.get(f"/moldes/novo?analise={aid}").text
+    assert "Estilo aprendido deste vídeo" in form and "Meu Canal Favorito" in form
+    dados = {**FORM_OK, "nome_canal": "Meu Canal Favorito", "estilo_edicao": "__aprendido__",
+             "analise_id": str(aid), "canais_irmaos": ""}
+    r = cliente.post("/moldes/salvar", data=dados, follow_redirects=True)
+    assert "Molde salvo" in r.text
+    slug = mod_moldes.dados_de(mod_moldes.listar()[0]).estilo_edicao
+    assert mod_estilos.obter(slug).personalizado
+    assert cliente.get("/estilos").text.count('class="cartao estilo"') == 15
+
+
+def test_aprender_formato_invalido(cliente):
+    r = cliente.post("/aprender", files={"arquivo": ("foto.png", b"x", "image/png")})
+    assert r.status_code == 400
+
+
+def test_levar_ideia_ao_molde(cliente):
+    m = mod_moldes.criar(mod_moldes.padrao("Canal X"))
+    with sessao() as s:
+        i = Ideia(titulo="Polvos têm 3 corações")
+        s.add(i)
+        s.commit()
+        s.refresh(i)
+    assert "Levar ao Molde" in cliente.get("/ideias").text
+    r = cliente.post(f"/ideias/{i.id}/molde", data={"molde_id": str(m.id)})
+    assert "pronta para produzir" in r.text

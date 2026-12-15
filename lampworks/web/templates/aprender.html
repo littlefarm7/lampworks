@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Aprender com vídeo{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Aprender com vídeo de referência</h1>
+    <p class="sub">Envie um vídeo de um canal que você admira. O LampWorks mede o ritmo, as cores, a narração e monta um Molde para você revisar.</p>
+  </div>
+  <a class="botao" href="/moldes">Voltar</a>
+</header>
+{% if not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, a análise funciona, mas a parte visual é estimada só pelos números.</div>{% endif %}
+<form class="cartao envio" method="post" action="/aprender" enctype="multipart/form-data">
+  {{ icone('nuvem', 'ic grande') }}
+  <label for="arquivo"><strong>Escolha o vídeo</strong><br><small>MP4, MOV, MKV, WEBM, AVI ou M4V. O vídeo fica só no seu computador.</small></label>
+  <input id="arquivo" name="arquivo" type="file" accept="video/*,.mkv" required>
+  <button class="botao primario" type="submit">Analisar vídeo</button>
+  <p class="ajuda">O LampWorks usa o vídeo só para aprender o estilo (ritmo, cores, legendas). Nunca copia roteiro, imagem ou áudio.</p>
+</form>
+{% if analises %}
+<section class="cartao">
+  <h3>Análises recentes</h3>
+  <ul class="guardadas">{% for a in analises %}
+    <li><a href="/aprender/{{ a.id }}"><strong>{{ a.nome_original }}</strong></a><small>{{ {"na_fila": "na fila", "processando": "analisando: " ~ a.etapa, "pronta": "pronta", "erro": "erro"}[a.status] }}</small></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

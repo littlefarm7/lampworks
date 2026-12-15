@@ -25,6 +25,11 @@ class Canal(SQLModel, table=True):
     inscritos: int = 0
     ativo: bool = True
     criado_em: datetime = Field(default_factory=agora)
+    # Fase 5: canal conectado por OAuth
+    molde_id: Optional[int] = Field(default=None, foreign_key="molde.id", index=True)
+    thumbnail: str = ""
+    monetizado: bool = False
+    conectado_em: Optional[datetime] = None
 
 
 class Video(SQLModel, table=True):
@@ -167,6 +172,32 @@ class Producao(SQLModel, table=True):
     duracao_s: float = 0.0
     criado_em: datetime = Field(default_factory=agora)
     atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Publicacao(SQLModel, table=True):
+    """Um vídeo pronto na fila de upload/agendamento de um canal."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    producao_id: int = Field(foreign_key="producao.id", index=True)
+    canal_id: int = Field(foreign_key="canal.id", index=True)
+    titulo: str = ""
+    descricao: str = ""
+    tags: str = "[]"  # JSON
+    categoria: int = 27
+    idioma: str = "pt"
+    para_criancas: bool = False
+    sintetico: bool = False
+    thumb: str = ""  # caminho da thumbnail escolhida
+    agendado_para: Optional[datetime] = None  # UTC
+    # na_fila, enviando, agendado, publicado, erro, cancelado
+    status: str = Field(default="na_fila", index=True)
+    youtube_id: str = ""
+    erro: str = ""
+    aviso: str = ""
+    tentativas: int = 0
+    adiado_ate: Optional[datetime] = None  # cota de uploads cheia
+    criado_em: datetime = Field(default_factory=agora)
+    enviado_em: Optional[datetime] = None
 
 
 def como_utc(dt: datetime) -> datetime:

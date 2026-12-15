@@ -17,7 +17,8 @@ from lampworks.config import ler_chave
 from lampworks.db import UsoCota, sessao
 
 FUSO_GOOGLE = ZoneInfo("America/Los_Angeles")
-CUSTO = {"search": 100, "channels": 1, "playlistItems": 1, "videos": 1, "videoCategories": 1}
+CUSTO = {"search": 100, "channels": 1, "playlistItems": 1, "videos": 1, "videoCategories": 1,
+         "videos.update": 50, "thumbnails.set": 50}
 
 
 class CotaEsgotada(Exception):
@@ -36,7 +37,8 @@ def limites() -> dict:
             return padrao
 
     return {"unidades": numero("LAMPWORKS_COTA_UNIDADES", 10_000),
-            "buscas": numero("LAMPWORKS_COTA_BUSCAS", 100)}
+            "buscas": numero("LAMPWORKS_COTA_BUSCAS", 100),
+            "uploads": numero("LAMPWORKS_COTA_UPLOADS", 100)}
 
 
 def _linha(s, api: str) -> UsoCota:
@@ -51,9 +53,10 @@ def uso_hoje() -> dict:
     with sessao() as s:
         unidades = _linha(s, "youtube").unidades
         buscas = _linha(s, "youtube_busca").unidades
+        uploads = _linha(s, "youtube_upload").unidades
     lim = limites()
-    return {"dia": hoje().isoformat(), "unidades": unidades, "buscas": buscas,
-            "limite_unidades": lim["unidades"], "limite_buscas": lim["buscas"],
+    return {"dia": hoje().isoformat(), "unidades": unidades, "buscas": buscas, "uploads": uploads,
+            "limite_unidades": lim["unidades"], "limite_buscas": lim["buscas"], "limite_uploads": lim["uploads"],
             "porcentagem": min(100, round(100 * unidades / max(lim["unidades"], 1)))}
 
 
@@ -74,6 +77,30 @@ def gastar(recurso: str) -> None:
         if busca:
             bus.unidades += 1
         s.commit()
+
+
+def uploads_restantes() -> int:
+    u = uso_hoje()
+    return max(0, u["limite_uploads"] - u["uploads"])
+
+
+def gastar_upload() -> None:
+    """Conta 1 upload (o Google libera 100 por dia por projeto, por padrão)."""
+    with sessao() as s:
+        linha = _linha(s, "youtube_upload")
+        if linha.unidades + 1 > limites()["uploads"]:
+            raise CotaEsgotada("O limite de uploads de hoje acabou. O resto vai amanhã.")
+        linha.unidades += 1
+        s.commit()
+
+
+def proxima_virada() -> datetime:
+    """Quando a cota volta (meia-noite no horário do Pacífico), em UTC."""
+    from datetime import timedelta, timezone
+
+    agora_pac = datetime.now(FUSO_GOOGLE)
+    amanha = (agora_pac + timedelta(days=1)).replace(hour=0, minute=5, second=0, microsecond=0)
+    return amanha.astimezone(timezone.utc)
 
 
 def esgotar() -> None:

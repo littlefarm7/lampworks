@@ -19,6 +19,11 @@ VOZES_PADRAO = {  # Edge TTS (grátis)
     "pt": "pt-BR-AntonioNeural", "en": "en-US-GuyNeural", "es": "es-MX-JorgeNeural",
 }
 PROVEDORES_VOZ = ("edge", "piper", "elevenlabs", "openai")
+CATEGORIAS = {  # categorias do YouTube (ids oficiais)
+    1: "Filmes e animação", 2: "Carros", 10: "Música", 15: "Animais", 17: "Esportes",
+    19: "Viagens", 20: "Jogos", 22: "Pessoas e blogs", 23: "Comédia", 24: "Entretenimento",
+    25: "Notícias e política", 26: "Guias e estilo", 27: "Educação", 28: "Ciência e tecnologia",
+}
 
 
 class Estrutura(BaseModel):
@@ -94,6 +99,7 @@ class MoldeDados(BaseModel):
     palavras_proibidas: list[str] = Field(default_factory=list)
     postagem: Postagem = Postagem()
     feito_para_criancas: bool = False
+    categoria_youtube: int = 27  # Educação
     canais_irmaos: list[CanalIrmao] = Field(default_factory=list)
 
     @field_validator("paleta")
@@ -109,6 +115,13 @@ class MoldeDados(BaseModel):
     def _estilo(cls, v):
         if estilos.obter(v) is None:
             raise ValueError(f"estilo de edição desconhecido: {v}")
+        return v
+
+    @field_validator("categoria_youtube")
+    @classmethod
+    def _categoria(cls, v):
+        if v not in CATEGORIAS:
+            raise ValueError("categoria do YouTube desconhecida")
         return v
 
     @field_validator("palavras_proibidas")
@@ -258,5 +271,6 @@ def de_formulario(form: dict) -> dict:
         "postagem": {"por_semana": numero("por_semana", 7), "horarios": _lista(g("horarios")),
                      "fuso": g("fuso", "America/Sao_Paulo")},
         "feito_para_criancas": bool(form.get("feito_para_criancas")),
+        "categoria_youtube": numero("categoria_youtube", 27),
         "canais_irmaos": irmaos,
     }

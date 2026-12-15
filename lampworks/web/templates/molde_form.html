@@ -76,6 +76,7 @@
       <label>Produto (opcional)<input name="produto" value="{{ d.produto }}" maxlength="200"></label>
       <label>Link de afiliado (opcional)<input name="link_afiliado" value="{{ d.link_afiliado }}" maxlength="300" placeholder="https://"></label>
       <label class="largo">Palavras proibidas (separe por vírgula)<input name="palavras_proibidas" value="{{ d.palavras_proibidas | join(', ') }}"></label>
+      <label>Categoria no YouTube<select name="categoria_youtube">{% for cid, nome in categorias.items() %}<option value="{{ cid }}" {{ 'selected' if (d.categoria_youtube or 27) == cid }}>{{ nome }}</option>{% endfor %}</select></label>
       <label class="check"><input type="checkbox" name="feito_para_criancas" {{ 'checked' if d.feito_para_criancas }}> Conteúdo feito para crianças (regra do YouTube)</label>
     </div>
   </fieldset>

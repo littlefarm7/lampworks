@@ -45,6 +45,7 @@ jobs:
           jq -c '.[]' .github/releases/releases.json | while read -r r; do
             tag=$(echo "$r" | jq -r .tag)
             commit=$(echo "$r" | jq -r .commit)
+            if [ -z "$commit" ]; then commit="${{ github.sha }}"; fi  # vazio = o commit que disparou
             titulo=$(echo "$r" | jq -r .titulo)
             if gh release view "$tag" >/dev/null 2>&1; then
               gh release edit "$tag" --title "$titulo" --notes-file ".github/releases/$tag.md" --prerelease=false --latest

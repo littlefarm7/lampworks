@@ -6,8 +6,8 @@ O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais face
 acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e mostra os resultados.
 É de código aberto. Suas chaves e seus vídeos ficam só no seu PC.
 
-> **Status:** Fases 1 e 2 de 6 prontas (base, configurações e caçador de ideias).
-> Os módulos Moldes, Produção, Upload e Painel chegam nas próximas fases.
+> **Status:** Fases 1 a 3 de 6 prontas (base, caçador de ideias e Moldes).
+> Os módulos Produção, Upload e Painel chegam nas próximas fases.
 
 ## Instalar
 
@@ -82,6 +82,34 @@ O app abre numa janela própria. Se a janela não abrir, ele usa o navegador em
 e não gasta nada. Canais já lidos nas últimas 24 h também são reaproveitados em outros nichos.
 O contador no canto da tela mostra o uso do dia.
 
+## Moldes (o perfil de cada canal)
+
+Cada canal tem um Molde: nicho, idioma, tom de voz, formato (Short 9:16 ou longo 16:9),
+duração, estrutura do roteiro, voz, estilo de edição, cores, legendas, regras de thumbnail,
+produto, palavras proibidas, horários de postagem e canais irmãos em outros idiomas.
+
+**Criar do zero:** clique em **Moldes → + Novo Molde**, preencha e salve.
+
+**Aprender com um vídeo de referência:**
+
+1. Clique em **Moldes → Aprender com vídeo**.
+2. Escolha um vídeo do seu computador (MP4, MOV, MKV, WEBM, AVI ou M4V).
+3. O LampWorks mede os cortes, o volume e as cores, tira 1 quadro por cena e transcreve a narração.
+   Com a chave do Claude, a IA também descreve as imagens, a câmera e as legendas.
+4. Clique em **Revisar e salvar o Molde**. Por padrão, ele também cria um **estilo novo**
+   aprendido do vídeo (ritmo de cortes, cores, movimento e transições).
+
+Na primeira análise, o modelo de transcrição é baixado (cerca de 150 MB).
+O vídeo serve só para aprender o estilo: nada do roteiro, das imagens ou do áudio é copiado.
+
+**14 estilos de edição prontos:** Dinâmico, Colagem, 3D, Pixel RPG, Cartoon 1930, Keynote,
+Screencast vivo, Terminal ASCII, Backrooms, Documentário, Quadro branco, Mapa animado,
+Jornal antigo e Neon. Veja todos em **Moldes → 14 estilos**; clique numa prévia para ver
+o movimento e a transição.
+
+**Ligar ideias ao Molde:** em **Ideias**, na lista "Ideias guardadas", escolha o Molde e
+clique em **Levar ao Molde**. A ideia fica pronta para produzir (Fase 4).
+
 ## Onde ficam seus dados
 
 | Sistema | Pasta |
@@ -89,7 +117,8 @@ O contador no canto da tela mostra o uso do dia.
 | Linux | `~/.local/share/lampworks` |
 | Windows | `%APPDATA%\LampWorks` |
 
-Lá ficam o banco (`lampworks.db`), as chaves (`.env`), os vídeos, as músicas e os logins do Google.
+Lá ficam o banco (`lampworks.db`), as chaves (`.env`), os vídeos, as músicas, os logins do Google,
+os vídeos de referência (`referencias/`), os estilos aprendidos (`estilos/`) e o modelo de transcrição (`modelos/`).
 Essa pasta fica fora do código, então nada disso vai para o Git.
 
 ## Comandos de terminal
@@ -108,6 +137,12 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks ideias listar` | Lista as ideias guardadas |
 | `lampworks ideias guardar ANGULO_ID` | Manda um ângulo para produção |
 | `lampworks cota` | Mostra a cota do YouTube usada hoje |
+| `lampworks molde listar` | Lista os Moldes |
+| `lampworks molde criar --nome "Canal"` | Cria um Molde (`--nicho`, `--formato`, `--estilo` ou `--arquivo molde.json`) |
+| `lampworks molde ver ID` | Mostra o Molde completo em JSON |
+| `lampworks molde aprender VIDEO` | Analisa um vídeo de referência (`--salvar` guarda o Molde) |
+| `lampworks estilos` | Lista os estilos de edição |
+| `lampworks ideias molde IDEIA_ID MOLDE_ID` | Leva uma ideia para um Molde |
 
 ## Limites reais do YouTube
 
@@ -126,6 +161,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_DOLAR` | Cotação do dólar para mostrar custos em reais | `5.5` |
 | `LAMPWORKS_COTA_UNIDADES` | Limite diário de unidades do YouTube | `10000` |
 | `LAMPWORKS_COTA_BUSCAS` | Limite diário de buscas do YouTube | `100` |
+| `LAMPWORKS_WHISPER_MODELO` | Modelo de transcrição (`tiny`, `base`, `small`, `medium`) | `base` |
 
 ## Vários canais com segurança
 
@@ -142,7 +178,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 1. ✅ **Base:** estrutura, banco, tela inicial, configurações e teste de chaves.
 2. ✅ **Ideias:** caçador de outliers com cache e contador de cota.
-3. ⏳ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
+3. ✅ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
 4. ⏳ **Produção:** roteiro, voz, edição, thumbnail e metadados.
 5. ⏳ **Upload:** OAuth, envio, agendamento e fila.
 6. ⏳ **Painel e agentes:** Analytics, custos, CLI completa, servidor MCP e piloto automático.

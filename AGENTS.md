@@ -39,15 +39,28 @@ servidor MCP (Fase 6). Use a CLI com `--json` para ler a saída com segurança.
 
 Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída 1.
 
-Os comandos `molde`, `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp`
-chegam nas Fases 3 a 6.
+### Moldes (Fase 3)
+
+11. Ver os estilos de edição: `lampworks estilos --json`
+12. Criar um Molde: `lampworks molde criar --nome "Fatos Incríveis" --nicho curiosidades --formato short --estilo neon --json`
+    (ou `--arquivo molde.json` com o JSON completo, no formato de `lampworks molde ver ID`).
+13. Listar e ver: `lampworks molde listar --json` e `lampworks molde ver ID`
+14. Aprender com um vídeo de referência (com a chave do Claude **gasta centavos**; pergunte antes):
+    `lampworks molde aprender /caminho/video.mp4 --salvar --json`
+15. Levar uma ideia guardada para um Molde: `lampworks ideias molde IDEIA_ID MOLDE_ID --json`
+
+Os comandos `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp` chegam nas Fases 4 a 6.
 
 ## Para quem edita o código
 
 - Python 3.12, FastAPI, SQLModel (SQLite), Jinja2 + HTMX (sem build de front-end).
 - Código em `lampworks/`: `config.py` (pastas e .env), `db.py` (tabelas),
   `provedores/` (IAs e serviços), `web/` (telas), `cli.py` (terminal),
-  `youtube.py` (API do YouTube), `cota.py` (contador de cota), `ideias.py` (Módulo 1).
+  `youtube.py` (API do YouTube), `cota.py` (contador de cota), `ideias.py` (Módulo 1),
+  `moldes.py` (Módulo 2), `estilos/` (14 pacotes JSON + funções FFmpeg), `referencia.py`
+  (aprender com vídeo), `midia.py` (FFmpeg/ffprobe).
+- Tabelas novas e colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
+  Coluna nova precisa ser opcional ou ter valor padrão.
 - IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.
 - Testes de rede usam o YouTube falso de `tests/youtube_falso.py`; nunca chame APIs reais nos testes.
 - Testes: `.venv/bin/pytest`. Rode antes de dizer que terminou.

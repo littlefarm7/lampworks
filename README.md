@@ -6,8 +6,8 @@ O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais face
 acha ideias que estão dando certo, produz o vídeo com IA, agenda a postagem e mostra os resultados.
 É de código aberto. Suas chaves e seus vídeos ficam só no seu PC.
 
-> **Status:** Fases 1 a 3 de 6 prontas (base, caçador de ideias e Moldes).
-> Os módulos Produção, Upload e Painel chegam nas próximas fases.
+> **Status:** Fases 1 a 4 de 6 prontas (base, caçador de ideias, Moldes e Produção).
+> Os módulos Upload e Painel chegam nas próximas fases.
 
 ## Instalar
 
@@ -110,6 +110,40 @@ o movimento e a transição.
 **Ligar ideias ao Molde:** em **Ideias**, na lista "Ideias guardadas", escolha o Molde e
 clique em **Levar ao Molde**. A ideia fica pronta para produzir (Fase 4).
 
+## Produzir vídeos
+
+1. Em **Ideias**, leve uma ideia guardada para um Molde (ela fica "pronta para produzir").
+2. Clique em **Produção**. Marque as ideias prontas ou escreva temas (um por linha).
+3. Confira a estimativa de custo ("este lote de N vídeos deve custar cerca de R$ X").
+4. Clique em **Produzir**. Os vídeos entram na fila e são feitos um por vez, com o app aberto.
+5. Abra cada vídeo pronto para assistir, escolher o título e a thumbnail.
+
+Sem nenhuma chave, o botão **Vídeo de demonstração** faz um vídeo de exemplo completo.
+
+**As 10 etapas de cada vídeo** (cada uma fica salva na pasta do vídeo; se parar no meio, continua de onde parou):
+
+1. **Roteiro** com o Claude, seguindo o Molde (gancho, blocos, final em loop ou chamada para ação).
+2. **Revisão automática**: outra chamada confere gancho, enrolação, frases curtas e final.
+3. **Voz** de cada cena: Edge TTS (grátis, padrão), Piper (grátis, no seu PC), ElevenLabs ou OpenAI.
+4. **Tempos** de cada palavra para a legenda (do Edge, do faster-whisper ou estimados).
+5. **Visuais**: fotos do Pexels/Pixabay (grátis), cenas desenhadas por código ou IA de imagem (opcional).
+6. **Montagem** com o estilo do Molde: movimento, transições, legenda palavra por palavra,
+   música da pasta `musicas/` com abaixamento automático quando há voz e efeitos sonoros.
+7. **Render** em 1080p, H.264, áudio em -14 LUFS.
+8. **Thumbnail**: 2 opções em 1280×720.
+9. **Metadados**: 3 títulos, descrição (com capítulos em vídeo longo), tags e hashtags.
+10. **Checagem final**: duração, tela preta, silêncio longo, legenda dentro da tela e volume.
+    Se falhar, o vídeo não vai para o upload e o erro aparece na tela.
+
+**Música:** coloque faixas **livres de direitos** na pasta `musicas/` (dentro da pasta de dados).
+Sem músicas, o vídeo sai só com a narração.
+
+**Custo:** o modo completo usa o Claude Opus 5.5 no roteiro e o Claude Haiku 5.5 no resto.
+O modo econômico (`LAMPWORKS_MODO=economico`) usa o Claude Sonnet 5.5 no roteiro.
+O custo real de cada vídeo aparece na fila.
+
+**Tempo de render:** num PC de 4 núcleos, cerca de 1 minuto para cada minuto de vídeo.
+
 ## Onde ficam seus dados
 
 | Sistema | Pasta |
@@ -143,6 +177,12 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks molde aprender VIDEO` | Analisa um vídeo de referência (`--salvar` guarda o Molde) |
 | `lampworks estilos` | Lista os estilos de edição |
 | `lampworks ideias molde IDEIA_ID MOLDE_ID` | Leva uma ideia para um Molde |
+| `lampworks produzir --ideia ID` | Põe ideias prontas na fila (ou `--molde ID --tema "..."`, ou `--demo`) |
+| `lampworks produzir ... --agora` | Produz já, no terminal, e espera terminar |
+| `lampworks fila listar` | Mostra a fila de produção |
+| `lampworks fila rodar` | Produz tudo o que está na fila e sai |
+| `lampworks video ID` | Mostra um vídeo: arquivo, thumbnails, metadados e checagem |
+| `lampworks custo --videos 20` | Estima quanto um lote vai custar |
 
 ## Limites reais do YouTube
 
@@ -162,6 +202,12 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_COTA_UNIDADES` | Limite diário de unidades do YouTube | `10000` |
 | `LAMPWORKS_COTA_BUSCAS` | Limite diário de buscas do YouTube | `100` |
 | `LAMPWORKS_WHISPER_MODELO` | Modelo de transcrição (`tiny`, `base`, `small`, `medium`) | `base` |
+| `LAMPWORKS_MODO` | `completo` ou `economico` (roteiro mais barato) | `completo` |
+| `LAMPWORKS_MODELO_ECONOMICO` | Modelo do roteiro no modo econômico | `claude-sonnet-5-5` |
+| `LAMPWORKS_QUALIDADE` | `final` (1080p) ou `rapida` (540p, para testar) | `final` |
+| `LAMPWORKS_PARALELO` | Vídeos produzidos ao mesmo tempo (1 ou 2) | `1` |
+| `LAMPWORKS_IMAGEM_IA` | `openai` liga a IA de imagem (custa mais por vídeo) | desligada |
+| `LAMPWORKS_PIPER_VOZ` | Voz do Piper (ex.: `pt_BR-faber-medium`) | por idioma |
 
 ## Vários canais com segurança
 
@@ -179,7 +225,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 1. ✅ **Base:** estrutura, banco, tela inicial, configurações e teste de chaves.
 2. ✅ **Ideias:** caçador de outliers com cache e contador de cota.
 3. ✅ **Moldes:** perfis de canal, aprender com vídeo de referência e 14 estilos.
-4. ⏳ **Produção:** roteiro, voz, edição, thumbnail e metadados.
+4. ✅ **Produção:** roteiro, voz, edição, thumbnail e metadados.
 5. ⏳ **Upload:** OAuth, envio, agendamento e fila.
 6. ⏳ **Painel e agentes:** Analytics, custos, CLI completa, servidor MCP e piloto automático.
 

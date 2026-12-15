@@ -31,6 +31,14 @@ def pasta_dados() -> Path:
     pasta.mkdir(parents=True, exist_ok=True)
     for sub in SUBPASTAS:
         (pasta / sub).mkdir(exist_ok=True)
+    leia = pasta / "musicas" / "LEIA-ME.txt"
+    if not leia.exists():
+        leia.write_text(
+            "Coloque aqui músicas LIVRES DE DIREITOS (mp3, wav, ogg, m4a, flac).\n"
+            "Ex.: Biblioteca de Áudio do YouTube (Estúdio > Biblioteca de áudio), Pixabay Music.\n"
+            "O LampWorks escolhe uma faixa por vídeo. Se o nome do arquivo tiver palavras do\n"
+            "'clima da música' do Molde (ex.: 'animada', 'tensa'), ele prefere essa faixa.\n"
+            "Sem músicas aqui, o vídeo sai só com a narração.\n", encoding="utf-8")
     return pasta
 
 

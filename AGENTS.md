@@ -49,7 +49,17 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
     `lampworks molde aprender /caminho/video.mp4 --salvar --json`
 15. Levar uma ideia guardada para um Molde: `lampworks ideias molde IDEIA_ID MOLDE_ID --json`
 
-Os comandos `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp` chegam nas Fases 4 a 6.
+### Produção (Fase 4)
+
+16. Estimar o custo de um lote: `lampworks custo --videos 20 --molde ID --json`
+17. Pôr na fila (**gasta dinheiro**; diga o custo estimado e pergunte antes):
+    `lampworks produzir --ideia IDEIA_ID --json` ou `lampworks produzir --molde ID --tema "..." --json`
+18. Testar sem gastar nada: `lampworks produzir --molde ID --demo --agora --json`
+19. Produzir a fila: com o app aberto (`lampworks iniciar`) ou `lampworks fila rodar --json`
+20. Ver o resultado: `lampworks video ID --json` (caminho do vídeo, thumbnails, metadados e checagem).
+    Vídeo com `status: erro` não vai para o upload; o campo `erro` diz o motivo.
+
+Os comandos `postar`, `painel` e `mcp` chegam nas Fases 5 e 6.
 
 ## Para quem edita o código
 
@@ -58,7 +68,9 @@ Os comandos `produzir`, `fila`, `postar`, `painel`, `custo` e `mcp` chegam nas F
   `provedores/` (IAs e serviços), `web/` (telas), `cli.py` (terminal),
   `youtube.py` (API do YouTube), `cota.py` (contador de cota), `ideias.py` (Módulo 1),
   `moldes.py` (Módulo 2), `estilos/` (14 pacotes JSON + funções FFmpeg), `referencia.py`
-  (aprender com vídeo), `midia.py` (FFmpeg/ffprobe).
+  (aprender com vídeo), `midia.py` (FFmpeg/ffprobe), `producao/` (Módulo 3: roteiro, voz,
+  visuais, legendas, montagem, thumbnail, checagem e fila), `fontes/` (fontes livres OFL).
+- Testes de produção usam `LAMPWORKS_VOZ_FORCADA=teste` (voz sintética) e `LAMPWORKS_QUALIDADE=teste`.
 - Tabelas novas e colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
   Coluna nova precisa ser opcional ou ter valor padrão.
 - IA de texto: `provedores/texto.py`, com o SDK oficial da Anthropic. Toda chamada grava o custo em `CustoIA`.

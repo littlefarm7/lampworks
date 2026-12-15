@@ -59,6 +59,74 @@ class UsoCota(SQLModel, table=True):
     unidades: int = 0
 
 
+class CanalYT(SQLModel, table=True):
+    """Canal do YouTube visto pelo caçador de ideias (cache de 24 h)."""
+
+    id: str = Field(primary_key=True)  # channelId
+    titulo: str = ""
+    inscritos: int = 0
+    thumbnail: str = ""
+    playlist_uploads: str = ""
+    mediana_views: float = 0.0
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class VideoYT(SQLModel, table=True):
+    """Vídeo de outro canal, com o multiplicador outlier calculado."""
+
+    id: str = Field(primary_key=True)  # videoId
+    canal_id: str = Field(index=True)
+    titulo: str = ""
+    thumbnail: str = ""
+    views: int = 0
+    publicado_em: datetime = Field(default_factory=agora)
+    duracao_s: int = 0
+    multiplicador: float = Field(default=0.0, index=True)
+    velocidade: float = 0.0  # views por hora
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Busca(SQLModel, table=True):
+    """Uma caçada por nicho. Guarda os canais achados para reaproveitar por 24 h."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nicho: str = Field(index=True)  # normalizado (minúsculas, sem espaços extras)
+    idioma: str = "pt"
+    canal_ids: str = "[]"  # JSON
+    criada_em: datetime = Field(default_factory=agora)
+
+
+class Angulo(SQLModel, table=True):
+    """Ideia nova criada pela IA a partir de um vídeo viral (sem copiar)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    video_id: str = Field(index=True)
+    titulo: str
+    gancho: str
+    porque: str
+    criado_em: datetime = Field(default_factory=agora)
+
+
+class Ideia(SQLModel, table=True):
+    """Ideia escolhida pelo usuário, esperando um Molde para virar vídeo."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    angulo_id: Optional[int] = Field(default=None, foreign_key="angulo.id", index=True)
+    titulo: str
+    gancho: str = ""
+    porque: str = ""
+    nicho: str = ""
+    idioma: str = "pt"
+    video_origem: str = ""
+    status: str = "aguardando_molde"  # aguardando_molde, em_producao, produzida
+    criada_em: datetime = Field(default_factory=agora)
+
+
+def como_utc(dt: datetime) -> datetime:
+    """O SQLite devolve datas sem fuso; todas são gravadas em UTC."""
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
 @lru_cache(maxsize=None)
 def _engine_para(url: str) -> Engine:
     engine = create_engine(url, connect_args={"check_same_thread": False})

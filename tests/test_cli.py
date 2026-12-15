@@ -146,3 +146,31 @@ def test_produzir_demo_agora_e_fila(monkeypatch):
     assert json.loads(runner.invoke(app, ["fila", "listar", "--json"]).stdout)["resumo"]["erro"] == 1
     assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["quantidade"] == 5
     assert runner.invoke(app, ["produzir", "--json"]).exit_code == 2
+
+
+# ---------- Fase 5 ----------
+
+def test_postar_e_upload(monkeypatch):
+    from lampworks import google_oauth, upload
+    from tests.google_falso import GoogleFalso
+    from tests.test_upload import canal, molde, video_pronto
+
+    monkeypatch.setattr(google_oauth, "token_de_acesso", lambda yid: "tok")
+    monkeypatch.setattr(upload, "PEDACO", 256 * 1024)
+    m = molde()
+    c = canal(m.id)
+    p = video_pronto(m.id)
+    assert json.loads(runner.invoke(app, ["canais", "listar", "--json"]).stdout)[0]["id"] == c.id
+    r = runner.invoke(app, ["postar", str(p.id), "--quando", "2031-05-02 09:00", "--json"])
+    assert r.exit_code == 0, r.output
+    pub = json.loads(r.stdout)
+    assert pub["status"] == "na_fila" and pub["agendado_para"].startswith("2031-05-02T12:00")
+    assert runner.invoke(app, ["postar", str(p.id), "--json"]).exit_code == 1  # já na fila
+    assert runner.invoke(app, ["postar", str(p.id), "--quando", "amanhã"]).exit_code == 2
+    g = GoogleFalso()
+    real = upload.enviar
+    monkeypatch.setattr(upload, "enviar", lambda pid, cliente=None: real(pid, g.cliente()))
+    dados = json.loads(runner.invoke(app, ["upload", "rodar", "--json"]).stdout)
+    assert dados["enviados"][0]["status"] == "agendado" and dados["enviados"][0]["youtube_id"] == "VID123"
+    lista = json.loads(runner.invoke(app, ["upload", "listar", "--json"]).stdout)
+    assert lista["resumo"]["agendado"] == 1

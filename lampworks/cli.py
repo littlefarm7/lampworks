@@ -25,6 +25,10 @@ molde_app = typer.Typer(help="Moldes: o perfil de cada canal.", no_args_is_help=
 app.add_typer(molde_app, name="molde")
 fila_app = typer.Typer(help="Fila de produção (vídeos em massa).", no_args_is_help=True)
 app.add_typer(fila_app, name="fila")
+canais_app = typer.Typer(help="Canais do YouTube conectados por login do Google.", no_args_is_help=True)
+app.add_typer(canais_app, name="canais")
+upload_app = typer.Typer(help="Fila de publicações no YouTube.", no_args_is_help=True)
+app.add_typer(upload_app, name="upload")
 
 
 def _falhar(mensagem: str, como_json: bool, codigo: int = 1) -> None:
@@ -59,7 +63,10 @@ def iniciar(
 
     from lampworks.producao import fila
 
+    from lampworks import upload
+
     fila.iniciar_trabalhadores()  # produz os vídeos da fila em segundo plano
+    upload.iniciar_trabalhador()  # envia e agenda os vídeos no YouTube
     url = f"http://127.0.0.1:{porta}"
     config = uvicorn.Config(create_app(), host="127.0.0.1", port=porta, log_level="warning")
     servidor = uvicorn.Server(config)
@@ -467,6 +474,153 @@ def custo(
     e = fila.estimar_custo(videos, molde)
     _imprimir(e, json_, f"{videos} vídeo(s): cerca de R$ {e['total_brl']:.2f} "
               f"(R$ {e['por_video_brl']:.2f} por vídeo, modo {e['modo']}). Base: {e['base']}.")
+
+
+# ---------- Upload (Fase 5) ----------
+
+def _resumo_canal(c) -> dict:
+    return {"id": c.id, "nome": c.nome, "youtube_id": c.youtube_id, "idioma": c.idioma, "molde_id": c.molde_id,
+            "inscritos": c.inscritos, "ativo": c.ativo, "monetizado": c.monetizado}
+
+
+def _resumo_pub(pub) -> dict:
+    from lampworks.db import como_utc
+
+    return {"id": pub.id, "video_id": pub.producao_id, "canal_id": pub.canal_id, "titulo": pub.titulo,
+            "agendado_para": como_utc(pub.agendado_para).isoformat() if pub.agendado_para else None,
+            "status": pub.status, "youtube_id": pub.youtube_id, "erro": pub.erro, "aviso": pub.aviso}
+
+
+@canais_app.command("listar")
+def canais_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Lista os canais conectados."""
+    from lampworks import google_oauth
+
+    dados = [_resumo_canal(c) for c in google_oauth.canais()]
+    _imprimir(dados, json_, "\n".join(f"[{d['id']}] {d['nome']} ({d['idioma']}) Molde {d['molde_id'] or '-'}"
+                                      + ("" if d["ativo"] else " · desconectado") for d in dados)
+              or "Nenhum canal. Use: lampworks canais conectar")
+
+
+@canais_app.command("conectar")
+def canais_conectar(
+    monetizado: bool = typer.Option(False, "--monetizado", help="Permitir ler a receita (canal monetizado)."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Abre o navegador para o login do Google e conecta o canal."""
+    from lampworks import cota, google_oauth
+
+    typer.echo("Abrindo o navegador para o login do Google...", err=True)
+    try:
+        c = google_oauth.conectar(monetizado)
+    except (google_oauth.ErroLogin, cota.CotaEsgotada) as e:
+        _falhar(str(e), json_)
+    _imprimir(_resumo_canal(c), json_, f"Canal conectado: [{c.id}] {c.nome}")
+
+
+@canais_app.command("molde")
+def canais_molde(canal_id: int, molde_id: int, idioma: Optional[str] = typer.Option(None, help="pt, en ou es.")):
+    """Liga um canal a um Molde (e define o idioma do canal)."""
+    from lampworks import google_oauth
+
+    try:
+        c = google_oauth.ligar_molde(canal_id, molde_id, idioma)
+    except ValueError as e:
+        _falhar(str(e), False)
+    typer.echo(f"Canal {c.nome} ligado ao Molde {molde_id} ({c.idioma}).")
+
+
+def _data(texto_: Optional[str], molde_id: Optional[int]):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from lampworks import moldes
+
+    if not texto_:
+        return None
+    fuso = moldes.dados_de(moldes.obter(molde_id)).postagem.fuso if molde_id and moldes.obter(molde_id) else "America/Sao_Paulo"
+    try:
+        return datetime.fromisoformat(texto_).replace(tzinfo=ZoneInfo(fuso))
+    except ValueError:
+        _falhar("Data inválida. Use AAAA-MM-DD HH:MM, por exemplo 2026-12-20 18:00.", False, 2)
+
+
+@app.command()
+def postar(
+    video_id: int = typer.Argument(..., help="ID do vídeo pronto (de 'lampworks fila listar')."),
+    canal: Optional[int] = typer.Option(None, "--canal", help="ID do canal (padrão: o canal do Molde)."),
+    quando: Optional[str] = typer.Option(None, "--quando", help="AAAA-MM-DD HH:MM no fuso do Molde. Padrão: próximo horário."),
+    enviar_ja: bool = typer.Option(False, "--enviar-ja", help="Enviar agora (sem esperar o app aberto)."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Agenda um vídeo no YouTube: sobe privado e publica no horário (ação pública: pergunte antes)."""
+    from lampworks import producao, upload
+
+    p = producao.obter(video_id)
+    if p is None:
+        _falhar("Vídeo não encontrado.", json_)
+    try:
+        pub = upload.agendar(video_id, canal, _data(quando, p.molde_id))
+    except upload.ErroUpload as e:
+        _falhar(str(e), json_)
+    if enviar_ja:
+        pub = upload.enviar(pub.id)
+    d = _resumo_pub(pub)
+    _imprimir(d, json_, f"[{d['id']}] {d['titulo']}: {d['status']} para {d['agendado_para']}"
+              + (f"\nErro: {d['erro']}" if d["erro"] else "") + (f"\nAviso: {d['aviso']}" if d["aviso"] else ""))
+    if d["status"] == "erro":
+        raise typer.Exit(1)
+
+
+@upload_app.command("listar")
+def upload_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Mostra a fila de publicações."""
+    from lampworks import upload
+
+    dados = {"resumo": upload.resumo(), "publicacoes": [_resumo_pub(p) for p in upload.listar()]}
+    _imprimir(dados, json_, "\n".join(f"[{p['id']}] {p['status']:<10} {p['agendado_para']}  {p['titulo']}"
+                                      for p in dados["publicacoes"]) or "Fila vazia.")
+
+
+@upload_app.command("rodar")
+def upload_rodar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Envia o que está na fila e confere o que já foi publicado."""
+    from lampworks import upload
+
+    feitos = upload.enviar_fila()
+    publicados = upload.sincronizar()
+    dados = {"enviados": [_resumo_pub(upload.obter(i)) for i in feitos], "marcados_publicados": publicados}
+    _imprimir(dados, json_, "\n".join(f"[{p['id']}] {p['status']}: {p['titulo']}" for p in dados["enviados"])
+              + f"\n{publicados} marcado(s) como publicado(s).")
+
+
+@upload_app.command("reagendar")
+def upload_reagendar(publicacao_id: int, quando: str = typer.Argument(..., help="AAAA-MM-DD HH:MM")):
+    """Muda a data de publicação."""
+    from lampworks import google_oauth, producao, upload
+
+    pub = upload.obter(publicacao_id)
+    if pub is None:
+        _falhar("Publicação não encontrada.", False)
+    try:
+        upload.reagendar(publicacao_id, _data(quando, producao.obter(pub.producao_id).molde_id))
+    except (upload.ErroUpload, google_oauth.ErroLogin) as e:
+        _falhar(str(e), False)
+    typer.echo("Reagendado.")
+
+
+@upload_app.command("cancelar")
+def upload_cancelar(publicacao_id: int):
+    """Cancela a publicação (se já foi enviada, o vídeo fica privado no YouTube)."""
+    from lampworks import google_oauth, upload
+
+    if upload.obter(publicacao_id) is None:
+        _falhar("Publicação não encontrada.", False)
+    try:
+        upload.cancelar(publicacao_id)
+    except (upload.ErroUpload, google_oauth.ErroLogin) as e:
+        _falhar(str(e), False)
+    typer.echo("Cancelado.")
 
 
 @app.command("cota")

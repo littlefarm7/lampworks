@@ -1,6 +1,6 @@
 [project]
 name = "lampworks"
-version = "0.1.0"
+version = "0.2.0"
 description = "Descubra. Produza. Publique. Automaticamente. App local para canais faceless do YouTube."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,6 +14,8 @@ dependencies = [
     "python-dotenv>=1.0",
     "httpx>=0.27",
     "typer>=0.12",
+    "anthropic>=2.21",
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]

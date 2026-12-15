@@ -118,7 +118,31 @@ class Ideia(SQLModel, table=True):
     nicho: str = ""
     idioma: str = "pt"
     video_origem: str = ""
-    status: str = "aguardando_molde"  # aguardando_molde, em_producao, produzida
+    molde_id: Optional[int] = Field(default=None, foreign_key="molde.id", index=True)
+    status: str = "aguardando_molde"  # aguardando_molde, pronta, em_producao, produzida
+    criada_em: datetime = Field(default_factory=agora)
+
+
+class Molde(SQLModel, table=True):
+    """Perfil de um canal. Os campos ficam em JSON (ver lampworks/moldes.py)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nome: str = Field(index=True)
+    dados: str = "{}"  # JSON validado por moldes.MoldeDados
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Analise(SQLModel, table=True):
+    """Análise de um vídeo de referência (roda em segundo plano)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    arquivo: str
+    nome_original: str = ""
+    status: str = "na_fila"  # na_fila, processando, pronta, erro
+    etapa: str = ""
+    resultado: str = ""  # JSON
+    erro: str = ""
     criada_em: datetime = Field(default_factory=agora)
 
 
@@ -131,7 +155,27 @@ def como_utc(dt: datetime) -> datetime:
 def _engine_para(url: str) -> Engine:
     engine = create_engine(url, connect_args={"check_same_thread": False})
     SQLModel.metadata.create_all(engine)
+    _migrar(engine)
     return engine
+
+
+def _migrar(engine: Engine) -> None:
+    """Adiciona colunas novas em tabelas antigas (quem atualiza de uma fase anterior)."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as con:
+        for tabela in SQLModel.metadata.sorted_tables:
+            existentes = {c["name"] for c in insp.get_columns(tabela.name)}
+            for coluna in tabela.columns:
+                if coluna.name in existentes:
+                    continue
+                tipo = coluna.type.compile(engine.dialect)
+                padrao = ""
+                if not coluna.nullable and coluna.default is not None and not callable(coluna.default.arg):
+                    valor = coluna.default.arg
+                    padrao = f" NOT NULL DEFAULT {int(valor) if isinstance(valor, bool) else repr(valor)}"
+                con.execute(text(f'ALTER TABLE "{tabela.name}" ADD COLUMN "{coluna.name}" {tipo}{padrao}'))
 
 
 def obter_engine() -> Engine:

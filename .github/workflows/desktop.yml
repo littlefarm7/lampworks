@@ -2,7 +2,8 @@
 #   Windows: LampWorks-<versão>-Windows-Setup.exe
 #   macOS:   LampWorks-<versão>-macOS-<arm64|x86_64>.dmg (conforme a máquina do GitHub)
 #   Linux:   LampWorks-<versão>-Linux-x86_64.AppImage
-# Roda quando o empacotamento muda, ou em Actions > Run workflow.
+# Roda quando o código do app ou o empacotamento muda (os arquivos da release ficam sempre em dia),
+# ou em Actions > Run workflow.
 name: Instaladores
 
 on:
@@ -10,6 +11,8 @@ on:
     paths:
       - ".github/workflows/desktop.yml"
       - "packaging/**"
+      - "lampworks/**"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

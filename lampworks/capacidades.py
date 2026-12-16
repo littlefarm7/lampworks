@@ -319,7 +319,7 @@ def testar(slug: str, params: dict | None = None, largura: int = 640, altura: in
 
     proc = Processo(slug, params, largura, altura, duracao)
     n = max(2, int(duracao * fps))
-    quadros_png, difs, cobertura = [], [], []
+    quadros_png, difs, cobertura, mudados = [], [], [], []
     erro = ""
     anterior = None
     video = pasta / "demo.mp4"
@@ -337,7 +337,9 @@ def testar(slug: str, params: dict | None = None, largura: int = 640, altura: in
             arr = np.asarray(rgb, dtype=np.float32)
             cobertura.append(float((np.asarray(img)[..., 3] > 8).mean()))
             if anterior is not None:
-                difs.append(float(np.abs(arr - anterior).mean() / 255))
+                delta = np.abs(arr - anterior).max(axis=2)
+                difs.append(float(delta.mean() / 255))
+                mudados.append(float((delta > 12).mean()))
             anterior = arr
             if i in (0, n // 3, 2 * n // 3, n - 1):
                 arq = pasta / f"quadro_{i:03d}.png"
@@ -350,11 +352,16 @@ def testar(slug: str, params: dict | None = None, largura: int = 640, altura: in
         enc.stdin.close()
         enc.wait()
     seg = time.monotonic() - inicio
-    anima = bool(difs) and float(np.mean(difs)) > 0.002
+    # anima se a imagem muda em média, OU se em pelo menos 1/4 das trocas de quadro alguma coisa muda de
+    # verdade (texto digitado sobre fundo liso muda poucos pixels, mas muda)
+    pares_mudando = float(np.mean([m > 0.0002 for m in mudados])) if mudados else 0.0
+    anima = bool(difs) and (float(np.mean(difs)) > 0.002 or pares_mudando >= 0.25)
     visivel = bool(cobertura) and float(np.mean(cobertura)) > 0.01
     ok = not erro and anima and visivel
     teste = {"quando": agora().isoformat(), "ok": ok, "erro": erro, "anima": anima, "visivel": visivel,
              "movimento_medio": round(float(np.mean(difs)), 4) if difs else 0,
+             "pixels_que_mudam_pct": round(100 * float(np.mean(mudados)), 3) if mudados else 0,
+             "quadros_com_mudanca_pct": round(100 * pares_mudando, 1),
              "cobertura_media": round(float(np.mean(cobertura)), 3) if cobertura else 0,
              "segundos_por_quadro": round(seg / max(1, len(cobertura)), 3), "demo": str(video) if not erro else "",
              "quadros": quadros_png, "resolucao": [largura, altura]}

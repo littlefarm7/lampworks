@@ -227,3 +227,22 @@ def test_aprovar_capacidade_pelo_mcp_pede_confirmacao():
         json.loads(r[0][0].text)
     assert dado["precisa_confirmar"] and "def quadro" in dado["codigo"]
     assert not capacidades.para_dict(capacidades.obter("barra_mcp"))["aprovada_pela_pessoa"]
+
+
+TEXTO_DIGITADO = '''
+from PIL import Image, ImageDraw
+def quadro(t, duracao, largura, altura, params):
+    img = Image.new("RGBA", (largura, altura), (4, 16, 6, 255))
+    ImageDraw.Draw(img).text((10, 10), "digitando"[: int(t * 8) + 1], fill=(51, 255, 102, 255))
+    return img
+'''
+
+
+def test_texto_digitado_em_fundo_liso_conta_como_animacao():
+    from lampworks import capacidades
+
+    capacidades.propor({"slug": "texto_digitado", "titulo": "Texto digitado", "categoria": "teste",
+                        "descricao": "texto pequeno digitado sobre fundo liso", "codigo": TEXTO_DIGITADO})
+    capacidades.aprovar("texto_digitado")
+    t = capacidades.testar("texto_digitado", largura=320, altura=180, duracao=1.0, fps=8)
+    assert t["anima"] and t["ok"], t

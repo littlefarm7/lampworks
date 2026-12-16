@@ -81,7 +81,8 @@ def registrar(item: dict) -> dict:
         if novo:
             c = Conhecimento(tipo=it.tipo, titulo=it.titulo, chave=chave)
         else:
-            mudou = (c.conteudo != it.conteudo or json.loads(c.dados or "{}") != it.dados)
+            # versão nova só quando o conteúdo muda; dados de acompanhamento (status, testes, usos) não contam
+            mudou = c.conteudo != it.conteudo
             if mudou:
                 s.add(ConhecimentoVersao(conhecimento_id=c.id, versao=c.versao, conteudo=c.conteudo, dados=c.dados,
                                          fontes=c.fontes))

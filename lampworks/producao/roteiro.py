@@ -5,7 +5,9 @@ from __future__ import annotations
 import math
 import re
 
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from lampworks import estilos
 from lampworks.moldes import MoldeDados
@@ -18,6 +20,99 @@ class ErroRoteiro(Exception):
     pass
 
 
+ENTRADAS = ("nenhuma", "surgir", "deslizar_esquerda", "deslizar_direita", "subir", "descer", "crescer", "desenhar")
+MOVIMENTOS = ("nenhum", "flutuar", "girar", "pulsar", "balancar", "atravessar")
+CAMERAS = ("fixa", "zoom_in", "zoom_out", "pan_esquerda", "pan_direita", "subir", "descer")
+TECNICAS = ("ilustracao", "animacao_2d", "3d", "hibrida", "foto")
+EFEITOS = ("whoosh", "impacto", "clique", "mecanico", "sino", "vapor", "subida", "brilho")
+
+
+class Camada(BaseModel):
+    """Uma camada de arte vetorial da cena. O SVG ocupa o quadro inteiro (mesmo viewBox para todas)."""
+    svg: str = Field(min_length=20, max_length=300_000,
+                     description="Documento SVG completo (<svg viewBox='0 0 1920 1080'> no vídeo longo ou "
+                                 "'0 0 1080 1920' no Short). Fundo transparente, menos na camada de fundo.")
+    nome: str = Field("", max_length=60)
+    profundidade: float = Field(0.5, ge=0, le=1, description="0 = fundo (mexe pouco), 1 = frente (mexe mais)")
+    entrada: Literal[ENTRADAS] = "nenhuma"  # type: ignore[valid-type]
+    movimento: Literal[MOVIMENTOS] = "nenhum"  # type: ignore[valid-type]
+    atraso_s: float = Field(0.0, ge=0, le=60, description="Quando a camada entra, em segundos desde o início da cena")
+    som: str = Field("", description="Efeito sonoro quando a camada entra: " + ", ".join(EFEITOS))
+
+    @field_validator("svg")
+    @classmethod
+    def _e_svg(cls, v: str) -> str:
+        if "<svg" not in v[:2000].lower():
+            raise ValueError("a camada precisa ser um documento SVG (<svg ...>)")
+        return v
+
+    @field_validator("som")
+    @classmethod
+    def _som(cls, v: str) -> str:
+        if v and v not in EFEITOS:
+            raise ValueError(f"efeito desconhecido: {v} (use {', '.join(EFEITOS)})")
+        return v
+
+
+class Objeto3D(BaseModel):
+    tipo: Literal["cubo", "esfera", "cilindro", "cone", "toro", "plano", "engrenagem", "texto"]
+    nome: str = Field("", max_length=60)
+    posicao: list[float] = Field(default_factory=lambda: [0, 0, 0], min_length=3, max_length=3)
+    rotacao: list[float] = Field(default_factory=lambda: [0, 0, 0], min_length=3, max_length=3, description="graus")
+    escala: list[float] = Field(default_factory=lambda: [1, 1, 1], min_length=3, max_length=3)
+    cor: str = Field("#BBBBBB", pattern=r"^#[0-9A-Fa-f]{6}$")
+    metal: float = Field(0.0, ge=0, le=1)
+    rugosidade: float = Field(0.5, ge=0, le=1)
+    texto: str = Field("", max_length=60)
+    dentes: int = Field(16, ge=6, le=60, description="só engrenagem")
+    girar_eixo: Literal["", "x", "y", "z"] = ""
+    girar_voltas: float = Field(0.0, ge=-20, le=20, description="voltas durante a cena")
+    mover_ate: list[float] | None = Field(None, min_length=3, max_length=3, description="posição no fim da cena")
+
+
+class Cena3D(BaseModel):
+    """Cena 3D declarativa: o LampWorks monta no Blender por script e renderiza."""
+    objetos: list[Objeto3D] = Field(min_length=1, max_length=40)
+    fundo: str = Field("#101010", pattern=r"^#[0-9A-Fa-f]{6}$")
+    chao: bool = True
+    cor_chao: str = Field("#202020", pattern=r"^#[0-9A-Fa-f]{6}$")
+    camera_posicao: list[float] = Field(default_factory=lambda: [6, -6, 4], min_length=3, max_length=3)
+    camera_alvo: list[float] = Field(default_factory=lambda: [0, 0, 0.5], min_length=3, max_length=3)
+    camera_orbita_graus: float = Field(0.0, ge=-360, le=360, description="giro da câmera em volta do alvo")
+    lente_mm: float = Field(40, ge=12, le=200)
+    luz_energia: float = Field(4.0, ge=0.1, le=50)
+    luz_angulo: list[float] = Field(default_factory=lambda: [50, 10, 30], min_length=3, max_length=3)
+
+
+class SomCena(BaseModel):
+    efeito: str
+    em_s: float = Field(0.0, ge=0, le=600)
+
+    @field_validator("efeito")
+    @classmethod
+    def _ef(cls, v: str) -> str:
+        if v not in EFEITOS:
+            raise ValueError(f"efeito desconhecido: {v} (use {', '.join(EFEITOS)})")
+        return v
+
+
+class Arte(BaseModel):
+    """Direção visual da cena, executada pelos motores 2D e 3D do LampWorks."""
+    tecnica: Literal[TECNICAS] = "animacao_2d"  # type: ignore[valid-type]
+    camadas: list[Camada] = Field(default_factory=list, max_length=10)
+    camera: Literal[CAMERAS] = "zoom_in"  # type: ignore[valid-type]
+    cena_3d: Cena3D | None = None
+    sons: list[SomCena] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="after")
+    def _coerente(self):
+        if self.tecnica in ("3d", "hibrida") and self.cena_3d is None:
+            raise ValueError("técnica 3d/hibrida precisa de cena_3d")
+        if self.tecnica in ("ilustracao", "animacao_2d") and not self.camadas:
+            raise ValueError("ilustração e animação 2D precisam de pelo menos uma camada SVG")
+        return self
+
+
 class CenaRoteiro(BaseModel):
     narracao: str = Field(description="O que a voz fala nesta cena. Frases curtas.")
     visual: str = Field(description="Descrição da imagem da cena, em português")
@@ -27,6 +122,8 @@ class CenaRoteiro(BaseModel):
     capitulo: str = Field(default="", description="Nome do capítulo se esta cena abre um capítulo (vídeo longo)")
     imagem: str = Field(default="", description="Opcional: caminho de uma imagem local para esta cena "
                                                  "(se o agente gerou a imagem com ferramenta própria)")
+    arte: Arte | None = Field(default=None, description="Arte da cena: camadas SVG animadas e/ou cena 3D. "
+                                                         "Sem arte nem imagem, a cena fica genérica e reprova na checagem.")
 
 
 class Roteiro(BaseModel):
@@ -185,9 +282,12 @@ DEMO["es"] = DEMO["en"]
 
 
 def roteiro_demo(molde: MoldeDados) -> Roteiro:
+    from lampworks.producao import arte_demo
+
     titulo, thumb, cenas = DEMO.get(molde.idioma, DEMO["pt"])
+    w, h = (1080, 1920) if molde.formato == "short" else (1920, 1080)
     return Roteiro(titulo=titulo, texto_thumb=thumb, cenas=[
-        CenaRoteiro(narracao=n, visual=v, busca_banco=b, texto_tela=t, duracao_s=3.5,
+        CenaRoteiro(narracao=n, visual=v, busca_banco=b, texto_tela=t, duracao_s=3.5, arte=arte_demo.arte(i, w, h),
                     capitulo=("Introdução" if i == 0 else "Os três corações" if i == 1 else "Curiosidades" if i == 3 else ""))
         for i, (n, v, b, t) in enumerate(cenas)])
 

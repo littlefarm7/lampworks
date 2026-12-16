@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
+    "resvg-py>=0.5",  # SVG -> imagem (motor 2D)
+    "numpy>=1.26",
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "sqlmodel>=0.0.22",

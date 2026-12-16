@@ -11,6 +11,7 @@ from lampworks import ideias, moldes, producao, referencia
 from lampworks.config import salvar_chave
 from lampworks.db import CustoIA, sessao
 from lampworks.producao import roteiro
+from tests import arte_teste
 from tests.youtube_falso import YouTubeFalso
 
 
@@ -22,7 +23,8 @@ def rapido(monkeypatch):
 
 def roteiro_do_agente(imagem: str = "", thumb: str = "") -> roteiro.Roteiro:
     cenas = [roteiro.CenaRoteiro(narracao=f"Frase número {k} sobre os polvos.", visual="polvo", busca_banco="octopus",
-                                 texto_tela=f"Parte {k}", duracao_s=3, imagem=imagem if k == 1 else "")
+                                 texto_tela=f"Parte {k}", duracao_s=3, imagem=imagem if k == 1 else "",
+                                 arte=None if (imagem and k == 1) else roteiro.Arte.model_validate(arte_teste.arte(k)))
              for k in range(3)]
     return roteiro.Roteiro(titulo="Roteiro do Hermes", texto_thumb="POLVOS INCRÍVEIS", cenas=cenas, imagem_thumb=thumb)
 
@@ -57,7 +59,10 @@ def test_instrucoes_para_o_agente():
 
 def test_produz_com_roteiro_e_metadados_do_agente(tmp_path):
     img = tmp_path / "cena.png"
-    Image.new("RGB", (900, 1600), (200, 40, 160)).save(img)
+    from PIL import ImageDraw
+    foto = Image.new("RGB", (900, 1600), (200, 40, 160))
+    ImageDraw.Draw(foto).ellipse((150, 400, 750, 1000), fill=(250, 220, 40))  # imagem com conteúdo
+    foto.save(img)
     m = moldes.criar(moldes.padrao("Canal", duracao_alvo_s=15))
     meta = roteiro.Metadados(titulos=["T1 do Hermes", "T2", "T3"], descricao="Descrição do Hermes.",
                              tags=["polvo"], hashtags=["#curiosidades"], texto_thumb="POLVOS")
@@ -69,7 +74,7 @@ def test_produz_com_roteiro_e_metadados_do_agente(tmp_path):
     assert arq["metadados"]["titulos"][0] == "T1 do Hermes" and "Descrição do Hermes" in arq["metadados"]["descricao"]
     assert arq["metadados"]["midia_sintetica"] is True  # imagem do agente pode ser de IA
     creditos = json.loads((Path(p.pasta) / "visuais" / "creditos.json").read_text())
-    assert creditos["1"]["fonte"] == "agente" and creditos["0"]["fonte"] == "codigo"
+    assert creditos["1"]["fonte"] == "agente" and creditos["0"]["fonte"] == "arte_2d"
     assert p.custo_brl == 0
     with sessao() as s:
         assert s.exec(__import__("sqlmodel").select(CustoIA)).all() == []

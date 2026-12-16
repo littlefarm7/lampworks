@@ -9,6 +9,7 @@ from sqlmodel import select
 
 from lampworks import estilos, midia, moldes, producao
 from lampworks.config import salvar_chave
+from tests import arte_teste
 from lampworks.db import CustoIA, Ideia, sessao
 from lampworks.producao import checagem, fila, legendas, montagem, roteiro, visuais, voz
 
@@ -172,7 +173,8 @@ def test_short_demo_completo():
 def roteiro_longo() -> tuple:
     cenas = [roteiro.CenaRoteiro(
         narracao=" ".join(["palavra"] * 28) + f" cena {k}.", visual="v", busca_banco="ocean",
-        texto_tela=f"Parte {k}", duracao_s=4, capitulo=f"Capítulo {k}") for k in range(4)]
+        texto_tela=f"Parte {k}", duracao_s=4, capitulo=f"Capítulo {k}",
+        arte=roteiro.Arte.model_validate(arte_teste.arte(k))) for k in range(4)]
     rot = roteiro.Roteiro(titulo="Título do Hermes", texto_thumb="olha isso agora mesmo", cenas=cenas)
     meta = roteiro.Metadados(titulos=["A", "B", "C"], descricao="Descrição.", tags=["t"],
                              hashtags=["curiosidades"], texto_thumb="olha")
@@ -215,7 +217,7 @@ def test_palavra_proibida_para_a_producao(monkeypatch):
 
 
 def test_checagem_reprovada_nao_libera(monkeypatch):
-    monkeypatch.setattr(checagem, "checar", lambda *a: {"ok": False, "duracao_s": 1, "itens": [
+    monkeypatch.setattr(checagem, "checar", lambda *a, **k: {"ok": False, "duracao_s": 1, "itens": [
         {"nome": "Sem silêncio longo", "ok": False, "detalhe": "silêncio em 3 s", "grave": True}]})
     p = rodar(producao.criar(novo_molde().id, demo=True))
     assert p.status == "erro" and "silêncio em 3 s" in p.erro

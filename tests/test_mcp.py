@@ -8,6 +8,7 @@ import pytest
 
 from lampworks import moldes
 from lampworks.mcp_servidor import criar_servidor
+from tests import arte_teste
 
 
 def chamar(nome, **args):
@@ -80,7 +81,8 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
                 # o agente (Hermes) escreve o roteiro e os metadados
                 roteiro = {"titulo": "Polvos têm três corações", "texto_thumb": "3 CORAÇÕES",
                            "cenas": [{"narracao": f"Fato número {k} sobre o polvo.", "visual": "polvo",
-                                      "busca_banco": "octopus", "texto_tela": f"Fato {k}", "duracao_s": 3}
+                                      "busca_banco": "octopus", "texto_tela": f"Fato {k}", "duracao_s": 3,
+                                      "arte": arte_teste.arte(k, 1080, 1920)}
                                      for k in range(3)]}
                 metadados = {"titulos": ["Polvos têm três corações", "B", "C"], "descricao": "Escrito pelo Hermes.",
                              "tags": ["polvo"], "hashtags": ["#curiosidades"], "texto_thumb": "3 CORAÇÕES"}

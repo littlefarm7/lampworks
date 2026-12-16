@@ -78,12 +78,13 @@ def _sondar_av(caminho: Path) -> dict | None:
                 pass
             duracao = (c.duration or 0) / 1e6 or float((vs.duration or 0) * (vs.time_base or 0))
             tem_audio = bool(c.streams.audio)
+            codec = vs.codec_context.name
     except av.error.FFmpegError as e:
         raise ErroMidia("Não deu para ler o vídeo. O arquivo pode estar corrompido.") from e
     if rotacao in (90, 270):
         largura, altura = altura, largura
     return {"duracao_s": float(duracao), "largura": largura, "altura": altura,
-            "fps": round(fps, 2), "tem_audio": tem_audio}
+            "fps": round(fps, 2), "tem_audio": tem_audio, "codec": codec}
 
 
 def sondar(caminho: Path) -> dict:
@@ -109,6 +110,7 @@ def sondar(caminho: Path) -> dict:
         "duracao_s": float(dados.get("format", {}).get("duration") or video.get("duration") or 0),
         "largura": largura, "altura": altura, "fps": round(fps, 2),
         "tem_audio": any(s.get("codec_type") == "audio" for s in dados.get("streams", [])),
+        "codec": video.get("codec_name", ""),
     }
 
 

@@ -196,14 +196,16 @@ def test_hermes_instalar_cli(tmp_path, monkeypatch):
 # ---------- Modo agente ----------
 
 def test_cli_modo_agente(tmp_path, monkeypatch):
+    from tests.arte_teste import arte
+
     monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
     m = json.loads(runner.invoke(app, ["molde", "criar", "--nome", "Canal", "--duracao", "15", "--json"]).stdout)
     inst = json.loads(runner.invoke(app, ["instrucoes", "--molde", str(m["id"]), "--tema", "Polvos"]).stdout)
     assert "formato_roteiro" in inst
     rot = tmp_path / "roteiro.json"
     rot.write_text(json.dumps({"titulo": "Do agente", "texto_thumb": "UAU", "cenas": [
-        {"narracao": f"Frase {k} do agente.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3}
-        for k in range(3)]}))
+        {"narracao": f"Frase {k} do agente.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3,
+         "arte": arte(k, 1080, 1920)} for k in range(3)]}))
     r = runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--roteiro", str(rot), "--agora",
                             "--qualidade", "teste", "--json"])
     assert r.exit_code == 0, r.output

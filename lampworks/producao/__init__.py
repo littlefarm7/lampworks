@@ -8,18 +8,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 from pathlib import Path
 
 import httpx
+from PIL import Image
 from sqlmodel import col, select
 
 from lampworks import estilos, moldes
 from lampworks.config import ler_chave, pasta_dados
 from lampworks.db import CustoIA, Ideia, Producao, agora, sessao
-from lampworks.producao import checagem, legendas, montagem, roteiro, thumbnail, visuais, voz
+from lampworks.producao import (checagem, diretor, legendas, montagem, motor2d, motor3d, relatorio,
+                                roteiro, thumbnail, visuais, voz)
 
-ETAPAS = ["Roteiro", "Revisão", "Voz", "Tempos", "Visuais", "Montagem", "Render",
+ETAPAS = ["Roteiro", "Revisão", "Direção", "Voz", "Tempos", "Visuais", "Montagem", "Render",
           "Thumbnail", "Metadados", "Checagem"]
 
 
@@ -183,84 +186,155 @@ def executar(pid: int, qualidade: str | None = None, usar_whisper: bool = True) 
     return obter(pid)
 
 
+def _etapa(pid: int, k: int, extra: str = "") -> None:
+    _atualizar(pid, etapa=ETAPAS[k] + (f" ({extra})" if extra else ""))
+
+
 async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     p = obter(pid)
     pasta = Path(p.pasta)
     pasta.mkdir(parents=True, exist_ok=True)
+    relatorio.nova_rodada(pasta)
     m = _molde_do_video(p)
     estilo = estilos.obter(m.estilo_edicao) or estilos.obter("dinamico")
     largura, altura = montagem.resolucao(m.formato, qualidade)
+    relatorio.geral(pasta, qualidade=qualidade, resolucao=[largura, altura], fps=montagem.FPS,
+                    estilo_edicao=estilo.slug, formato=m.formato)
 
     # 1. Roteiro (escrito pelo agente; o demo usa o roteiro de exemplo)
     bruto = pasta / "roteiro_bruto.json"
-    if not bruto.exists():
-        _atualizar(pid, etapa=ETAPAS[0])
-        if not p.demo:
-            raise ErroProducao(MENSAGEM_AGENTE)
-        rot = roteiro.roteiro_demo(m)
-        _gravar(bruto, rot)
-        if p.origem_id is None:
-            _criar_irmaos(p, m)
+    with relatorio.Etapa(pasta, "Roteiro", "agente (Hermes)" if not p.demo else "roteiro de exemplo",
+                         reaproveitada=bruto.exists()):
+        if not bruto.exists():
+            _etapa(pid, 0)
+            if not p.demo:
+                raise ErroProducao(MENSAGEM_AGENTE)
+            rot = roteiro.roteiro_demo(m)
+            _gravar(bruto, rot)
+            if p.origem_id is None:
+                _criar_irmaos(p, m)
 
     # 2. Revisão (conferência local; a revisão de conteúdo é feita pelo agente)
     final = pasta / "roteiro.json"
-    if not final.exists():
-        _atualizar(pid, etapa=ETAPAS[1])
-        rot = _ler(bruto, roteiro.Roteiro)
-        locais = roteiro.checar_local(m, rot)
-        if locais:
-            raise ErroProducao("O roteiro não passou na revisão: " + "; ".join(locais))
-        _gravar(pasta / "revisao.json", {"problemas_corrigidos": []})
-        _gravar(final, rot)
-        _atualizar(pid, titulo=rot.titulo[:120])
+    with relatorio.Etapa(pasta, "Revisão", "conferência local", reaproveitada=final.exists()):
+        if not final.exists():
+            _etapa(pid, 1)
+            rot = _ler(bruto, roteiro.Roteiro)
+            locais = roteiro.checar_local(m, rot)
+            if locais:
+                raise ErroProducao("O roteiro não passou na revisão: " + "; ".join(locais))
+            _gravar(pasta / "revisao.json", {"problemas_corrigidos": []})
+            _gravar(final, rot)
+            _atualizar(pid, titulo=rot.titulo[:120])
     rot = _ler(final, roteiro.Roteiro)
     n = len(rot.cenas)
 
+    # 3. Direção: plano audiovisual validado antes de qualquer render
+    with relatorio.Etapa(pasta, "Direção", "Director Engine") as et:
+        _etapa(pid, 2)
+        tem_banco = bool(ler_chave("PEXELS_API_KEY") or ler_chave("PIXABAY_API_KEY"))
+        plano = diretor.planejar(m, rot, tem_banco)
+        _gravar(pasta / "plano.json", plano)
+        et.arquivos = ["plano.json"]
+        et.detalhe = f"{n} cenas; técnicas: {', '.join(sorted({c['tecnica'] for c in plano['cenas']}))}"
+        for c in plano["cenas"]:
+            relatorio.cena(pasta, c["cena"] - 1, narracao=c["narracao"], visual_pedido=c["visual_pedido"],
+                           tecnica=c["tecnica"], origem_planejada=c["origem"], camera=c["camera"],
+                           camadas=c["camadas"], objetos_3d=c["objetos_3d"], sons=c["sons"])
+        if not plano["valido"]:
+            raise ErroProducao("O plano da produção tem problemas: " + " | ".join(plano["problemas"]))
+
     async with httpx.AsyncClient(timeout=60) as cliente:
-        # 3. Voz
+        # 4. Voz
         pasta_voz = pasta / "voz"
         pasta_voz.mkdir(exist_ok=True)
         falas: list[voz.Fala] = []
         provedor = ler_chave("LAMPWORKS_VOZ_FORCADA") or m.voz.provedor
-        for k, cena in enumerate(rot.cenas):
-            info = pasta_voz / f"cena_{k:02d}.json"
-            if info.exists():
-                d = json.loads(info.read_text(encoding="utf-8"))
-                falas.append(voz.Fala(Path(d["arquivo"]), d["duracao"],
-                                      [voz.Palavra(**x) for x in d["palavras"]], d["provedor"]))
-                continue
-            _atualizar(pid, etapa=f"{ETAPAS[2]} ({k + 1}/{n})")
-            f = await voz.falar(cena.narracao, provedor, m.voz.voz, m.idioma, m.voz.velocidade,
-                                pasta_voz / f"cena_{k:02d}.mp3", cliente)
-            _custo(pid, f.provedor, "voz", f.custo_brl)
-            info.write_text(json.dumps({"arquivo": str(f.arquivo), "duracao": f.duracao, "provedor": f.provedor,
-                                        "palavras": [x.__dict__ for x in f.palavras]}), encoding="utf-8")
-            falas.append(f)
+        with relatorio.Etapa(pasta, "Voz", f"{provedor} ({m.voz.voz or 'voz padrão'})") as et:
+            for k, cena in enumerate(rot.cenas):
+                info = pasta_voz / f"cena_{k:02d}.json"
+                if info.exists():
+                    d = json.loads(info.read_text(encoding="utf-8"))
+                    falas.append(voz.Fala(Path(d["arquivo"]), d["duracao"],
+                                          [voz.Palavra(**x) for x in d["palavras"]], d["provedor"]))
+                    continue
+                _etapa(pid, 3, f"{k + 1}/{n}")
+                f = await voz.falar(cena.narracao, provedor, m.voz.voz, m.idioma, m.voz.velocidade,
+                                    pasta_voz / f"cena_{k:02d}.mp3", cliente)
+                _custo(pid, f.provedor, "voz", f.custo_brl)
+                info.write_text(json.dumps({"arquivo": str(f.arquivo), "duracao": f.duracao, "provedor": f.provedor,
+                                            "palavras": [x.__dict__ for x in f.palavras]}), encoding="utf-8")
+                falas.append(f)
+            for k, f in enumerate(falas):
+                relatorio.cena(pasta, k, voz_s=round(f.duracao, 2), voz_arquivo=str(f.arquivo))
+            et.detalhe = f"{sum(f.duracao for f in falas):.1f} s de narração"
 
-        # 4. Tempos
+        # 5. Tempos
         pasta_t = pasta / "tempos"
         pasta_t.mkdir(exist_ok=True)
         tempos: list[list[voz.Palavra]] = []
-        for k, (cena, f) in enumerate(zip(rot.cenas, falas)):
-            arq = pasta_t / f"cena_{k:02d}.json"
-            if not arq.exists():
-                _atualizar(pid, etapa=f"{ETAPAS[3]} ({k + 1}/{n})")
-                palavras, fonte = voz.alinhar(cena.narracao, f, usar_whisper)
-                voz.salvar_tempos(arq, palavras, fonte)
-            tempos.append(voz.ler_tempos(arq))
+        with relatorio.Etapa(pasta, "Tempos", "Edge/faster-whisper/estimado") as et:
+            fontes_t = set()
+            for k, (cena, f) in enumerate(zip(rot.cenas, falas)):
+                arq = pasta_t / f"cena_{k:02d}.json"
+                if not arq.exists():
+                    _etapa(pid, 4, f"{k + 1}/{n}")
+                    palavras, fonte = voz.alinhar(cena.narracao, f, usar_whisper)
+                    voz.salvar_tempos(arq, palavras, fonte)
+                fontes_t.add(json.loads(arq.read_text(encoding="utf-8")).get("fonte", "?"))
+                tempos.append(voz.ler_tempos(arq))
+            et.detalhe = "fonte dos tempos: " + ", ".join(sorted(fontes_t))
 
-        # 5. Visuais
+        # 6. Visuais (quadro-chave de cada cena; arte 3D renderizada no Blender)
+        td = min(estilo.duracao_transicao, 0.6)
+        durs, inicios, total = montagem.linha_do_tempo([f.duracao for f in falas], td)
         pasta_vis = pasta / "visuais"
         pasta_vis.mkdir(exist_ok=True)
         creditos_arq = pasta_vis / "creditos.json"
         creditos = json.loads(creditos_arq.read_text(encoding="utf-8")) if creditos_arq.exists() else {}
         usados: set = set(creditos.get("_usados", []))
         imagens: list[Path] = []
-        for k, cena in enumerate(rot.cenas):
-            destino = pasta_vis / f"cena_{k:02d}.jpg"
-            if not destino.exists():
-                _atualizar(pid, etapa=f"{ETAPAS[4]} ({k + 1}/{n})")
-                if cena.imagem and Path(cena.imagem).expanduser().is_file():
+        quadros_3d: dict[int, list[Path]] = {}
+        with relatorio.Etapa(pasta, "Visuais", "resvg (SVG) + Blender (3D) + Pexels/Pixabay") as et:
+            for k, cena in enumerate(rot.cenas):
+                destino = pasta_vis / f"cena_{k:02d}.jpg"
+                arte = cena.arte
+                if arte and arte.cena_3d:
+                    pasta_3d = pasta / "3d" / f"cena_{k:02d}"
+                    prontos = sorted(pasta_3d.glob("q_*.png"))
+                    if (pasta_3d / "render_3d.json").exists() and prontos:
+                        quadros_3d[k] = prontos
+                    elif motor3d.disponivel()["disponivel"]:
+                        _etapa(pid, 5, f"3D da cena {k + 1}/{n}, no Blender")
+                        try:
+                            r3 = motor3d.renderizar(arte.cena_3d, largura, altura, durs[k], pasta_3d)
+                            quadros_3d[k] = r3.quadros
+                            relatorio.cena(pasta, k, render_3d={"blender": r3.blender, "quadros": len(r3.quadros),
+                                                                "fps": r3.fps, "amostras": r3.amostras,
+                                                                "resolucao": [r3.largura, r3.altura],
+                                                                "segundos": r3.segundos})
+                        except motor3d.ErroMotor3D as e:
+                            relatorio.cena(pasta, k, render_3d={"erro": str(e)})
+                            if not arte.camadas:
+                                raise ErroProducao(f"Cena {k + 1}: {e}")
+                    else:
+                        relatorio.cena(pasta, k, render_3d={"erro": motor3d.disponivel()["motivo"]})
+                if destino.exists():
+                    imagens.append(destino)
+                    continue
+                _etapa(pid, 5, f"{k + 1}/{n}")
+                if arte and (arte.camadas or k in quadros_3d):
+                    prontas = motor2d.preparar(arte.camadas, largura, altura)
+                    fundo = None
+                    if k in quadros_3d:
+                        q = quadros_3d[k]
+                        fundo = Image.open(q[min(len(q) - 1, int(len(q) * 0.6))])
+                    t_chave = min(durs[k] * 0.6, max([c.atraso_s for c in arte.camadas] + [0]) + 1.6)
+                    motor2d.compor_quadro(prontas, t_chave, durs[k], arte.camera, largura, altura,
+                                          fundo).save(destino, quality=92)
+                    fonte_v = "arte_3d" if k in quadros_3d else "arte_2d"
+                    v = visuais.Visual(destino, fonte_v, "Arte original da cena (agente + LampWorks)")
+                elif cena.imagem and Path(cena.imagem).expanduser().is_file():
                     v = visuais.do_agente(Path(cena.imagem).expanduser(), destino)
                 else:
                     v = await visuais.obter(cena, estilo, largura, altura, k, destino, usados, cliente,
@@ -271,71 +345,122 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 creditos[str(k)] = {"fonte": v.fonte, "credito": v.credito}
                 creditos["_usados"] = sorted(usados)
                 creditos_arq.write_text(json.dumps(creditos, ensure_ascii=False), encoding="utf-8")
-            imagens.append(destino)
+                relatorio.cena(pasta, k, visual_fonte=v.fonte, visual_credito=v.credito,
+                               visual_arquivo=str(destino))
+                imagens.append(destino)
+            et.detalhe = ", ".join(f"cena {k}: {creditos.get(str(k - 1), {}).get('fonte', '?')}"
+                                   for k in range(1, n + 1))
 
-    # 6. Montagem (cenas com estilo + legendas)
-    td = min(estilo.duracao_transicao, 0.6)
-    durs, inicios, total = montagem.linha_do_tempo([f.duracao for f in falas], td)
+    # 7. Montagem (cenas animadas com o estilo + legendas)
     pasta_c = pasta / "cenas"
     pasta_c.mkdir(exist_ok=True)
     clipes = []
-    for k, (img, d) in enumerate(zip(imagens, durs)):
-        clipe = pasta_c / f"cena_{k:02d}.mp4"
-        if not clipe.exists():
-            _atualizar(pid, etapa=f"{ETAPAS[5]} ({k + 1}/{n})")
-            parcial = clipe.with_suffix(".tmp.mp4")
-            montagem.render_cena(img, estilo, largura, altura, d, k, parcial)
-            parcial.rename(clipe)
-        clipes.append(clipe)
-    cfg = legendas.config(estilo, m, altura, largura)
-    ass = pasta / "legendas.ass"
-    info_leg = legendas.gerar_ass([(ini + montagem.ENTRADA, t) for ini, t in zip(inicios, tempos)],
-                                  cfg, largura, altura, ass)
+    with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg") as et:
+        def fazer_cena(k: int) -> None:
+            img, d = imagens[k], durs[k]
+            clipe = pasta_c / f"cena_{k:02d}.mp4"
+            if clipe.exists():
+                return
+            arte = rot.cenas[k].arte
+            if arte and (arte.camadas or k in quadros_3d):
+                r2 = motor2d.renderizar(arte, largura, altura, d, clipe, fundo_quadros=quadros_3d.get(k))
+                relatorio.cena(pasta, k, render={"motor": "motor 2D" + (" + 3D" if k in quadros_3d else ""),
+                                                 "quadros": r2.quadros, "segundos": r2.segundos,
+                                                 "camera": r2.camera, "camadas": r2.camadas},
+                               clipe=str(clipe), duracao_s=round(d, 2), estado="renderizada")
+            else:
+                parcial = clipe.with_suffix(".tmp.mp4")
+                montagem.render_cena(img, estilo, largura, altura, d, k, parcial)
+                parcial.rename(clipe)
+                relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
+                               clipe=str(clipe), duracao_s=round(d, 2), estado="renderizada")
 
-    # 7. Render
+        # várias cenas ao mesmo tempo (cada uma é independente); LAMPWORKS_CENAS_PARALELAS ajusta
+        from concurrent.futures import ThreadPoolExecutor
+
+        try:
+            paralelas = max(1, int(ler_chave("LAMPWORKS_CENAS_PARALELAS") or min(4, os.cpu_count() or 2)))
+        except ValueError:
+            paralelas = 2
+        _etapa(pid, 6, f"{n} cenas, {paralelas} por vez")
+        with ThreadPoolExecutor(max_workers=paralelas) as pool:
+            list(pool.map(fazer_cena, range(n)))
+        clipes = [pasta_c / f"cena_{k:02d}.mp4" for k in range(n)]
+        cfg = legendas.config(estilo, m, altura, largura)
+        ass = pasta / "legendas.ass"
+        info_leg = legendas.gerar_ass([(ini + montagem.ENTRADA, t) for ini, t in zip(inicios, tempos)],
+                                      cfg, largura, altura, ass)
+        et.arquivos = [str(c.name) for c in clipes] + ["legendas.ass"]
+
+    # 8. Render (transições, legendas, voz, trilha e efeitos)
     video = pasta / "video.mp4"
-    if not video.exists():
-        _atualizar(pid, etapa=ETAPAS[6])
-        mudo = montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
-                                     pasta / "video_mudo.mp4")
-        sfx = inicios[1:] if estilo.efeitos_sonoros else []
-        musica = montagem.escolher_musica(m.clima_musica, f"{pid}-{p.tema}")
-        audio = montagem.trilha([f.arquivo for f in falas], inicios, total, musica, sfx, pasta / "audio.m4a")
-        parcial = pasta / "video.tmp.mp4"
-        montagem.juntar_audio_video(mudo, audio, parcial)
-        parcial.rename(video)
-        _gravar(pasta / "trilha.json", {"musica": musica.name if musica else None, "efeitos": len(sfx)})
+    with relatorio.Etapa(pasta, "Render", "FFmpeg (H.264, -14 LUFS)", reaproveitada=video.exists()) as et:
+        if not video.exists():
+            _etapa(pid, 7)
+            mudo = montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
+                                         pasta / "video_mudo.mp4")
+            eventos: list[tuple[float, str]] = [(t, "whoosh") for t in inicios[1:]] if estilo.efeitos_sonoros else []
+            for k, c in enumerate(rot.cenas):
+                if c.arte:
+                    eventos += [(inicios[k] + cam.atraso_s, cam.som) for cam in c.arte.camadas if cam.som]
+                    eventos += [(inicios[k] + s_.em_s, s_.efeito) for s_ in c.arte.sons]
+            eventos = sorted(e for e in eventos if e[0] < total)[:40]
+            musica = montagem.escolher_musica(m.clima_musica, f"{pid}-{p.tema}")
+            desc_musica = f"faixa da pasta musicas/: {musica.name}" if musica else ""
+            if musica is None and ler_chave("LAMPWORKS_TRILHA_SINTETIZADA") != "0":
+                from lampworks.producao import audio
 
-    # 8. Thumbnail
-    if not (pasta / "thumb_2.jpg").exists():
-        _atualizar(pid, etapa=ETAPAS[7])
-        texto_thumb = roteiro.ajustar_thumb(rot.texto_thumb or rot.titulo, m.thumbnail.max_palavras)
-        base_thumb = list(imagens)
-        if rot.imagem_thumb and Path(rot.imagem_thumb).expanduser().is_file():
-            base_thumb = [Path(rot.imagem_thumb).expanduser()] + base_thumb
-        thumbnail.gerar(base_thumb, texto_thumb, m.thumbnail.cores, m.legenda.fonte or "Anton", pasta)
+                musica, desc_musica = audio.trilha_original(m.clima_musica or m.nicho, total, p.tema)
+            audio_arq = montagem.trilha([f.arquivo for f in falas], inicios, total, musica, eventos,
+                                        pasta / "audio.m4a")
+            parcial = pasta / "video.tmp.mp4"
+            montagem.juntar_audio_video(mudo, audio_arq, parcial)
+            parcial.rename(video)
+            _gravar(pasta / "trilha.json", {"musica": desc_musica or None,
+                                            "efeitos": [{"em_s": round(t, 2), "efeito": e} for t, e in eventos]})
+            et.detalhe = f"trilha: {desc_musica or 'sem música'}; {len(eventos)} efeitos sonoros"
 
-    # 9. Metadados
+    # 9. Thumbnail
+    with relatorio.Etapa(pasta, "Thumbnail", "Pillow", reaproveitada=(pasta / "thumb_2.jpg").exists()):
+        if not (pasta / "thumb_2.jpg").exists():
+            _etapa(pid, 8)
+            texto_thumb = roteiro.ajustar_thumb(rot.texto_thumb or rot.titulo, m.thumbnail.max_palavras)
+            base_thumb = list(imagens)
+            if rot.imagem_thumb and Path(rot.imagem_thumb).expanduser().is_file():
+                base_thumb = [Path(rot.imagem_thumb).expanduser()] + base_thumb
+            thumbnail.gerar(base_thumb, texto_thumb, m.thumbnail.cores, m.legenda.fonte or "Anton", pasta)
+
+    # 10. Metadados
     meta_arq = pasta / "metadados.json"
-    if not meta_arq.exists():
-        _atualizar(pid, etapa=ETAPAS[8])
-        do_agente = pasta / "metadados_agente.json"
-        if do_agente.exists():
-            meta = _ler(do_agente, roteiro.Metadados)
-        elif p.demo:
-            meta = roteiro.metadados_demo(m, rot)
-        else:
-            meta = roteiro.metadados_basicos(m, rot)
-        _gravar(meta_arq, _completar_metadados(meta, m, rot, inicios, creditos))
+    with relatorio.Etapa(pasta, "Metadados", "agente" if (pasta / "metadados_agente.json").exists() else "LampWorks",
+                         reaproveitada=meta_arq.exists()):
+        if not meta_arq.exists():
+            _etapa(pid, 9)
+            do_agente = pasta / "metadados_agente.json"
+            if do_agente.exists():
+                meta = _ler(do_agente, roteiro.Metadados)
+            elif p.demo:
+                meta = roteiro.metadados_demo(m, rot)
+            else:
+                meta = roteiro.metadados_basicos(m, rot)
+            _gravar(meta_arq, _completar_metadados(meta, m, rot, inicios, creditos))
 
-    # 10. Checagem
-    _atualizar(pid, etapa=ETAPAS[9])
-    resultado = checagem.checar(video, m.duracao_alvo_s, m.formato, info_leg["cabe_na_tela"])
-    _gravar(pasta / "checagem.json", resultado)
-    if not resultado["ok"]:
-        falhas = [f"{i['nome']}: {i['detalhe']}" for i in resultado["itens"] if not i["ok"] and i["grave"]]
-        _atualizar(pid, duracao_s=resultado["duracao_s"])
-        raise ErroProducao("A checagem final encontrou problemas: " + "; ".join(falhas))
+    # 11. Checagem (técnica, áudio e VISUAL: nada de cena genérica ou vazia)
+    with relatorio.Etapa(pasta, "Checagem", "Quality Control Engine") as et:
+        _etapa(pid, 10)
+        resultado = checagem.checar(video, m.duracao_alvo_s, m.formato, info_leg["cabe_na_tela"],
+                                    largura=largura, altura=altura, fps=montagem.FPS,
+                                    cenas=[{"indice": k, "fonte": creditos.get(str(k), {}).get("fonte", "?"),
+                                            "quadro": str(imagens[k])} for k in range(n)])
+        _gravar(pasta / "checagem.json", resultado)
+        for c in resultado.get("cenas", []):
+            relatorio.cena(pasta, c["indice"], qc=c)
+        et.detalhe = "aprovado" if resultado["ok"] else "reprovado"
+        if not resultado["ok"]:
+            falhas = [f"{i['nome']}: {i['detalhe']}" for i in resultado["itens"] if not i["ok"] and i["grave"]]
+            _atualizar(pid, duracao_s=resultado["duracao_s"])
+            raise ErroProducao("A checagem final encontrou problemas: " + "; ".join(falhas))
+    relatorio.geral(pasta, concluido=True)
     _atualizar(pid, status="pronto", etapa="Pronto", duracao_s=resultado["duracao_s"])
     if p.ideia_id:
         with sessao() as s:

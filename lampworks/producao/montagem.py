@@ -69,14 +69,9 @@ def juntar_video(clipes: list[Path], duracoes: list[float], estilo: EstiloPacote
 
 
 def efeito_whoosh() -> Path:
-    """Efeito sonoro sintetizado (sem direitos autorais)."""
-    destino = pasta_dados() / "cache" / "sfx_whoosh.wav"
-    if not destino.exists():
-        destino.parent.mkdir(parents=True, exist_ok=True)
-        midia.ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=0.45:c=pink:r=48000:a=0.6",
-                     "-af", "highpass=f=500,lowpass=f=5000,afade=t=in:d=0.2,afade=t=out:st=0.2:d=0.25,volume=0.5",
-                     str(destino), tempo_limite=30)
-    return destino
+    from lampworks.producao import audio
+
+    return audio.efeito("whoosh")
 
 
 def escolher_musica(clima: str, semente: str) -> Path | None:
@@ -91,8 +86,14 @@ def escolher_musica(clima: str, semente: str) -> Path | None:
 
 
 def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path | None,
-           transicoes_sfx: list[float], destino: Path) -> Path:
-    """Voz + música com abaixamento automático + efeitos. Áudio final em -14 LUFS."""
+           eventos_sfx: list[tuple[float, str]], destino: Path) -> Path:
+    """Voz + música com ducking (abaixa quando há voz) + efeitos nos eventos da cena. Final em -14 LUFS.
+
+    eventos_sfx: [(segundo no vídeo, nome do efeito)]; aceita também só segundos (vira whoosh).
+    """
+    from lampworks.producao import audio
+
+    eventos = [(e, "whoosh") if isinstance(e, (int, float)) else e for e in eventos_sfx]
     entradas: list[str] = []
     partes: list[str] = []
     for k, (v, ini) in enumerate(zip(vozes, inicios)):
@@ -104,21 +105,21 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
                   f"apad=whole_dur={total:.3f},atrim=0:{total:.3f}[voz]")
     atual = "[voz]"
     idx = n
-    if transicoes_sfx:
-        entradas += ["-i", str(efeito_whoosh())]
+    if eventos:
         sfx = []
-        partes.append(f"[{idx}:a]asplit={len(transicoes_sfx)}" + "".join(f"[s{j}]" for j in range(len(transicoes_sfx))))
-        for j, t in enumerate(transicoes_sfx):
-            ms = max(0, int((t - 0.15) * 1000))
-            partes.append(f"[s{j}]aformat=channel_layouts=stereo,adelay={ms}|{ms},volume=0.35[sx{j}]")
+        for j, (t, nome) in enumerate(eventos):
+            entradas += ["-i", str(audio.efeito(nome))]
+            ms = max(0, int((t - (0.15 if nome == "whoosh" else 0.0)) * 1000))
+            partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},"
+                          f"volume={audio.volume_efeito(nome)}[sx{j}]")
             sfx.append(f"[sx{j}]")
+            idx += 1
         partes.append(f"{atual}{''.join(sfx)}amix=inputs={len(sfx) + 1}:normalize=0:duration=first[comsfx]")
         atual = "[comsfx]"
-        idx += 1
     if musica is not None:
         entradas += ["-stream_loop", "-1", "-i", str(musica)]
         partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},"
-                      f"volume=0.22,afade=t=in:d=1[mus]")
+                      f"volume=0.22,afade=t=in:d=1,afade=t=out:st={max(0.0, total - 2):.3f}:d=2[mus]")
         partes.append(f"{atual}asplit[principal][chave]")
         partes.append("[mus][chave]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[abaixada]")
         partes.append("[principal][abaixada]amix=inputs=2:normalize=0:duration=first[commusica]")

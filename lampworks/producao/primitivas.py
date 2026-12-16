@@ -235,10 +235,10 @@ def grafico_barras(g: GraficoBarras, t: float, W: int, H: int) -> str:
             faixa = area_h / n
             by = area_y + k * faixa + faixa * 0.18
             bh = faixa * 0.64
-            rot_w = w * 0.26
+            rot_w = w * 0.36
             bw = (w - rot_w - w * 0.16) * abs(it.valor) / maior * p
             partes.append(f'<text x="{x0 + rot_w - 16:.0f}" y="{by + bh * 0.68:.0f}" text-anchor="end" font-family="{g.fonte}" '
-                          f'font-size="{bh * 0.5:.0f}" fill="{g.cor_texto}">{_esc(it.rotulo)}</text>'
+                          f'font-size="{min(bh * 0.5, rot_w / max(6, len(it.rotulo)) * 1.5):.0f}" fill="{g.cor_texto}">{_esc(it.rotulo)}</text>'
                           f'<rect x="{x0 + rot_w:.0f}" y="{by:.0f}" width="{max(bw, 0.1):.1f}" height="{bh:.0f}" fill="{cor}"/>'
                           f'<text x="{x0 + rot_w + bw + 14:.0f}" y="{by + bh * 0.7:.0f}" font-family="{g.fonte}" font-weight="800" '
                           f'font-size="{bh * 0.56:.0f}" fill="{g.cor_texto}" opacity="{min(1, p * 3):.2f}">{texto} {_esc(g.unidade)}</text>')
@@ -424,10 +424,12 @@ def linha_do_tempo(lt: LinhaDoTempo, t: float, W: int, H: int) -> str:
         if e <= 0:
             continue
         lado = -1 if i % 2 == 0 else 1
+        ancora = "start" if i == 0 else "end" if i == n - 1 else "middle"
+        tx = px - 14 if i == 0 else px + 14 if i == n - 1 else px
         partes.append(f'<circle cx="{px:.0f}" cy="{yb:.0f}" r="{14 * e:.1f}" fill="{lt.destaque}" stroke="{lt.cor}" stroke-width="4"/>'
-                      f'<text x="{px:.0f}" y="{yb + lado * H * 0.06 + (8 if lado > 0 else 0):.0f}" text-anchor="middle" '
+                      f'<text x="{tx:.0f}" y="{yb + lado * H * 0.06 + (8 if lado > 0 else 0):.0f}" text-anchor="{ancora}" '
                       f'font-family="Anton" font-size="{H * 0.05:.0f}" fill="{lt.cor}" fill-opacity="{e:.2f}">{_esc(ano)}</text>'
-                      f'<text x="{px:.0f}" y="{yb + lado * H * 0.11 + (8 if lado > 0 else 0):.0f}" text-anchor="middle" '
+                      f'<text x="{tx:.0f}" y="{yb + lado * H * 0.11 + (8 if lado > 0 else 0):.0f}" text-anchor="{ancora}" '
                       f'font-family="{lt.fonte}" font-size="{H * 0.028:.0f}" fill="{lt.cor}" fill-opacity="{e * 0.85:.2f}">{_esc(texto)}</text>')
     return "".join(partes)
 
@@ -557,7 +559,7 @@ def regiao(tipo: str, m: BaseModel, W: int, H: int) -> tuple[int, int, int, int]
         xs = [m.x * W] + ([m.andar_ate * W] if m.andar_ate is not None else [])
         return caixa(min(xs) - alt * 0.45, m.y * H - alt, max(xs) + alt * 0.45, m.y * H + alt * 0.06)
     if tipo in ("grafico_barras", "grafico_linha", "linha_do_tempo"):
-        return caixa(m.x * W - W * 0.02, m.y * H - H * 0.03, (m.x + m.largura) * W + W * 0.18, (m.y + m.altura) * H + H * 0.08)
+        return caixa(m.x * W - W * 0.12, m.y * H - H * 0.06, (m.x + m.largura) * W + W * 0.18, (m.y + m.altura) * H + H * 0.1)
     if tipo == "contador":
         tam = m.tamanho * H
         return caixa(m.x * W - tam * 4, m.y * H - tam * 1.1, m.x * W + tam * 4, m.y * H + tam * 0.75)

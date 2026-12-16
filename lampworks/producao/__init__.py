@@ -682,10 +682,14 @@ def storyboard(molde_id: int, rot: "roteiro.Roteiro", pasta: Path, largura: int 
         linhas = (len(feitos) + colunas - 1) // colunas
         folha_img = Image.new("RGB", (w * colunas, (h + 28) * linhas), (8, 8, 8))
         d = ImageDraw.Draw(folha_img)
+        from lampworks import fontes as _fontes
+
+        fonte_rot = _fontes.pillow("Montserrat", 15)
         for i, q in enumerate(feitos):
             x, y = (i % colunas) * w, (i // colunas) * (h + 28)
             folha_img.paste(Image.open(q["arquivo"]), (x, y))
-            d.text((x + 6, y + h + 6), f"cena {q['cena']} / plano {q['plano']} ({q['enquadramento']})", fill=(230, 230, 230))
+            d.text((x + 6, y + h + 5), f"cena {q['cena']} · plano {q['plano']} ({q['enquadramento']})", fill=(230, 230, 230),
+                   font=fonte_rot)
         folha = pasta / "storyboard.jpg"
         folha_img.save(folha, quality=85)
     return {"quadros": quadros, "folha": str(folha) if folha else None}

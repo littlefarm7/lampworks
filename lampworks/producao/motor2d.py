@@ -46,6 +46,7 @@ class CamadaPronta:
     tipo: str = "svg"
     modelo: object = None
     tamanho: tuple[int, int] = (0, 0)
+    na_tela: bool = False
     _cache: dict = field(default_factory=dict)
 
     def regiao_em(self, t: float, duracao: float) -> tuple[int, int, int, int] | None:
@@ -116,7 +117,8 @@ def preparar(camadas, largura: int, altura: int) -> list[CamadaPronta]:
     for c in sorted(camadas, key=lambda c: c.profundidade):
         if c.tipo != "svg":
             prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
-                                        c.atraso_s, c.nome, c.tipo, primitivas.validar(c.tipo, c.dados), (lw, lh)))
+                                        c.atraso_s, c.nome, c.tipo, primitivas.validar(c.tipo, c.dados), (lw, lh),
+                                        na_tela=getattr(c, "na_tela", False)))
             continue
         img = rasterizar(c.svg, lw, lh)
         caixa = img.getchannel("A").getbbox()
@@ -124,7 +126,8 @@ def preparar(camadas, largura: int, altura: int) -> list[CamadaPronta]:
             centro = ((caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2)
         else:
             centro = (lw / 2, lh / 2)
-        prontas.append(CamadaPronta(img, centro, caixa, c.profundidade, c.entrada, c.movimento, c.atraso_s, c.nome))
+        prontas.append(CamadaPronta(img, centro, caixa, c.profundidade, c.entrada, c.movimento, c.atraso_s, c.nome,
+                                    na_tela=getattr(c, "na_tela", False)))
     return prontas
 
 
@@ -213,8 +216,10 @@ def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera:
             continue
         k = 0.35 + 0.65 * c.profundidade  # paralaxe: a frente mexe mais
         escala = (1 + (zoom - 1) * k) / SOBRA
-        escala_base = escala  # posição do desenho não muda quando ele cresce ou pulsa
         dx, dy = cdx * k, cdy * k
+        if c.na_tela:  # título/crédito: fica parado na tela, fora da câmera e dos planos
+            escala, dx, dy = 1 / SOBRA, 0.0, 0.0
+        escala_base = escala  # posição do desenho não muda quando ele cresce ou pulsa
         angulo, alfa = 0.0, 1.0
         fonte = c.imagem(local, duracao - c.atraso)
         lw, lh = fonte.size
@@ -255,7 +260,7 @@ def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera:
                        altura / 2 + (c.centro[1] - lh / 2) * escala_base]
         destino[0] += dx
         destino[1] += dy
-        if pl is not None:  # leva o foco do plano ao centro, com leve paralaxe entre camadas
+        if pl is not None and not c.na_tela:  # leva o foco do plano ao centro, com leve paralaxe entre camadas
             par = 0.9 + 0.1 * c.profundidade
             destino = [largura / 2 + (destino[0] - f_x) * z_pl * par, altura / 2 + (destino[1] - f_y) * z_pl * par]
             escala *= z_pl

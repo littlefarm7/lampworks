@@ -44,6 +44,8 @@ class Camada(BaseModel):
     movimento: Literal[MOVIMENTOS] = "nenhum"  # type: ignore[valid-type]
     atraso_s: float = Field(0.0, ge=0, le=60, description="Quando a camada entra, em segundos desde o início da cena")
     som: str = Field("", description="Efeito sonoro quando a camada entra: " + ", ".join(EFEITOS))
+    na_tela: bool = Field(False, description="fixa na tela (título, número, crédito): não sofre zoom da câmera "
+                                             "nem dos planos, então nunca é cortada num close")
 
     @model_validator(mode="after")
     def _conteudo(self):
@@ -359,7 +361,8 @@ def guia_arte(molde: MoldeDados) -> dict:
         },
         "planos": ("arte.planos divide a cena em planos com corte seco: enquadramento geral, medio, close ou detalhe, "
                    "foco [x, y], movimento (aproximar, afastar, pan, subir, descer) e inclinação. Use 2 ou 3 planos em "
-                   "cenas com mais de 6 s para o ritmo não cair."),
+                   "cenas com mais de 6 s para o ritmo não cair. Títulos, números e créditos levam \"na_tela\": true para não "
+                   "serem cortados nos closes. Não ponha texto no terço de baixo: lá ficam as legendas."),
         "som": ("arte.ambiente (vento, chuva, fabrica, noite, oceano, cidade, fogo, caverna) toca embaixo da cena; "
                 "arte.intensidade (0 a 1) guia a trilha: suba até o clímax e desça no fechamento."),
         "entradas": list(ENTRADAS), "movimentos": list(MOVIMENTOS), "cameras": list(CAMERAS),

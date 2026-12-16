@@ -185,3 +185,16 @@ def test_audio_para_whisper_sem_pyav(tmp_path):
     midia.ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(wav))
     amostras = midia.audio_16k(wav)
     assert amostras.dtype.name == "float32" and 15000 < len(amostras) < 17000
+
+
+def test_camada_na_tela_nao_sofre_close():
+    from lampworks.producao import motor2d, roteiro
+
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">'
+           '<rect x="10" y="10" width="60" height="20" fill="#ff0000"/></svg>')
+    planos = [roteiro.Plano(enquadramento="close", foco=[0.8, 0.8])]
+    for na_tela, esperado in ((True, True), (False, False)):
+        cam = roteiro.Camada(svg=svg, nome="título", na_tela=na_tela)
+        img = motor2d.compor_quadro(motor2d.preparar([cam], 320, 180), 0.5, 2.0, "fixa", 320, 180, None, planos)
+        r, g, b = img.getpixel((40, 20))
+        assert (r > 200 and g < 60) is esperado

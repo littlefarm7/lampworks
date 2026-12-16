@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 3.1
+# LampWorks 4.0
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -16,6 +16,11 @@ de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logi
 | **Claude** como diretor criativo | Planeja cada cena, revisa o storyboard, olha quadros do vídeo pronto e aprova ou pede correção |
 | **Hermes** como orquestrador | Usa as ferramentas do LampWorks (MCP), em 14 papéis: roteirista, animador 2D, artista 3D, diretor de áudio, controle de qualidade... |
 | **LampWorks** (o estúdio) | Anima personagens, gráficos e camadas, renderiza o 3D no Blender, faz voz, trilha, ambiência e efeitos, edita, confere e publica |
+
+**Novo na 4.0 — o estúdio aprende:** estuda um vídeo de referência quadro a quadro e pelo áudio, reconstrói como
+ele foi feito, pesquisa ferramentas e assets com licença, cria capacidades novas (que só rodam depois que você
+aprova o código), gera skills testadas para o Hermes, acompanha tendências e guarda tudo. Veja a tela **Lab** e
+[docs/inteligencia-universal.md](docs/inteligencia-universal.md).
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -137,6 +142,7 @@ O Hermes sempre pergunta antes de publicar algo no YouTube.
 | **Início** | Canais, views, receita e vídeos sendo feitos |
 | **Hermes** | Ligar o Hermes com um clique e copiar pedidos prontos |
 | **Canais** | Vincular canais (assistente) e escolher o Molde de cada um |
+| **Lab** | Estudos de referência, capacidades (aprovar código), skills, Moldes novos, tendências, conhecimento e recursos |
 | **Estúdio** | Storyboard, linha do tempo com as faixas, prévia de cada cena, aprovar ou pedir mudança |
 | **Moldes** | O jeito de cada canal; 14 estilos; aprender com um vídeo de referência; versões e combinar moldes |
 | **Ideias** | Vídeos que tiveram 3x ou mais as views normais do canal, pesquisas do Hermes na web e ideias |
@@ -266,6 +272,9 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **4.0.0:** inteligência audiovisual universal: decomposição quadro a quadro e de áudio, engenharia reversa,
+  capacidades aprendidas com aprovação, skills testadas, assets e ferramentas com licença, conhecimento com fontes,
+  tendências, reference-lock com comparação medida, QA por dimensão e o Viral Learning Lab.
 - **3.1.0:** estúdio autônomo: personagens e gráficos animados, planos e cortes, 3D com ambientes e
   boneco, ambiências e tensão no áudio, perfis de exportação e GPU, storyboard, tela Estúdio com
   aprovação por cena, versões e combinação de Moldes, estruturas narrativas, pesquisa sem API e QC por

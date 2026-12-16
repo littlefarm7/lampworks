@@ -24,6 +24,12 @@ render, thumbnail, agenda e mostra os resultados.
 - Estilos: `versoes_molde`, `restaurar_versao_molde`, `combinar_moldes`.
 - Estruturas virais: `estrutura_de_referencia` → `salvar_estrutura` → `instrucoes_roteiro(estrutura_id=...)`.
 - Pesquisa sem API: pesquise na web e grave com `registrar_pesquisa`; leia `relatorio_viral` (com limitações).
+- 4.0 (aprender): `estudar_referencia` → (olhe os quadros) `registrar_timeline` → `registrar_metodologia`;
+  técnica nova: `propor_capacidade` → a PESSOA aprova (`aprovar_capacidade` mostra o código; nunca confirme sem o
+  "sim" dela) → `testar_capacidade` → `validar_capacidade` → `criar_skill` → `testar_skill`.
+  Recursos: `adquirir_recurso` (licença), `instalar_ferramenta` (confirmação). Memória: `registrar_conhecimento`,
+  `buscar_conhecimento` (consulte antes de pesquisar de novo). Estilo da referência: Molde com `referencia_lock` e
+  `comparar_com_referencia`. Qualidade: `qa_tecnico` + `avaliar_por_dimensao`. Guia: docs/inteligencia-universal.md.
 - Motores deste computador: `motores_disponiveis`
 - Testar um Molde sem roteiro: `video_demonstracao(molde_id)`
 - Molde por vídeo de referência: `analisar_video_referencia` → (você olha os quadros) `criar_molde_da_analise`
@@ -41,6 +47,7 @@ render, thumbnail, agenda e mostra os resultados.
    `configurada` e uma máscara.
 3. **Pergunte antes** de qualquer ação que publique algo (agendar no YouTube).
 4. **Sem cópia:** vídeos virais servem só de inspiração de tema e ângulo.
+5. **Código de plugin só roda com aprovação da pessoa.** Não aprove o seu próprio código.
 
 ## Passo a passo
 

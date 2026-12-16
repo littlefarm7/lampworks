@@ -426,6 +426,14 @@ def escolher_quadros(planos: list[dict], transicoes: list[dict], fps: float, lim
             candidatos.append((8, t["t"]))
     candidatos.sort(key=lambda c: -c[0])
     escolhidos: list[float] = []
+    # metade dos quadros garante cobertura do vídeo inteiro: o melhor candidato de cada faixa de tempo
+    fim_total = max([p["fim_s"] for p in planos] or [1.0])
+    faixas = max(1, limite // 2)
+    for k in range(faixas):
+        a, b = fim_total * k / faixas, fim_total * (k + 1) / faixas
+        melhor = next((t for _, t in candidatos if a <= t < b), None)
+        if melhor is not None and all(abs(melhor - e) > 0.4 for e in escolhidos):
+            escolhidos.append(round(melhor, 2))
     for _, t in candidatos:
         if all(abs(t - e) > 0.4 for e in escolhidos):
             escolhidos.append(round(t, 2))

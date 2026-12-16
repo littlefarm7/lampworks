@@ -15,6 +15,8 @@ Os motores ficam atrás de adaptadores (`lampworks/producao/motor2d.py`, `motor3
 | Voz | **Edge TTS** (online, grátis) ou **Piper** (offline) | MIT / GPL | Sem custo e sem chave |
 | Tempo de palavra | **faster-whisper** | MIT | Offline |
 | Música, ambiência, efeitos | Síntese própria no FFmpeg (`aevalsrc`, `anoisesrc`) | — | Sem risco de direitos autorais |
+| Análise de referências (4.0) | numpy + FFmpeg (cortes, câmera, áudio); OCR **rapidocr** opcional | MIT / Apache | Roda offline; OCR é extra (`lampworks[analise]`) |
+| Técnicas aprendidas (4.0) | Plugins de quadros (`capacidade.py`) em processo separado | — | O estúdio cresce sem mexer no código do app; só roda com aprovação |
 
 ## O que foi avaliado e não entrou (por enquanto)
 

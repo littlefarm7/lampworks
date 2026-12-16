@@ -155,6 +155,56 @@ def _texto_central(d, texto, fonte_nome, tam, cor, caixa, contorno=None, y_rel=0
         y += tam * 1.25
 
 
+AZUL_QB, VERMELHO_QB, VERDE_QB, AMARELO_QB = (37, 99, 235), (220, 38, 38), (22, 163, 74), (234, 179, 8)
+RABISCOS = ("lupa", "lampada", "grafico", "estrela", "pergunta", "check", "seta", "coracao")
+
+
+def _rabisco(d: ImageDraw.ImageDraw, indice: int, cx: float, cy: float, r: float, w: int, rnd: random.Random) -> str:
+    """Desenho de quadro branco. Muda a cada cena (antes era sempre o mesmo círculo com seta)."""
+    tipo = RABISCOS[indice % len(RABISCOS)]
+    tremido = lambda v: v + rnd.uniform(-r * .03, r * .03)  # noqa: E731 traço de mão
+    if tipo == "lupa":
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=AZUL_QB, width=w)
+        d.line((cx + r * .7, cy + r * .7, cx + r * 1.6, cy + r * 1.6), fill=VERMELHO_QB, width=w * 2)
+    elif tipo == "lampada":
+        d.ellipse((cx - r * .8, cy - r * 1.1, cx + r * .8, cy + r * .5), outline=AMARELO_QB, width=w)
+        d.rectangle((cx - r * .35, cy + r * .5, cx + r * .35, cy + r * .95), outline=(31, 41, 55), width=w)
+        for a in range(-60, 241, 50):
+            rad = math.radians(a)
+            d.line((cx + math.cos(rad) * r * 1.05, cy - r * .3 - math.sin(rad) * r * 1.05,
+                    cx + math.cos(rad) * r * 1.4, cy - r * .3 - math.sin(rad) * r * 1.4), fill=AMARELO_QB, width=w)
+    elif tipo == "grafico":
+        base = cy + r
+        d.line((cx - r * 1.3, base, cx + r * 1.3, base), fill=(31, 41, 55), width=w)
+        for k, alt in enumerate((.5, .9, 1.4, 1.9)):
+            x = cx - r * 1.1 + k * r * .62
+            d.rectangle((x, base - r * alt, x + r * .42, base), outline=AZUL_QB, width=w)
+        d.line((cx - r * 1.1, base - r * .7, cx + r * 1.2, base - r * 2.1), fill=VERDE_QB, width=w)
+    elif tipo == "estrela":
+        pts = [(tremido(cx + math.cos(math.radians(-90 + k * 36)) * (r if k % 2 == 0 else r * .45)),
+                tremido(cy + math.sin(math.radians(-90 + k * 36)) * (r if k % 2 == 0 else r * .45))) for k in range(10)]
+        d.line(pts + [pts[0]], fill=AMARELO_QB, width=w, joint="curve")
+    elif tipo == "pergunta":
+        d.arc((cx - r * .7, cy - r * 1.2, cx + r * .7, cy + r * .2), 180, 70, fill=VERMELHO_QB, width=w * 2)
+        d.line((cx + r * .2, cy + r * .05, cx, cy + r * .45), fill=VERMELHO_QB, width=w * 2)
+        d.ellipse((cx - w * 1.5, cy + r * .75 - w * 1.5, cx + w * 1.5, cy + r * .75 + w * 1.5), fill=VERMELHO_QB)
+    elif tipo == "check":
+        d.rectangle((cx - r, cy - r, cx + r, cy + r), outline=(31, 41, 55), width=w)
+        d.line((cx - r * .6, cy, cx - r * .1, cy + r * .55, cx + r * .9, cy - r * .9), fill=VERDE_QB, width=w * 2,
+               joint="curve")
+    elif tipo == "seta":
+        pts = [(cx - r * 1.4 + k * r * .35, cy + math.sin(k / 1.4) * r * .5) for k in range(9)]
+        d.line([(tremido(x), tremido(y)) for x, y in pts], fill=AZUL_QB, width=w, joint="curve")
+        fx, fy = pts[-1]
+        d.line((fx - r * .35, fy - r * .3, fx, fy, fx - r * .4, fy + r * .25), fill=AZUL_QB, width=w)
+    else:  # coração (curva clássica, traço de mão)
+        pts = [(tremido(cx + r * .065 * 16 * math.sin(t) ** 3),
+                tremido(cy - r * .065 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))))
+               for t in [k * math.pi / 30 for k in range(61)]]
+        d.line(pts, fill=VERMELHO_QB, width=w, joint="curve")
+    return tipo
+
+
 def desenhar(cena, estilo: EstiloPacote, largura: int, altura: int, indice: int, destino: Path,
              posicao_legenda: str = "centro") -> Path:
     """Desenha a cena. O texto da cena fica longe da legenda (topo ou embaixo)."""
@@ -191,8 +241,7 @@ def desenhar(cena, estilo: EstiloPacote, largura: int, altura: int, indice: int,
         for y in range(0, altura, passo):
             d.line((0, y, largura, y), fill=(225, 233, 245))
         cx, cy, r = largura / 2, altura * (0.72 if y0r < 0.5 else 0.3), menor * 0.16
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(37, 99, 235), width=max(4, menor // 120))
-        d.line((cx + r, cy + r, cx + r * 1.8, cy + r * 1.5), fill=(220, 38, 38), width=max(4, menor // 120))
+        _rabisco(d, indice, cx, cy, r, max(4, menor // 120), rnd)
         _texto_central(d, titulo, "Patrick Hand", menor // 8, (31, 41, 55),
                        (m, altura * y0r, largura - m, altura * y1r))
     elif slug == "mapa-animado":

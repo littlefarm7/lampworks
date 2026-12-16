@@ -249,3 +249,17 @@ def test_criar_sem_tema_nem_ideia():
 def test_sem_roteiro_do_agente_nao_vira_demo_escondido():
     p = rodar(producao.criar(novo_molde().id, tema="Por que o céu é azul?"))
     assert p.status == "erro" and "Hermes" in p.erro
+
+
+def test_quadro_branco_muda_o_desenho_a_cada_cena(tmp_path):
+    from lampworks import estilos
+    from lampworks.producao import visuais
+
+    e = estilos.obter("quadro-branco")
+    tipos, bytes_ = set(), set()
+    for k in range(len(visuais.RABISCOS)):
+        c = roteiro.CenaRoteiro(narracao="mesma frase", visual="v", busca_banco="b", texto_tela="Mesmo texto", duracao_s=3)
+        arq = visuais.desenhar(c, e, 270, 480, k, tmp_path / f"c{k}.jpg")
+        bytes_.add(arq.read_bytes())
+        tipos.add(visuais.RABISCOS[k % len(visuais.RABISCOS)])
+    assert len(tipos) == len(visuais.RABISCOS) == 8 and len(bytes_) == 8  # nenhuma cena repete o desenho

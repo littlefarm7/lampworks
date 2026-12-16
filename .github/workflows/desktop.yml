@@ -53,14 +53,14 @@ jobs:
       - name: Baixar o FFmpeg (Linux)
         if: matrix.alvo == 'linux'
         run: |
-          curl -sfL -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
+          curl -sfL --retry 6 --retry-delay 30 --retry-all-errors -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz
           tar xf ff.tar.xz
           mkdir -p ffbin && cp ffmpeg-*/bin/ffmpeg ffbin/
 
       - name: Baixar o FFmpeg (Windows)
         if: matrix.alvo == 'windows'
         run: |
-          curl -sfL -o ff.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          curl -sfL --retry 6 --retry-delay 30 --retry-all-errors -o ff.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
           7z x -y ff.zip > /dev/null
           mkdir -p ffbin && cp ffmpeg-*/bin/ffmpeg.exe ffbin/
 

@@ -1,32 +1,29 @@
 ---
 name: cacar-ideias
-description: Caça vídeos virais (outliers) num nicho do YouTube com o LampWorks e escreve ângulos novos para um canal. Use quando pedirem ideias, temas ou "o que está viralizando" num nicho ou canal, ou numa rotina diária de caça.
-version: 2.0.0
+description: Research Agent: pesquisa vídeos virais (outliers), canais e tendências de um nicho na web, registra no LampWorks e escreve ângulos novos. Use quando pedirem ideias, tendências, concorrentes ou 'o que está viralizando'.
+version: 3.1.0
 metadata:
   hermes:
-    tags: [youtube, lampworks, ideias]
+    tags: [youtube, lampworks, pesquisa]
     category: lampworks
 ---
 
-# Caçar ideias com o LampWorks
+# Research Agent — pesquisa e ideias
 
-Você pensa e escreve; o LampWorks busca no YouTube. Nada aqui gasta crédito de API (só a cota grátis do YouTube).
-
-## Quando usar
-- "Me dá ideias para o canal X", "o que está viralizando em curiosidades?", rotina agendada de caça.
+Você pesquisa com as SUAS ferramentas de busca e navegação; o LampWorks guarda, tira duplicados e calcula os outliers.
+A YouTube Data API não é necessária para pesquisar (ela fica só para postar e para o painel do seu canal).
 
 ## Procedimento
-1. `listar_moldes` → pegue `id`, `nicho`, `idioma` e `formato` do canal.
-2. `cacar_ideias(nicho, idioma, formato)` com `shorts` se o Molde for `short`, senão `longos`.
-3. Escolha os vídeos mais promissores (multiplicador alto, recentes, que combinam com o canal).
-4. Para cada um: `instrucoes_angulos(video_id)` e escreva **você** 5 ângulos novos
-   (título, gancho dos 3 primeiros segundos, por que funciona). Inspire-se no tema, nunca copie título ou roteiro.
-5. `salvar_angulos(video_id, angulos)`.
-6. Guarde os melhores: `guardar_ideia(angulo_id, molde_id)`. Eles ficam "prontos" para a skill produzir-video.
+1. `listar_moldes` → nicho, idioma e formato do canal.
+2. Pesquise na web vídeos recentes do nicho e, para cada canal promissor, vários vídeos recentes
+   (para ter a mediana). Anote: título, url, canal, views, data, duração e, se achar, a mediana do canal.
+3. `registrar_pesquisa(nicho, videos, fonte="busca web <data>")`. Leia `canais_sem_mediana` e complete se der.
+4. `relatorio_viral(nicho)`: use os outliers, as evidências e respeite as `limitacoes`.
+5. Para os melhores: `instrucoes_angulos(video_id)`, escreva 5 ângulos ORIGINAIS e `salvar_angulos`.
+6. `guardar_ideia(angulo_id, molde_id)` nos melhores.
+7. Se a pessoa tiver a chave da YouTube Data API ou canal vinculado, `cacar_ideias` também funciona.
 
 ## Regras
-- Nunca copie título, roteiro ou imagens do vídeo viral: ele é só inspiração de tema e ângulo.
-- Ângulos diferentes entre si e com valor próprio (o YouTube pune conteúdo repetitivo).
-
-## Verificação
-- `listar_ideias` mostra as ideias novas com `status: pronta` e o `molde_id` certo.
+- Nunca invente números: só o que você viu na fonte, com a data da coleta.
+- Nunca copie título ou roteiro: o vídeo viral é só inspiração.
+- Não use técnicas para burlar limites ou acessos.

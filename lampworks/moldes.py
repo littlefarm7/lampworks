@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator, model_v
 from sqlmodel import col, select
 
 from lampworks import estilos
-from lampworks.db import Ideia, Molde, agora, sessao
+from lampworks.db import Ideia, Molde, MoldeVersao, agora, sessao
 
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -189,25 +189,66 @@ def dados_de(m: Molde) -> MoldeDados:
     return MoldeDados.model_validate_json(m.dados)
 
 
-def criar(dados: MoldeDados) -> Molde:
+def _nova_versao(molde_id: int, dados: MoldeDados, motivo: str) -> None:
+    with sessao() as s:
+        ultima = s.exec(select(MoldeVersao).where(MoldeVersao.molde_id == molde_id)
+                        .order_by(col(MoldeVersao.versao).desc())).first()
+        s.add(MoldeVersao(molde_id=molde_id, versao=(ultima.versao + 1) if ultima else 1,
+                          dados=dados.model_dump_json(), motivo=motivo[:200]))
+        s.commit()
+
+
+def versoes(molde_id: int) -> list[MoldeVersao]:
+    with sessao() as s:
+        return list(s.exec(select(MoldeVersao).where(MoldeVersao.molde_id == molde_id)
+                           .order_by(col(MoldeVersao.versao).desc())))
+
+
+def restaurar_versao(molde_id: int, versao: int) -> Molde:
+    with sessao() as s:
+        v = s.exec(select(MoldeVersao).where(MoldeVersao.molde_id == molde_id, MoldeVersao.versao == versao)).first()
+    if v is None:
+        raise ValueError("Versão não encontrada.")
+    return atualizar(molde_id, MoldeDados.model_validate_json(v.dados), motivo=f"voltou para a versão {versao}")
+
+
+CAMPOS_DE_ESTILO = ("estilo_edicao", "paleta", "legenda", "clima_musica", "thumbnail", "producao", "voz")
+
+
+def combinar(base_id: int, estilo_de_id: int, nome_canal: str | None = None) -> Molde:
+    """Novo Molde: conteúdo do primeiro (nicho, idioma, roteiro, postagem) + visual e som do segundo."""
+    a, b = obter(base_id), obter(estilo_de_id)
+    if a is None or b is None:
+        raise ValueError("Molde não encontrado.")
+    base, estilo = dados_de(a).model_dump(), dados_de(b).model_dump()
+    novo = {**base, **{k: estilo[k] for k in CAMPOS_DE_ESTILO}}
+    novo["nome_canal"] = nome_canal or f"{base['nome_canal']} × {estilo['nome_canal']}"
+    return criar(MoldeDados.model_validate(novo), f"combinação: conteúdo de {a.nome}, estilo de {b.nome}")
+
+
+def criar(dados: MoldeDados, motivo: str = "criado") -> Molde:
     m = Molde(nome=dados.nome_canal, dados=dados.model_dump_json())
     with sessao() as s:
         s.add(m)
         s.commit()
         s.refresh(m)
+    _nova_versao(m.id, dados, motivo)
     return m
 
 
-def atualizar(molde_id: int, dados: MoldeDados) -> Molde:
+def atualizar(molde_id: int, dados: MoldeDados, motivo: str = "editado") -> Molde:
     with sessao() as s:
         m = s.get(Molde, molde_id)
         if m is None:
             raise ValueError("Molde não encontrado.")
+        if m.dados == dados.model_dump_json():
+            return m
         m.nome, m.dados, m.atualizado_em = dados.nome_canal, dados.model_dump_json(), agora()
         s.add(m)
         s.commit()
         s.refresh(m)
-        return m
+    _nova_versao(molde_id, dados, motivo)
+    return m
 
 
 def obter(molde_id: int) -> Molde | None:
@@ -255,7 +296,7 @@ def atualizar_campos(molde_id: int, campos: dict) -> Molde:
     m = obter(molde_id)
     if m is None:
         raise ValueError("Molde não encontrado.")
-    return atualizar(molde_id, mesclar_campos(dados_de(m), campos))
+    return atualizar(molde_id, mesclar_campos(dados_de(m), campos), "campos: " + ", ".join(sorted(campos))[:150])
 
 
 def ligar_ideia(ideia_id: int, molde_id: int) -> Ideia:

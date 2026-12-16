@@ -27,8 +27,23 @@ arquivos prontos (`cenas[].imagem`, `imagem_thumb`).
    ```bash
    lampworks hermes instalar
    ```
-   Isso registra o servidor MCP `lampworks` em `~/.hermes/config.yaml` e copia 5 skills para
-   `~/.hermes/skills/lampworks/`: `cacar-ideias`, `produzir-video`, `agendar-fila`, `relatorio-diario`, `criar-molde`.
+   Isso registra o servidor MCP `lampworks` em `~/.hermes/config.yaml` e copia 14 skills (os agentes do
+   estúdio) para `~/.hermes/skills/lampworks/`:
+
+   | Agente | Skill |
+   |---|---|
+   | Research Agent | `cacar-ideias` (pesquisa web + `registrar_pesquisa` + `relatorio_viral`) |
+   | Script Agent | `roteirista` |
+   | Creative Director | `produzir-video` (coordena os outros) |
+   | Style Learner | `aprender-estilo`, `criar-molde` |
+   | Storyboard Agent | `storyboard` |
+   | 2D Animation Agent | `animacao-2d` |
+   | 3D Artist Agent | `artista-3d` |
+   | Motion Graphics Agent | `motion-graphics` |
+   | Audio Director | `diretor-de-audio` |
+   | Video Editor Agent | `editor-de-video` |
+   | Quality Control Agent | `controle-de-qualidade` |
+   | Publishing Agent | `agendar-fila`, `relatorio-diario` |
 3. Abra uma conversa nova no Hermes (ou `/reload mcp`).
 
 ## O que pedir

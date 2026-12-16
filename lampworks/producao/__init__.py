@@ -643,6 +643,94 @@ def corrigir_cena(pid: int, indice: int, cena_nova: "roteiro.CenaRoteiro | dict"
     return obter(pid)
 
 
+def storyboard(molde_id: int, rot: "roteiro.Roteiro", pasta: Path, largura: int = 640) -> dict:
+    """Prévia rápida: um quadro por plano de cada cena, sem voz nem render. Para revisar antes de produzir."""
+    from PIL import ImageDraw
+
+    m = moldes.obter(molde_id)
+    if m is None:
+        raise ValueError("Molde não encontrado.")
+    dados = moldes.dados_de(m)
+    w, h = (largura, largura * 9 // 16) if dados.formato == "longo" else (largura * 9 // 16, largura)
+    pasta.mkdir(parents=True, exist_ok=True)
+    quadros = []
+    for k, c in enumerate(rot.cenas):
+        if c.arte is None or not c.arte.camadas:
+            quadros.append({"cena": k + 1, "plano": 1, "arquivo": None,
+                            "nota": "sem camadas 2D (cena 3D ou imagem): a prévia sai na produção"})
+            continue
+        prontas = motor2d.preparar(c.arte.camadas, w, h)
+        planos = c.arte.planos or [None]
+        dur = max(2.0, c.duracao_s)
+        for j, pl in enumerate(planos):
+            if pl is None:
+                t = min(dur * 0.6, max([cam.atraso_s for cam in c.arte.camadas] + [0]) + 1.6)
+            else:
+                total = sum(x.peso for x in c.arte.planos)
+                ini = sum(x.peso for x in c.arte.planos[:j]) / total * dur
+                t = ini + pl.peso / total * dur * 0.6
+            img = motor2d.compor_quadro(prontas, t, dur, c.arte.camera, w, h, None, c.arte.planos)
+            arq = pasta / f"sb_{k:02d}_{j}.jpg"
+            img.save(arq, quality=85)
+            quadros.append({"cena": k + 1, "plano": j + 1, "arquivo": str(arq), "segundo": round(t, 2),
+                            "enquadramento": pl.enquadramento if pl else "câmera da cena",
+                            "narracao": c.narracao})
+    feitos = [q for q in quadros if q["arquivo"]]
+    folha = None
+    if feitos:
+        colunas = 4
+        linhas = (len(feitos) + colunas - 1) // colunas
+        folha_img = Image.new("RGB", (w * colunas, (h + 28) * linhas), (8, 8, 8))
+        d = ImageDraw.Draw(folha_img)
+        for i, q in enumerate(feitos):
+            x, y = (i % colunas) * w, (i // colunas) * (h + 28)
+            folha_img.paste(Image.open(q["arquivo"]), (x, y))
+            d.text((x + 6, y + h + 6), f"cena {q['cena']} / plano {q['plano']} ({q['enquadramento']})", fill=(230, 230, 230))
+        folha = pasta / "storyboard.jpg"
+        folha_img.save(folha, quality=85)
+    return {"quadros": quadros, "folha": str(folha) if folha else None}
+
+
+def revisar_cena(pid: int, indice: int, decisao: str, nota: str = "") -> dict:
+    """Aprovação da cena pela pessoa ou pelo diretor. Rejeitada com nota vira pedido de alteração."""
+    if decisao not in ("aprovada", "rejeitada"):
+        raise ValueError("Decisão precisa ser 'aprovada' ou 'rejeitada'.")
+    p = obter(pid)
+    if p is None:
+        raise ValueError("Produção não encontrada.")
+    relatorio.cena(Path(p.pasta), indice - 1, revisao={"decisao": decisao, "nota": nota[:500],
+                                                       "quando": relatorio._agora()})
+    return {"video_id": pid, "cena": indice, "decisao": decisao, "nota": nota}
+
+
+def pedidos_de_alteracao() -> list[dict]:
+    """Cenas rejeitadas (com a nota de quem rejeitou) em todas as produções: trabalho para o Hermes."""
+    saida = []
+    for p in listar(200):
+        if not p.pasta or not (Path(p.pasta) / "relatorio.json").exists():
+            continue
+        for k, c in relatorio.ler(Path(p.pasta))["cenas"].items():
+            r = c.get("revisao") or {}
+            if r.get("decisao") == "rejeitada":
+                saida.append({"video_id": p.id, "titulo": p.titulo, "cena": int(k) + 1, "nota": r.get("nota", ""),
+                              "quando": r.get("quando")})
+    return saida
+
+
+def avaliar(pid: int, nota: int, aprovado: bool, problemas: list[str], evidencias: list[str]) -> dict:
+    """Registra a avaliação do diretor (Claude) depois de olhar os quadros reais do vídeo."""
+    p = obter(pid)
+    if p is None:
+        raise ValueError("Produção não encontrada.")
+    if not 0 <= nota <= 10:
+        raise ValueError("Nota de 0 a 10.")
+    av = {"nota": nota, "aprovado": aprovado, "problemas": problemas[:30], "evidencias": evidencias[:30],
+          "quando": relatorio._agora()}
+    rel = relatorio.ler(Path(p.pasta))
+    relatorio.geral(Path(p.pasta), avaliacoes=(rel.get("avaliacoes") or []) + [av])
+    return av
+
+
 def inspecionar(pid: int) -> dict:
     """Tudo o que o Production Inspector mostra: plano, relatório e checagem (só o que aconteceu de fato)."""
     p = obter(pid)
@@ -671,7 +759,9 @@ def inspecionar(pid: int) -> dict:
             "etapas": rel["etapas"], "erros": rel["erros"], "rodadas": rel.get("rodadas", 0),
             "correcoes": rel.get("correcoes", 0), "qualidade": rel.get("qualidade"),
             "resolucao": rel.get("resolucao"), "fps": rel.get("fps"), "plano": ler("plano.json"),
-            "trilha": ler("trilha.json"), "checagem": ler("checagem.json"), "cenas": cenas}
+            "trilha": ler("trilha.json"), "checagem": ler("checagem.json"), "cenas": cenas,
+            "perfil": rel.get("perfil"), "acabamento": rel.get("acabamento"), "codificador": rel.get("codificador"),
+            "avaliacoes": rel.get("avaliacoes") or []}
 
 
 def escolher(pid: int, titulo: int | None = None, thumb: int | None = None) -> dict:

@@ -16,7 +16,10 @@ from pathlib import Path
 
 from lampworks.config import pasta_dados
 
-SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", "criar-molde")
+SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", "criar-molde",
+          # agentes especializados do estúdio (3.1)
+          "roteirista", "aprender-estilo", "storyboard", "animacao-2d", "artista-3d", "motion-graphics",
+          "diretor-de-audio", "editor-de-video", "controle-de-qualidade")
 
 
 class ErroHermes(Exception):

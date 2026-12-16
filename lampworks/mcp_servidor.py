@@ -272,7 +272,8 @@ def criar_servidor() -> MCPServer:
     @srv.tool(description="Regras do Molde, tamanho certo (cenas e palavras), checklist de revisão e o "
                           "formato JSON do roteiro e dos metadados, para VOCÊ escrever. Com ideia_id, usa o tema e o "
                           "gancho da ideia guardada.", annotations=LEITURA)
-    def instrucoes_roteiro(molde_id: int, tema: str = "", ideia_id: int | None = None) -> dict:
+    def instrucoes_roteiro(molde_id: int, tema: str = "", ideia_id: int | None = None,
+                           estrutura_id: int | None = None) -> dict:
         from lampworks import moldes
         from lampworks.db import Ideia, sessao
         from lampworks.producao import roteiro
@@ -289,8 +290,18 @@ def criar_servidor() -> MCPServer:
             tema, gancho = tema or ideia.titulo, ideia.gancho
         if not tema:
             return {"erro": "Informe o tema ou ideia_id."}
-        return {"molde_id": molde_id, "ideia_id": ideia_id, **roteiro.instrucoes(moldes.dados_de(m), tema, gancho),
-                "depois": "Envie com produzir_com_roteiro(molde_id, roteiro, metadados, ideia_id)."}
+        dados = moldes.dados_de(m)
+        inst = roteiro.instrucoes(dados, tema, gancho)
+        eid = estrutura_id or dados.producao.estrutura_id
+        if eid:
+            from lampworks import estruturas
+
+            e = estruturas.obter(eid)
+            if e is None:
+                return {"erro": "Estrutura narrativa não encontrada."}
+            inst["estrutura_narrativa"] = estruturas.como_regras(e, dados.duracao_alvo_s)
+        return {"molde_id": molde_id, "ideia_id": ideia_id, **inst,
+                "depois": "Revise com storyboard_previa e planejar_video; envie com produzir_com_roteiro."}
 
     @srv.tool(description="Produz um vídeo com o roteiro (e os metadados) que VOCÊ escreveu, no formato de "
                           "instrucoes_roteiro. O LampWorks faz voz, imagens, edição, legenda, render, thumbnail e "
@@ -396,6 +407,162 @@ def criar_servidor() -> MCPServer:
         return {"motor_2d_svg": svg, "motor_3d_blender": motor3d.disponivel(),
                 "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS),
                 "vozes": ["edge", "piper"]}
+
+    # ---------- Storyboard, revisão e avaliação ----------
+
+    @srv.tool(description="Storyboard: desenha um quadro de cada plano de cada cena (sem voz nem render) e monta uma "
+                          "folha. OLHE a folha antes de produzir. Não cria vídeo.", annotations=LEITURA)
+    def storyboard_previa(molde_id: int, roteiro: dict) -> dict:
+        import tempfile
+
+        from pydantic import ValidationError
+
+        from lampworks import producao
+        from lampworks.config import pasta_dados
+        from lampworks.producao import roteiro as mod_roteiro
+
+        try:
+            rot = mod_roteiro.Roteiro.model_validate(roteiro)
+            pasta = Path(tempfile.mkdtemp(prefix="storyboard-", dir=pasta_dados() / "cache"))
+            return producao.storyboard(molde_id, rot, pasta)
+        except ValidationError as e:
+            return {"erro": "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:6])}
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Tira quadros espalhados do vídeo PRONTO e monta uma folha de contato. Use para avaliar o "
+                          "resultado de verdade (abra a imagem) antes de dizer que ficou bom.", annotations=LEITURA)
+    def amostrar_quadros(video_id: int, quantidade: int = 12) -> dict:
+        from lampworks import producao
+        from lampworks.producao import checagem
+
+        p = producao.obter(video_id)
+        if p is None or not (Path(p.pasta) / "video.mp4").exists():
+            return {"erro": "Vídeo não encontrado ou ainda sem arquivo final."}
+        return checagem.amostrar_quadros(Path(p.pasta) / "video.mp4", Path(p.pasta) / "amostras",
+                                         max(4, min(36, quantidade)))
+
+    @srv.tool(description="Registra a SUA avaliação do vídeo (nota 0-10, aprovado, problemas e evidências: segundos ou "
+                          "quadros que você olhou). Se reprovar, corrija as cenas com corrigir_cena.", annotations=ESCRITA)
+    def avaliar_video(video_id: int, nota: int, aprovado: bool, problemas: list[str] | None = None,
+                      evidencias: list[str] | None = None) -> dict:
+        from lampworks import producao
+
+        try:
+            return producao.avaliar(video_id, nota, aprovado, problemas or [], evidencias or [])
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Aprova ou rejeita uma cena (cena começa em 1). Rejeitada com nota vira pedido de alteração.",
+              annotations=ESCRITA)
+    def revisar_cena(video_id: int, cena: int, decisao: str, nota: str = "") -> dict:
+        from lampworks import producao
+
+        try:
+            return producao.revisar_cena(video_id, cena, decisao, nota)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Cenas rejeitadas pela pessoa no Estúdio, com a nota dela: corrija cada uma com corrigir_cena.",
+              annotations=LEITURA)
+    def pedidos_de_alteracao() -> list[dict]:
+        from lampworks import producao
+
+        return producao.pedidos_de_alteracao()
+
+    # ---------- Estilos e estruturas ----------
+
+    @srv.tool(description="Versões de um Molde (cada mudança vira uma versão).", annotations=LEITURA)
+    def versoes_molde(molde_id: int) -> list[dict]:
+        from lampworks import moldes
+
+        return [{"versao": v.versao, "motivo": v.motivo, "quando": v.criada_em.isoformat()} for v in moldes.versoes(molde_id)]
+
+    @srv.tool(description="Volta um Molde para uma versão anterior (a atual continua guardada).", annotations=ESCRITA)
+    def restaurar_versao_molde(molde_id: int, versao: int) -> dict:
+        from lampworks import moldes
+
+        try:
+            m = moldes.restaurar_versao(molde_id, versao)
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"molde_id": m.id, "versao_atual": moldes.versoes(m.id)[0].versao}
+
+    @srv.tool(description="Cria um Molde novo com o CONTEÚDO de um (nicho, idioma, roteiro, postagem) e o ESTILO de "
+                          "outro (edição, cores, legenda, trilha, acabamento, voz).", annotations=ESCRITA)
+    def combinar_moldes(base_id: int, estilo_de_id: int, nome_canal: str = "") -> dict:
+        from lampworks import moldes
+
+        try:
+            m = moldes.combinar(base_id, estilo_de_id, nome_canal or None)
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"molde_id": m.id, "nome": m.nome}
+
+    @srv.tool(description="Transcreve um vídeo de referência COM tempos e sugere as batidas da estrutura narrativa "
+                          "(gancho, contexto, virada, revelação, fechamento). Confira e salve com salvar_estrutura. "
+                          "Use analise_id de analisar_video_referencia ou o caminho de um vídeo.", annotations=LEITURA)
+    async def estrutura_de_referencia(analise_id: int | None = None, caminho: str = "") -> dict:
+        from lampworks import estruturas, referencia
+
+        if analise_id is not None:
+            a = referencia.obter(analise_id)
+            if a is None:
+                return {"erro": "Análise não encontrada."}
+            arquivo = Path(a.arquivo)
+        else:
+            arquivo = Path(caminho).expanduser()
+        if not arquivo.is_file():
+            return {"erro": "Vídeo não encontrado."}
+        try:
+            t = await anyio.to_thread.run_sync(estruturas.transcrever_com_tempos, arquivo)
+        except Exception as e:  # modelo não baixou, áudio estranho
+            return {"erro": f"Não deu para transcrever: {type(e).__name__}: {e}"}
+        return {**t, "batidas_sugeridas": estruturas.sugerir_batidas(t["trechos"], t["duracao"]),
+                "depois": "Ajuste as batidas (nome, inicio_pct, fim_pct, objetivo, tecnica) e chame salvar_estrutura."}
+
+    @srv.tool(description="Salva uma estrutura narrativa aprendida (batidas de 0% a 100%) para reutilizar em roteiros "
+                          "originais (instrucoes_roteiro com estrutura_id ou Molde.producao.estrutura_id).",
+              annotations=ESCRITA)
+    def salvar_estrutura(nome: str, batidas: list[dict], descricao: str = "", fontes: list[str] | None = None) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import estruturas
+
+        try:
+            e = estruturas.salvar(nome, batidas, descricao, fontes)
+        except (ValidationError, ValueError) as e:
+            return {"erro": str(e)}
+        return estruturas.para_dict(e)
+
+    @srv.tool(description="Estruturas narrativas salvas.", annotations=LEITURA)
+    def listar_estruturas() -> list[dict]:
+        from lampworks import estruturas
+
+        return estruturas.listar()
+
+    # ---------- Pesquisa sem a YouTube Data API ----------
+
+    @srv.tool(description="Registra vídeos que VOCÊ achou pesquisando na web (título, url, canal, views, data, "
+                          "duração, mediana de views do canal se souber). O LampWorks tira duplicados, guarda o "
+                          "histórico e calcula o multiplicador (views / mediana do canal). Não usa a API do YouTube. "
+                          "fonte: onde você pegou os números (ex.: 'busca web 2026-12-16').", annotations=ESCRITA)
+    def registrar_pesquisa(nicho: str, videos: list[dict], fonte: str, idioma: str = "pt") -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import pesquisa
+
+        try:
+            return pesquisa.registrar(nicho, videos, fonte, idioma)
+        except (ValidationError, ValueError) as e:
+            return {"erro": str(e)[:600]}
+
+    @srv.tool(description="Relatório viral do nicho: outliers (multiplicador >= 3), evidências (views, mediana, idade, "
+                          "views por hora, fonte), padrões de título e as limitações dos dados.", annotations=LEITURA)
+    def relatorio_viral(nicho: str, idioma: str = "pt", limite: int = 20) -> dict:
+        from lampworks import pesquisa
+
+        return pesquisa.relatorio_viral(nicho, idioma, limite)
 
     @srv.tool(description="Mostra a fila de produção (os vídeos mais recentes primeiro).", annotations=LEITURA)
     def listar_fila_producao(limite: int = 30) -> dict:

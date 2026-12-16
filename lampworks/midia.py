@@ -53,6 +53,18 @@ def rodar(args: list[str], tempo_limite: int = 600) -> subprocess.CompletedProce
     return proc
 
 
+def ffmpeg_bytes(*args: str, tempo_limite: int = 120) -> bytes:
+    """Roda o FFmpeg e devolve a saída binária (ex.: um quadro em PNG pelo pipe)."""
+    try:
+        proc = subprocess.run([_binario("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", *args],
+                              capture_output=True, timeout=tempo_limite)
+    except subprocess.TimeoutExpired as e:
+        raise ErroMidia("O FFmpeg demorou demais.") from e
+    if proc.returncode != 0 or not proc.stdout:
+        raise ErroMidia(f"O FFmpeg falhou: {proc.stderr.decode(errors='replace')[-300:]}")
+    return proc.stdout
+
+
 def ffmpeg(*args: str, tempo_limite: int = 600) -> subprocess.CompletedProcess:
     return rodar([_binario("ffmpeg"), "-hide_banner", "-nostdin", "-y", *args], tempo_limite)
 

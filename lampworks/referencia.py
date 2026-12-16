@@ -76,6 +76,83 @@ def tirar_quadros(caminho: Path, cenas: list[tuple[float, float]], destino: Path
     return quadros
 
 
+def _quadro_cinza(caminho: Path, t: float, largura: int = 192):
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    proc = midia.ffmpeg_bytes("-ss", f"{max(0.0, t):.2f}", "-i", str(caminho), "-frames:v", "1", "-vf",
+                              f"scale={largura}:-2", "-f", "image2pipe", "-vcodec", "png", "-")
+    img = Image.open(io.BytesIO(proc)).convert("RGB")
+    return np.asarray(img, dtype=np.float32)
+
+
+def _deslocamento(a, b) -> tuple[float, float]:
+    """Deslocamento (dx, dy) entre dois quadros por correlação de fase."""
+    import numpy as np
+
+    ga, gb = a.mean(axis=2), b.mean(axis=2)
+    fa, fb = np.fft.fft2(ga - ga.mean()), np.fft.fft2(gb - gb.mean())
+    r = fa * np.conj(fb)
+    r /= np.abs(r) + 1e-9
+    c = np.abs(np.fft.ifft2(r))
+    y, x = np.unravel_index(np.argmax(c), c.shape)
+    if y > c.shape[0] // 2:
+        y -= c.shape[0]
+    if x > c.shape[1] // 2:
+        x -= c.shape[1]
+    return float(x), float(y)
+
+
+def linguagem_visual(caminho: Path, cenas: list[tuple[float, float]]) -> dict:
+    """Câmera, transições, luz e cor do vídeo de referência, medidos nos quadros."""
+    import numpy as np
+
+    amostra = cenas[:: max(1, len(cenas) // 14)][:14]
+    movs = {"parada": 0, "pan": 0, "zoom ou movimento interno": 0}
+    brilhos, contrastes, temps, vinhetas = [], [], [], []
+    for ini, fim in amostra:
+        d = fim - ini
+        if d < 0.5:
+            continue
+        a, b = _quadro_cinza(caminho, ini + d * 0.2), _quadro_cinza(caminho, ini + d * 0.8)
+        dx, dy = _deslocamento(a, b)
+        dif = float(np.abs(a - b).mean())
+        if abs(dx) + abs(dy) >= 2:
+            movs["pan"] += 1
+        elif dif > 4:
+            movs["zoom ou movimento interno"] += 1
+        else:
+            movs["parada"] += 1
+        cinza = a.mean(axis=2)
+        brilhos.append(float(cinza.mean()))
+        contrastes.append(float(cinza.std()))
+        temps.append(float(a[..., 0].mean() - a[..., 2].mean()))
+        h, w = cinza.shape
+        centro = cinza[h // 4: 3 * h // 4, w // 4: 3 * w // 4].mean()
+        cantos = np.mean([cinza[: h // 6, : w // 6].mean(), cinza[: h // 6, -w // 6:].mean(),
+                          cinza[-h // 6:, : w // 6].mean(), cinza[-h // 6:, -w // 6:].mean()])
+        vinhetas.append(float(cantos / max(1.0, centro)))
+    fades = 0
+    cortes = [fim for _, fim in cenas[:-1]][:20]
+    for t in cortes:
+        meio = _quadro_cinza(caminho, t, 96).mean()
+        vizinhos = (_quadro_cinza(caminho, t - 0.4, 96).mean() + _quadro_cinza(caminho, t + 0.4, 96).mean()) / 2
+        if meio < vizinhos * 0.45:
+            fades += 1
+    camera = max(movs, key=movs.get) if any(movs.values()) else "parada"
+    return {
+        "camera_predominante": camera, "camera_contagem": movs,
+        "transicoes": "fade para preto" if cortes and fades > len(cortes) / 2 else "corte seco",
+        "fades_para_preto": fades, "cortes_medidos": len(cortes),
+        "brilho": round(float(np.mean(brilhos)) if brilhos else 0, 1),
+        "contraste": round(float(np.mean(contrastes)) if contrastes else 0, 1),
+        "temperatura": round(float(np.mean(temps)) if temps else 0, 1),
+        "vinheta": bool(vinhetas and np.mean(vinhetas) < 0.75),
+    }
+
+
 def cores_dos_quadros(quadros: list[Path], quantidade: int = 4) -> tuple[list[str], float]:
     """Paleta dominante e saturação média (0 a 1) dos quadros."""
     from PIL import Image
@@ -220,6 +297,10 @@ def analisar(caminho: Path, pasta_quadros: Path,
         "palavras_por_minuto": round(palavras / (duracao / 60)) if palavras else None,
         "idioma_detectado": transcricao["idioma"], "saturacao_media": saturacao,
     }
+    try:
+        metricas["linguagem"] = linguagem_visual(caminho, cenas)
+    except midia.ErroMidia as e:
+        avisos.append(f"Não deu para medir câmera e cor: {e}")
 
     avisar(ETAPAS[5])
     custo = 0.0
@@ -282,6 +363,19 @@ def montar(metricas: dict, sug: SugestaoIA, paleta: list[str],
         # Texto de thumbnail precisa de contraste: amarelo e branco, não a paleta do vídeo.
         thumbnail=moldes.RegrasThumb(elemento=sug.thumb_elemento),
     )
+    lg = metricas.get("linguagem") or {}
+    sat = metricas.get("saturacao_media", 0.5)
+    temp = lg.get("temperatura", 0)
+    look = ("preto_e_branco" if sat < 0.06 else "sepia" if sat < 0.14 and temp > 12 else
+            "alto_contraste" if lg.get("contraste", 0) > 72 else "quente" if temp > 18 else
+            "frio" if temp < -14 else "noturno" if lg.get("brilho", 128) < 55 else "neutro")
+    texto = (f"Câmera {lg.get('camera_predominante', 'parada')}; transições: {lg.get('transicoes', 'corte seco')}; "
+             f"cenas de {media:.1f} s em média ({metricas['cortes_por_minuto']} cortes/min); luz "
+             f"{'escura' if lg.get('brilho', 128) < 80 else 'clara' if lg.get('brilho', 128) > 170 else 'média'}, "
+             f"contraste {lg.get('contraste', 0):.0f}, cor {look.replace('_', ' ')}"
+             f"{', com vinheta' if lg.get('vinheta') else ''}. Paleta: {', '.join(paleta_final)}.")
+    molde.producao = moldes.Producao(look=look, vinheta=bool(lg.get("vinheta")), ritmo_cena_s=round(media, 1),
+                                     linguagem_visual=texto[:1500])
     return molde, estilo
 
 

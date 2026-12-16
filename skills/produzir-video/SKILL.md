@@ -1,7 +1,7 @@
 ---
 name: produzir-video
-description: Escreve o roteiro, os metadados e a ARTE de cada cena (camadas SVG animadas e cenas 3D) e manda o LampWorks produzir o vídeo completo. Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
-version: 3.0.0
+description: Creative Director. Coordena os agentes do estúdio e escreve o roteiro, os metadados e a ARTE de cada cena (camadas SVG animadas e cenas 3D) e manda o LampWorks produzir o vídeo completo. Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
+version: 3.1.0
 metadata:
   hermes:
     tags: [youtube, lampworks, video, animacao, 3d]
@@ -30,12 +30,15 @@ faz a voz, a trilha original, os efeitos sonoros, as legendas, a edição e a ch
    - use `tecnica: "3d"` ou `"hibrida"` com `cena_3d` em 1 ou 2 cenas que ganham com 3D
      (engrenagens, máquinas, objetos girando). Confira `arte.3d.disponivel` antes.
 5. Escreva os metadados (3 títulos, descrição, tags, hashtags, texto_thumb).
-6. `planejar_video(molde_id, roteiro)`: corrija tudo o que aparecer em `problemas`.
+6. Use os agentes: roteirista (texto), storyboard (planos), animacao-2d (personagens e cenários),
+   motion-graphics (números, mapas, datas), artista-3d (máquinas e lugares em 3D), diretor-de-audio.
+   `storyboard_previa(molde_id, roteiro)` e olhe a folha; `planejar_video(molde_id, roteiro)` até `valido`.
 7. `produzir_com_roteiro(molde_id, roteiro, metadados, ideia_id)`.
 8. Acompanhe com `relatorio_producao(id)` a cada 1 ou 2 minutos até `estado: concluída`.
 9. Se `com falhas`: leia `checagem` e as `cenas` reprovadas e mande só a cena corrigida com
    `corrigir_cena(video_id, cena, {"arte": {...}})`. Não refaça o vídeo inteiro.
-10. Informe: título, duração, caminho do arquivo e as técnicas usadas (do relatório, sem inventar).
+10. Chame a skill controle-de-qualidade: `amostrar_quadros`, olhe, `avaliar_video`.
+11. Informe: título, duração, caminho do arquivo e as técnicas usadas (do relatório, sem inventar).
 
 ## Regras
 - Nunca copie personagens, logos ou imagens de terceiros. Desenhe tudo original.

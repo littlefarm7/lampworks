@@ -347,15 +347,33 @@ def guia_arte(molde: MoldeDados) -> dict:
                     "Anton, Montserrat, Poppins, Archivo Black, Abril Fatface, Patrick Hand, Old Standard TT, "
                     "Press Start 2P, Share Tech Mono, VT323, Rye, Audiowide."),
         "area_da_legenda": ("A legenda fica no " + molde.legenda.posicao + "; não ponha texto importante ali."),
+        "primitivas": {
+            "como": ("Além do SVG fixo, uma camada pode ser {tipo: <primitiva>, dados: {...}}: o LampWorks desenha "
+                     "quadro a quadro. Use para ação de verdade: personagem andando, falando, apontando; gráfico que "
+                     "cresce; número que conta; texto que entra palavra a palavra; rota sendo traçada; partículas."),
+            "tipos": {nome: sorted(esq.get("properties", {}).keys())
+                      for nome, esq in __import__("lampworks.producao.primitivas", fromlist=["x"]).esquemas().items()},
+            "personagem": "acao: parado, andar, correr, acenar, apontar, falar, pensar, comemorar, assustado, trabalhar; "
+                          "expressao: neutro, feliz, triste, surpreso, bravo, pensativo; andar_ate faz andar pela cena.",
+            "particulas": "fumaca, poeira, chuva, neve, faiscas, brasas, bolhas, vapor",
+        },
+        "planos": ("arte.planos divide a cena em planos com corte seco: enquadramento geral, medio, close ou detalhe, "
+                   "foco [x, y], movimento (aproximar, afastar, pan, subir, descer) e inclinação. Use 2 ou 3 planos em "
+                   "cenas com mais de 6 s para o ritmo não cair."),
+        "som": ("arte.ambiente (vento, chuva, fabrica, noite, oceano, cidade, fogo, caverna) toca embaixo da cena; "
+                "arte.intensidade (0 a 1) guia a trilha: suba até o clímax e desça no fechamento."),
         "entradas": list(ENTRADAS), "movimentos": list(MOVIMENTOS), "cameras": list(CAMERAS),
         "efeitos_sonoros": list(EFEITOS),
         "estilo": (f"Molde: estilo de edição '{molde.estilo_edicao}', paleta {', '.join(molde.paleta) or 'livre'}. "
                    "Mantenha o mesmo traço e as mesmas cores em todas as cenas do vídeo."),
         "3d": {"disponivel": motor3d.disponivel()["disponivel"],
-               "como": ("tecnica '3d' (só 3D) ou 'hibrida' (3D no fundo + camadas SVG por cima) com cena_3d: "
-                        "objetos (cubo, esfera, cilindro, cone, toro, plano, engrenagem, texto) com posição, "
-                        "rotação, escala, cor, metal, girar_eixo/girar_voltas e mover_ate; câmera, órbita e luz. "
-                        "Use em 1 ou 2 cenas: renderizar 3D na CPU leva alguns minutos.")},
+               "como": ("tecnica '3d' (só 3D) ou 'hibrida' (3D no fundo + camadas por cima) com cena_3d: "
+                        "ambiente pronto (fabrica, laboratorio, cidade, deserto, estudio), objetos (cubo, esfera, "
+                        "cilindro, cone, toro, plano, engrenagem, texto, boneco que anda, modelo de arquivo .glb/.obj), "
+                        "material (cor, metal, rugosidade, emissao, vidro), girar, mover_ate, quadros-chave, luzes, "
+                        "partículas (faiscas, brasas, poeira, fumaca), névoa, câmera em órbita ou travelling "
+                        "(camera_ate) e desfoque de fundo. Renderizar 3D na CPU leva minutos: use nas cenas que ganham "
+                        "com volume e profundidade.")},
         "exemplo": {"tecnica": "animacao_2d", "camera": "zoom_in", "camadas": [
             {"nome": "céu", "profundidade": 0,
              "svg": f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}'><rect width='{w}' height='{h}' fill='#e8dcc2'/></svg>"},

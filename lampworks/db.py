@@ -89,6 +89,8 @@ class VideoYT(SQLModel, table=True):
     duracao_s: int = 0
     multiplicador: float = Field(default=0.0, index=True)
     velocidade: float = 0.0  # views por hora
+    url: str = ""
+    fonte: str = "youtube_api"
     atualizado_em: datetime = Field(default_factory=agora)
 
 
@@ -99,6 +101,7 @@ class Busca(SQLModel, table=True):
     nicho: str = Field(index=True)  # normalizado (minúsculas, sem espaços extras)
     idioma: str = "pt"
     canal_ids: str = "[]"  # JSON
+    fonte: str = "youtube_api"  # youtube_api ou a fonte informada pelo agente (pesquisa web)
     criada_em: datetime = Field(default_factory=agora)
 
 
@@ -225,6 +228,28 @@ class ReceitaManual(SQLModel, table=True):
     valor_brl: float = 0.0
     dia: date = Field(index=True)
     criado_em: datetime = Field(default_factory=agora)
+
+
+class MoldeVersao(SQLModel, table=True):
+    """Cada mudança de Molde vira uma versão (dá para ver e voltar)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    molde_id: int = Field(index=True)
+    versao: int
+    dados: str  # JSON completo do Molde
+    motivo: str = ""
+    criada_em: datetime = Field(default_factory=agora)
+
+
+class EstruturaNarrativa(SQLModel, table=True):
+    """Estrutura de roteiro aprendida de vídeos (gancho, contexto, virada, revelação...)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nome: str
+    descricao: str = ""
+    batidas: str  # JSON: [{nome, inicio_pct, fim_pct, objetivo, tecnica}]
+    fontes: str = "[]"  # JSON: de onde foi aprendida (análises, vídeos)
+    criada_em: datetime = Field(default_factory=agora)
 
 
 def como_utc(dt: datetime) -> datetime:

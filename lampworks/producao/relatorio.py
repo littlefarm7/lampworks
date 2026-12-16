@@ -13,6 +13,12 @@ from pathlib import Path
 
 _trava = threading.Lock()
 
+# Quem responde por cada etapa (os agentes do Hermes; o LampWorks executa)
+AGENTES = {"Roteiro": "Script Agent", "Revisão": "Script Agent", "Direção": "Creative Director / Storyboard Agent",
+           "Voz": "Audio Director", "Tempos": "Audio Director", "Visuais": "2D Animation / 3D Artist Agent",
+           "Montagem": "Motion Graphics / Video Editor Agent", "Render": "Video Editor Agent",
+           "Thumbnail": "Publishing Agent", "Metadados": "Publishing Agent", "Checagem": "Quality Control Agent"}
+
 
 def _arq(pasta: Path) -> Path:
     return Path(pasta) / "relatorio.json"
@@ -67,7 +73,8 @@ class Etapa:
         return self.marcar_gerados and self.gerados == 0
 
     def __exit__(self, tipo, erro, _tb):
-        registro = {"etapa": self.nome, "ferramenta": self.ferramenta, "quando": _agora(),
+        registro = {"etapa": self.nome, "agente": AGENTES.get(self.nome, ""), "ferramenta": self.ferramenta,
+                    "quando": _agora(),
                     "segundos": round(time.monotonic() - self.inicio, 2),
                     "status": "erro" if erro else ("reaproveitada" if self.reaproveitada or self._nada_novo() else "ok"),
                     "detalhe": (str(erro)[:500] if erro else self.detalhe), "arquivos": self.arquivos[:50]}

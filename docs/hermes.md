@@ -1,16 +1,16 @@
-# LampWorks + Hermes Agent (modo agente)
+# LampWorks + Hermes Agent
 
-No modo agente (o padrão), o **Hermes é o agente**: com o modelo que você já ligou nele (ex.: Claude Opus),
+O **Hermes é o agente**: com o modelo que você já ligou nele (o Claude),
 ele escolhe nichos, escreve ângulos, roteiros, títulos e descrições, olha vídeos de referência e decide quando
 postar. O **LampWorks é a ferramenta**: busca no YouTube, faz voz, imagens, edição, legenda, render, thumbnail,
-agenda e mostra o painel. O LampWorks **não chama nenhuma API de IA paga** nesse modo.
+agenda e mostra os resultados. O LampWorks **não tem IA paga**: não pede chave de IA nem gasta crédito de API.
 
 | Tarefa | Quem faz |
 |---|---|
 | Escolher nicho, criar ângulos, escrever roteiro e metadados | Hermes (modelo dele) |
 | Olhar quadros de um vídeo de referência e montar o Molde | Hermes, com as medições do LampWorks |
-| Buscar vídeos virais, cota e cache | LampWorks (API grátis do YouTube) |
-| Voz, imagens, edição, legendas, render, thumbnail, checagem | LampWorks (Edge TTS, Pexels, FFmpeg) |
+| Buscar vídeos virais, cota e cache | LampWorks (API grátis do YouTube, com o login do canal) |
+| Voz, imagens, edição, legendas, render, thumbnail, checagem | LampWorks (Edge TTS ou Piper, fotos grátis ou cenas desenhadas, FFmpeg) |
 | Agendar no YouTube, painel | LampWorks |
 | Rotina diária | Tarefa agendada do Hermes |
 
@@ -20,17 +20,18 @@ e o LampWorks usa no lugar das fotos.
 
 ## Instalar
 
-1. Instale o Hermes Agent e ligue o modelo dele.
-2. Registre o LampWorks no Hermes:
+1. Instale o Hermes Agent e escolha o Claude como modelo.
+2. No LampWorks, abra **Hermes** no menu e clique em **Ligar o Hermes**. Ou, no terminal:
    ```bash
    lampworks hermes instalar
    ```
    Isso registra o servidor MCP `lampworks` em `~/.hermes/config.yaml` e copia 5 skills para
    `~/.hermes/skills/lampworks/`: `cacar-ideias`, `produzir-video`, `agendar-fila`, `relatorio-diario`, `criar-molde`.
-   No app instalado (.exe, .dmg, AppImage), use o botão **Instalar no Hermes** em **Skills & MCP**.
 3. Abra uma conversa nova no Hermes (ou `/reload mcp`).
 
 ## O que pedir
+
+A tela **Hermes** do app tem esses pedidos com botão de copiar, já com o nome do seu canal.
 
 - "Cria um canal de curiosidades sobre animais, Shorts, postando às 18h."
 - "Aprende o estilo deste vídeo: /home/eu/Vídeos/referencia.mp4 e cria o Molde do canal Mundo Animal."

@@ -15,8 +15,8 @@ metadata:
 
 ## Procedimento
 1. `listar_fila_producao`: vídeos com `status: pronto`. Confira em `listar_publicacoes` quais já estão na fila.
-2. `listar_canais`: o canal ligado ao Molde do vídeo. Sem canal, peça à pessoa para conectar em
-   Upload no app (o login do Google é só no navegador, nunca no chat).
+2. `listar_canais`: o canal ligado ao Molde do vídeo. Sem canal, peça à pessoa para vincular em
+   Canais > Vincular canal no app (o login do Google é só no navegador, nunca no chat).
 3. `agendar_video(video_id)`: sem `quando`, vai para o próximo horário livre do Molde.
    - A primeira resposta traz `precisa_confirmar` com título, canal e data.
    - Em conversa: mostre e confirme (`confirmado=true`) só com o "sim" da pessoa.

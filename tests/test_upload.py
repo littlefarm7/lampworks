@@ -126,7 +126,7 @@ def test_agendar_exige_video_aprovado_e_canal():
     m = molde()
     with pytest.raises(upload.ErroUpload, match="checagem"):
         upload.agendar(video_pronto(m.id, ok=False).id)
-    with pytest.raises(upload.ErroUpload, match="Conecte"):
+    with pytest.raises(upload.ErroUpload, match="Vincule o canal"):
         upload.agendar(video_pronto(m.id).id)
     canal(m.id)
     with pytest.raises(upload.ErroUpload, match="20 minutos"):

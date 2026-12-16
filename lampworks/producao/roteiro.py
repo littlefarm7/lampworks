@@ -28,7 +28,7 @@ EFEITOS = ("whoosh", "impacto", "clique", "mecanico", "sino", "vapor", "subida",
 
 
 TIPOS_CAMADA = ("svg", "personagem", "grafico_barras", "grafico_linha", "contador", "texto_cinetico", "mapa_rota",
-                "linha_do_tempo", "hud", "particulas")
+                "linha_do_tempo", "hud", "particulas", "capacidade")
 
 
 class Camada(BaseModel):
@@ -52,6 +52,12 @@ class Camada(BaseModel):
         if self.tipo == "svg":
             if len(self.svg) < 20 or "<svg" not in self.svg[:2000].lower():
                 raise ValueError("a camada precisa ser um documento SVG (<svg ...>)")
+        elif self.tipo == "capacidade":
+            slug = self.dados.get("capacidade")
+            if not isinstance(slug, str) or not slug:
+                raise ValueError("camada 'capacidade' precisa de dados.capacidade (o slug) e dados.parametros")
+            if not isinstance(self.dados.get("parametros", {}), dict):
+                raise ValueError("dados.parametros precisa ser um objeto")
         else:
             from lampworks.producao import primitivas
 

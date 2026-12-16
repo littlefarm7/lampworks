@@ -300,6 +300,27 @@ def criar_servidor() -> MCPServer:
             if e is None:
                 return {"erro": "Estrutura narrativa não encontrada."}
             inst["estrutura_narrativa"] = estruturas.como_regras(e, dados.duracao_alvo_s)
+        if dados.producao.capacidades:
+            from lampworks import capacidades
+
+            inst["capacidades_do_estilo"] = [capacidades.para_dict(c) for c in
+                                             (capacidades.obter(x) for x in dados.producao.capacidades) if c]
+        if dados.producao.referencia_lock and dados.producao.referencia_estudo_id:
+            from lampworks import estudos
+
+            try:
+                d = estudos.detalhes(dados.producao.referencia_estudo_id)
+                inst["reference_lock"] = {
+                    "perfil_medido": estudos.perfil(dados.producao.referencia_estudo_id),
+                    "timeline": d.get("timeline_confirmada") or d.get("timeline_medida", [])[:40],
+                    "metodologia": d.get("metodologia"),
+                    "regras": ["Preserve ritmo (duração média dos planos), tipos de transição, câmera, densidade de "
+                               "elementos, hierarquia visual, cor, tipografia, relação imagem-som e técnicas de "
+                               "animação da referência.",
+                               "Conteúdo, roteiro, personagens, música e assets são ORIGINAIS: não copie a referência.",
+                               "Depois de produzir, rode comparar_com_referencia e mostre as diferenças medidas."]}
+            except ValueError:
+                inst["reference_lock"] = {"erro": "Estudo da referência não encontrado."}
         return {"molde_id": molde_id, "ideia_id": ideia_id, **inst,
                 "depois": "Revise com storyboard_previa e planejar_video; envie com produzir_com_roteiro."}
 
@@ -697,6 +718,340 @@ def criar_servidor() -> MCPServer:
         except (mod.ErroPainel, ValueError) as e:
             return {"erro": str(e)}
         return {"id": r.id, "canal_id": r.canal_id, "tipo": r.tipo, "valor_brl": r.valor_brl, "dia": r.dia.isoformat()}
+
+    # ================= 4.0: inteligência audiovisual universal =================
+
+    def _erro(e: Exception) -> dict:
+        from pydantic import ValidationError
+
+        if isinstance(e, ValidationError):
+            return {"erro": "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:6])}
+        return {"erro": str(e)}
+
+    @srv.tool(description="Frame Analysis + Audio Analysis Agents: estuda um vídeo de referência (arquivo local). "
+                          "Decompõe quadro a quadro (cortes, transições, câmera, movimento, cor, luz, texto na tela por "
+                          "OCR), analisa o áudio (BPM, batidas, pausas, efeitos prováveis, tensão, sincronia com os "
+                          "cortes) e transcreve a fala. Devolve a timeline MEDIDA e poucos quadros escolhidos para VOCÊ "
+                          "olhar. Pode levar minutos.", annotations=ESCRITA)
+    async def estudar_referencia(caminho: str, titulo: str = "", origem: str = "", nicho: str = "") -> dict:
+        from lampworks import estudos
+
+        try:
+            eid = await anyio.to_thread.run_sync(lambda: estudos.iniciar(Path(caminho), titulo, origem, nicho,
+                                                                          em_segundo_plano=False))
+            return {**estudos.detalhes(eid), "depois": "Olhe a folha_quadros e os quadros; confirme a timeline com "
+                    "registrar_timeline e escreva a metodologia com registrar_metodologia."}
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Mostra um estudo: resumo visual e de áudio, timeline medida e confirmada, quadros, "
+                          "metodologia, o que nasceu dele e o progresso real nas 10 etapas do Lab. completo=true traz "
+                          "todos os planos e a fala.", annotations=LEITURA)
+    def ver_estudo(estudo_id: int, completo: bool = False) -> dict:
+        from lampworks import estudos
+
+        try:
+            return estudos.detalhes(estudo_id, completo)
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Lista os estudos de referência.", annotations=LEITURA)
+    def listar_estudos() -> list[dict]:
+        from lampworks import estudos
+
+        return [{"id": e.id, "titulo": e.titulo, "nicho": e.nicho, "status": e.status, "molde_id": e.molde_id,
+                 "producao_id": e.producao_id} for e in estudos.listar()]
+
+    @srv.tool(description="Grava a timeline CONFIRMADA por você depois de olhar os quadros: [{inicio_s, fim_s, "
+                          "elemento, tecnica, evidencia, confianca(alta|media|baixa)}]. Não invente o que não viu.",
+              annotations=ESCRITA)
+    def registrar_timeline(estudo_id: int, segmentos: list[dict]) -> dict:
+        from lampworks import estudos
+
+        try:
+            return estudos.registrar_timeline(estudo_id, segmentos)
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Reverse Engineering Agent: grava a metodologia reconstruída {resumo, tecnicas: [{nome, "
+                          "onde, como_executar, capacidade, disponivel, ferramentas_pesquisadas}], narrativa, audio, "
+                          "lacunas}. Técnicas sem capacidade validada viram lacunas a desenvolver.", annotations=ESCRITA)
+    def registrar_metodologia(estudo_id: int, metodologia: dict) -> dict:
+        from lampworks import estudos
+
+        try:
+            return estudos.registrar_metodologia(estudo_id, metodologia)
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Liga ao estudo o que nasceu dele: molde_id, producao_id, skills, capacidades.",
+              annotations=ESCRITA)
+    def ligar_ao_estudo(estudo_id: int, molde_id: int | None = None, producao_id: int | None = None,
+                        skills: list[str] | None = None, capacidades: list[str] | None = None) -> dict:
+        from lampworks import estudos
+
+        try:
+            estudos.ligar(estudo_id, molde_id=molde_id, producao_id=producao_id, skills=skills, capacidades=capacidades)
+            return {"ok": True, "progresso": estudos.detalhes(estudo_id)["progresso"]}
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="O que o LampWorks sabe fazer: capacidades nativas e aprendidas, com status (pesquisando, "
+                          "experimental, validada, reprovada). Consulte ANTES de planejar uma técnica.", annotations=LEITURA)
+    def listar_capacidades(status: str = "") -> list[dict]:
+        from lampworks import capacidades
+
+        return [capacidades.para_dict(c) for c in capacidades.listar(status or None)]
+
+    @srv.tool(description="Mostra uma capacidade, com o código do plugin e os testes.", annotations=LEITURA)
+    def ver_capacidade(slug: str) -> dict:
+        from lampworks import capacidades
+
+        c = capacidades.obter(slug)
+        return capacidades.para_dict(c, codigo=True) if c else {"erro": "Capacidade não encontrada."}
+
+    @srv.tool(description="Skill Developer Agent: propõe uma capacidade nova (técnica que o LampWorks ainda não sabe). "
+                          "codigo = arquivo capacidade.py com def quadro(t, duracao, largura, altura, params) -> imagem "
+                          "RGBA do Pillow (ou def svg(...) -> SVG). Pode usar numpy, Pillow e math. Proibido: rede, "
+                          "processos, apagar arquivos. Fica 'experimental' e NÃO roda até a pessoa aprovar o código.",
+              annotations=ESCRITA)
+    def propor_capacidade(slug: str, titulo: str, categoria: str, descricao: str, codigo: str,
+                          parametros: dict | None = None, dependencias: list[str] | None = None,
+                          limitacoes: str = "", fontes: list[dict] | None = None,
+                          estudo_id: int | None = None) -> dict:
+        from lampworks import capacidades, estudos
+
+        try:
+            r = capacidades.propor({"slug": slug, "titulo": titulo, "categoria": categoria, "descricao": descricao,
+                                    "codigo": codigo, "parametros": parametros or {}, "dependencias": dependencias or [],
+                                    "limitacoes": limitacoes, "fontes": fontes or []})
+            if estudo_id:
+                estudos.ligar(estudo_id, capacidades=[slug])
+            return r
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="A PESSOA aprova o código de um plugin para ele rodar neste computador. Sem confirmado=true "
+                          "devolve o código para você MOSTRAR à pessoa; só confirme se ela disser sim. Também dá para "
+                          "aprovar na tela do Lab ou com 'lampworks capacidade aprovar'.", annotations=ESCRITA)
+    def aprovar_capacidade(slug: str, confirmado: bool = False) -> dict:
+        from lampworks import capacidades
+
+        c = capacidades.obter(slug)
+        if c is None or c.tipo != "plugin":
+            return {"erro": "Capacidade não encontrada ou não é plugin."}
+        if not confirmado:
+            return _confirmar("aprovar código de plugin", slug=slug, codigo=capacidades.para_dict(c, True)["codigo"],
+                              aviso="O código vai rodar neste computador (processo separado, sem as chaves do app).")
+        return capacidades.aprovar(slug)
+
+    @srv.tool(description="Teste real de uma capacidade: renderiza uma demo (MP4) e 4 quadros, mede se anima e se "
+                          "aparece. Olhe os quadros antes de validar_capacidade.", annotations=ESCRITA)
+    async def testar_capacidade(slug: str, parametros: dict | None = None) -> dict:
+        from lampworks import capacidades
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: capacidades.testar(slug, parametros))
+        except (ValueError, PermissionError) as e:
+            return _erro(e)
+
+    @srv.tool(description="Depois de olhar a demo: aprovado=true valida a capacidade para produção (precisa de teste "
+                          "real ok); false reprova. Cite o que viu em evidencias.", annotations=ESCRITA)
+    def validar_capacidade(slug: str, aprovado: bool, nota: str, evidencias: list[str] | None = None) -> dict:
+        from lampworks import capacidades
+
+        try:
+            return capacidades.validar(slug, aprovado, nota, evidencias)
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Cria uma Skill do Hermes a partir do que foi aprendido: {nome, objetivo, descricao, "
+                          "ferramentas, dependencias, capacidades, instrucoes, parametros, exemplos (cenas), "
+                          "limitacoes, tags}. Nasce 'rascunho'; testar_skill faz o teste real.", annotations=ESCRITA)
+    def criar_skill(skill: dict, estudo_id: int | None = None) -> dict:
+        from lampworks import aprendizado, estudos
+
+        try:
+            r = aprendizado.criar_skill(skill, origem=f"estudo {estudo_id}" if estudo_id else "agente")
+            if estudo_id:
+                estudos.ligar(estudo_id, skills=[r["nome"]])
+            return r
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Teste real de uma skill: roda as capacidades dela e monta a cena de exemplo. Se passar, "
+                          "vira 'testada' e é instalada no Hermes.", annotations=ESCRITA)
+    async def testar_skill(nome: str) -> dict:
+        from lampworks import aprendizado
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: aprendizado.testar_skill(nome))
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Skills aprendidas, com status, versão e quantas vezes foram usadas.", annotations=LEITURA)
+    def listar_skills_aprendidas() -> list[dict]:
+        from lampworks import aprendizado
+
+        return aprendizado.listar_skills()
+
+    @srv.tool(description="Production Research Agent: licença, versão, resumo e dependências de um pacote Python no "
+                          "PyPI, para decidir antes de instalar.", annotations=LEITURA_WEB)
+    def pesquisar_pacote(nome: str) -> dict:
+        from lampworks import aprendizado
+
+        try:
+            return aprendizado.pesquisar_pacote(nome)
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Instala um pacote Python numa pasta isolada do LampWorks (para plugins). Altera o "
+                          "computador: sem confirmado=true devolve o pedido para a pessoa aprovar.", annotations=ESCRITA)
+    async def instalar_ferramenta(nome: str, versao: str = "", confirmado: bool = False,
+                                  estudo_id: int | None = None) -> dict:
+        from lampworks import aprendizado
+
+        if not confirmado:
+            try:
+                info = aprendizado.pesquisar_pacote(nome)
+            except Exception as e:
+                return _erro(e)
+            return _confirmar("instalar pacote Python", pacote=info["nome"], versao=versao or info["versao"],
+                              licenca=info["licenca"], resumo=info["resumo"])
+        try:
+            return await anyio.to_thread.run_sync(lambda: aprendizado.instalar_ferramenta(nome, versao, estudo_id))
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Asset Acquisition Agent: baixa um asset com licença verificada (CC0, CC BY, CC BY-SA, OFL, "
+                          "domínio público, MIT, Apache, Pexels/Pixabay/Unsplash). Recusa NC/ND/editorial e licença "
+                          "desconhecida. tipo: imagem, modelo_3d, textura, fonte, som, musica, video. pagina = onde a "
+                          "licença aparece. Nunca use material pirata nem remova marca d'água.", annotations=LEITURA_WEB)
+    async def adquirir_recurso(nome: str, url: str, pagina: str, licenca: str, autor: str = "", atribuicao: str = "",
+                               tipo: str = "asset", estudo_id: int | None = None) -> dict:
+        from lampworks import aprendizado
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: aprendizado.adquirir_recurso(
+                {"nome": nome, "url": url, "pagina": pagina, "licenca": licenca, "autor": autor,
+                 "atribuicao": atribuicao, "tipo": tipo}, estudo_id))
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Inventário de assets e ferramentas adquiridos, com licença e atribuição.", annotations=LEITURA)
+    def listar_recursos() -> list[dict]:
+        from lampworks import aprendizado
+
+        return aprendizado.listar_recursos()
+
+    @srv.tool(description="Grava conhecimento persistente (vale para futuras sessões): tipo (referencia, tecnica, "
+                          "metodologia_nicho, fato, licao, ferramenta, estilo, estrutura, asset, observacao), titulo, "
+                          "conteudo, dados, fontes [{url, titulo, consultado_em, confiabilidade}], natureza (fato, "
+                          "hipotese, medido), nicho, estilo, tags. Fato sem URL vira hipótese. Mesmo título = nova versão.",
+              annotations=ESCRITA)
+    def registrar_conhecimento(tipo: str, titulo: str, conteudo: str = "", dados: dict | None = None,
+                               fontes: list[dict] | None = None, natureza: str = "fato", nicho: str = "",
+                               estilo: str = "", tags: list[str] | None = None, origem: str = "") -> dict:
+        from lampworks import conhecimento
+
+        try:
+            return conhecimento.registrar({"tipo": tipo, "titulo": titulo, "conteudo": conteudo, "dados": dados or {},
+                                           "fontes": fontes or [], "natureza": natureza, "nicho": nicho,
+                                           "estilo": estilo, "tags": tags or [], "origem": origem})
+        except Exception as e:
+            return _erro(e)
+
+    @srv.tool(description="Busca no conhecimento do estúdio (texto completo, sem acento). Consulte ANTES de pesquisar "
+                          "de novo, para não repetir pesquisa.", annotations=LEITURA)
+    def buscar_conhecimento(consulta: str = "", tipo: str = "", nicho: str = "", limite: int = 20) -> list[dict]:
+        from lampworks import conhecimento
+
+        return conhecimento.buscar(consulta, tipo, nicho, limite)
+
+    @srv.tool(description="Um item de conhecimento completo, com fontes e histórico de versões.", annotations=LEITURA)
+    def ver_conhecimento(conhecimento_id: int) -> dict:
+        from lampworks import conhecimento
+
+        return conhecimento.obter(conhecimento_id) or {"erro": "Não encontrado."}
+
+    @srv.tool(description="Niche Analyst: metodologia de produção de um nicho (terror, história, engenharia, "
+                          "curiosidades, entretenimento...) = base geral + o que foi aprendido e registrado.",
+              annotations=LEITURA)
+    def metodologia_do_nicho(nicho: str) -> dict:
+        from lampworks import conhecimento
+
+        return conhecimento.metodologia_do_nicho(nicho)
+
+    @srv.tool(description="Trend Intelligence Agent: registra uma observação datada de tendência, com evidências "
+                          "(URLs). Várias observações em dias diferentes fortalecem a tendência.", annotations=ESCRITA)
+    def registrar_tendencia(nome: str, descricao: str = "", nicho: str = "", evidencias: list[str] | None = None,
+                            nota: str = "", metricas: dict | None = None) -> dict:
+        from lampworks import conhecimento
+
+        return conhecimento.registrar_tendencia(nome, descricao, nicho, evidencias, nota, metricas)
+
+    @srv.tool(description="Tendências acompanhadas: primeira e última observação, força da evidência, status e "
+                          "demonstrações.", annotations=LEITURA)
+    def relatorio_tendencias(nicho: str = "") -> dict:
+        from lampworks import conhecimento
+
+        return conhecimento.relatorio_tendencias(nicho)
+
+    @srv.tool(description="Muda o status de uma tendência (observada, em_teste, validada, descartada). Validar exige "
+                          "uma demonstração produzida (demo).", annotations=ESCRITA)
+    def mudar_tendencia(tendencia_id: int, status: str, capacidade: str = "", molde_id: int | None = None,
+                        demo: str = "") -> dict:
+        from lampworks import conhecimento
+
+        try:
+            return conhecimento.mudar_tendencia(tendencia_id, status, capacidade, molde_id, demo)
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Propõe mudar um Molde aprovado (ex.: por uma tendência). Nada muda até a pessoa aprovar "
+                          "no Lab.", annotations=ESCRITA)
+    def propor_mudanca_molde(molde_id: int, campos: dict, motivo: str, evidencias: list[str] | None = None) -> dict:
+        from lampworks import aprendizado
+
+        try:
+            return aprendizado.propor_molde(molde_id, campos, motivo, evidencias)
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Reference-lock: decompõe o vídeo produzido do mesmo jeito que a referência e compara "
+                          "ritmo, transições, câmera, movimento, cor, luz, texto, áudio. Devolve nota medida por "
+                          "dimensão, maiores diferenças com como aproximar e imagem lado a lado.", annotations=ESCRITA)
+    async def comparar_com_referencia(video_id: int, estudo_id: int) -> dict:
+        from lampworks import qualidade
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: qualidade.comparar(video_id, estudo_id))
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Notas técnicas automáticas (0-10) por dimensão, tiradas da checagem real do vídeo.",
+              annotations=LEITURA)
+    def qa_tecnico(video_id: int) -> dict:
+        from lampworks import qualidade
+
+        try:
+            return qualidade.qa_tecnico(video_id)
+        except ValueError as e:
+            return _erro(e)
+
+    @srv.tool(description="Quality Control Agent: avaliação por dimensão (notas 0-10 em direcao_de_arte, animacao, "
+                          "naturalidade_dos_movimentos, modelos_3d, composicao, iluminacao, texturas, continuidade, "
+                          "edicao, sincronia_musical, sound_design, narrativa, acabamento, integridade_tecnica). "
+                          "problemas: [{problema, cena, dimensao, causa, tipo(limitacao_tecnica|limitacao_do_modelo|"
+                          "direcao_criativa)}]. Exige evidências (quadros/medidas que você conferiu).", annotations=ESCRITA)
+    def avaliar_por_dimensao(video_id: int, notas: dict, aprovado: bool, problemas: list[dict] | None = None,
+                             evidencias: list[str] | None = None) -> dict:
+        from lampworks import qualidade
+
+        try:
+            return qualidade.avaliar(video_id, notas, aprovado, problemas or [], evidencias or [])
+        except ValueError as e:
+            return _erro(e)
 
     return srv
 

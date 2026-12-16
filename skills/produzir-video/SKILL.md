@@ -1,7 +1,7 @@
 ---
 name: produzir-video
 description: Creative Director. Coordena os agentes do estúdio e escreve o roteiro, os metadados e a ARTE de cada cena (camadas SVG animadas e cenas 3D) e manda o LampWorks produzir o vídeo completo. Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
-version: 3.1.0
+version: 4.0.0
 metadata:
   hermes:
     tags: [youtube, lampworks, video, animacao, 3d]
@@ -49,3 +49,11 @@ faz a voz, a trilha original, os efeitos sonoros, as legendas, a edição e a ch
 
 ## Verificação
 - `relatorio_producao` com `estado: concluída` e `checagem.ok: true`.
+
+## 4.0 — antes de planejar
+- `listar_capacidades`: use só técnicas validadas. Faltou técnica? Diga à pessoa e acione
+  `desenvolvedor-de-capacidades` (não troque por template genérico sem autorização).
+- Molde com `referencia_lock`: siga o bloco `reference_lock` de `instrucoes_roteiro` e, no fim, rode
+  `comparar_com_referencia`.
+- Fatos do roteiro: pesquise, registre com fonte (`registrar_conhecimento`) e marque incertezas ("cerca de").
+- Avaliação final: `qa_tecnico` + `amostrar_quadros` (olhe) + `avaliar_por_dimensao` com evidências.

@@ -53,6 +53,9 @@ class CamadaPronta:
         """Retângulo da camada que tem desenho (None = camada vazia)."""
         if self.img is not None:
             return self.caixa
+        if self.tipo == "capacidade":
+            img = self.imagem(t, duracao)
+            return img.getchannel("A").getbbox()
         from lampworks.producao import primitivas
 
         lw, lh = self.tamanho
@@ -63,6 +66,8 @@ class CamadaPronta:
         """A imagem da camada no instante t (primitivas são redesenhadas: personagem anda, gráfico cresce...)."""
         if self.img is not None:
             return self.img
+        if self.tipo == "capacidade":
+            return self._quadro_capacidade(t, duracao)
         from lampworks.producao import primitivas
 
         chave = round(max(0.0, t) * FPS_PRIMITIVAS)  # animação "em dois" (15 qps), como no desenho animado
@@ -79,6 +84,30 @@ class CamadaPronta:
                 tela.paste(rasterizar(svg, x1 - x0, y1 - y0), (x0, y0))
             self._cache[chave] = tela
         return self._cache[chave]
+
+
+    def _quadro_capacidade(self, t: float, duracao: float) -> Image.Image:
+        """Capacidade aprendida (plugin aprovado): quadro desenhado num processo separado."""
+        chave = ("cap", round(max(0.0, t), 3))
+        if chave not in self._cache:
+            proc = self._cache.get("processo")
+            if proc is None:
+                from lampworks import capacidades
+
+                lw, lh = self.tamanho
+                proc = capacidades.Processo(self.modelo["capacidade"], self.modelo.get("parametros", {}), lw, lh,
+                                            duracao)
+                self._cache.clear()
+                self._cache["processo"] = proc
+            for k in [k for k in self._cache if k != "processo"]:
+                del self._cache[k]
+            self._cache[chave] = proc.quadro(max(0.0, t))
+        return self._cache[chave]
+
+    def fechar(self) -> None:
+        proc = self._cache.pop("processo", None)
+        if proc is not None:
+            proc.fechar()
 
 
 @dataclass
@@ -115,6 +144,11 @@ def preparar(camadas, largura: int, altura: int) -> list[CamadaPronta]:
     from lampworks.producao import primitivas
 
     for c in sorted(camadas, key=lambda c: c.profundidade):
+        if c.tipo == "capacidade":
+            prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
+                                        c.atraso_s, c.nome, "capacidade", dict(c.dados), (lw, lh),
+                                        na_tela=getattr(c, "na_tela", False)))
+            continue
         if c.tipo != "svg":
             prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
                                         c.atraso_s, c.nome, c.tipo, primitivas.validar(c.tipo, c.dados), (lw, lh),
@@ -325,6 +359,9 @@ def renderizar(arte, largura: int, altura: int, duracao: float, destino: Path,
     except BrokenPipeError as e:
         proc.kill()
         raise ErroMotor2D("FFmpeg fechou antes do fim da animação.") from e
+    finally:
+        for c in prontas:
+            c.fechar()
     parcial.replace(destino)
     return Resultado2D(destino, quadro_chave, n, round(time.monotonic() - inicio, 2),
                        [{"nome": c.nome, "profundidade": c.profundidade, "entrada": c.entrada,

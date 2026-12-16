@@ -19,7 +19,10 @@ from lampworks.config import pasta_dados
 SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", "criar-molde",
           # agentes especializados do estúdio (3.1)
           "roteirista", "aprender-estilo", "storyboard", "animacao-2d", "artista-3d", "motion-graphics",
-          "diretor-de-audio", "editor-de-video", "controle-de-qualidade")
+          "diretor-de-audio", "editor-de-video", "controle-de-qualidade",
+          # inteligência audiovisual universal (4.0)
+          "engenharia-reversa", "pesquisa-de-producao", "aquisicao-de-recursos", "desenvolvedor-de-capacidades",
+          "analista-de-nicho", "inteligencia-de-tendencias")
 
 
 class ErroHermes(Exception):

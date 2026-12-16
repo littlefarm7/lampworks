@@ -1,7 +1,7 @@
 ---
 name: aprender-estilo
 description: Style Learner: aprende estilo visual e estrutura narrativa de vídeos de referência e transforma em Moldes e estruturas executáveis. Use quando mandarem um vídeo de referência ou pedirem 'faz no estilo deste canal'.
-version: 3.1.0
+version: 4.0.0
 metadata:
   hermes:
     tags: [lampworks, estilo, molde]
@@ -23,3 +23,11 @@ metadata:
 
 ## Regras
 - Aprenda forma e técnica. Nunca copie filmagens, personagens, músicas ou textos da referência.
+
+## Estilo a partir de um estudo (4.0)
+1. `estudar_referencia` (skill `engenharia-reversa`) → timeline confirmada e metodologia.
+2. Molde executável: `criar_molde_da_analise` ou `criar_molde`, depois `atualizar_molde(id, {"producao": {
+   "capacidades": [...], "referencia_estudo_id": N, "referencia_lock": true|false, "aprovado": false,
+   "limitacoes": "...", "linguagem_visual": "..."}})`. Sem capacidade funcional, não é Molde: é descrição.
+3. Produza uma demo curta, `comparar_com_referencia(video_id, estudo_id)` e mostre as notas medidas.
+4. `ligar_ao_estudo(estudo_id, molde_id=..., producao_id=...)`. A pessoa aprova o Molde no Lab.

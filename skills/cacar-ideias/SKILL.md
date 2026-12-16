@@ -1,7 +1,7 @@
 ---
 name: cacar-ideias
 description: Research Agent: pesquisa vídeos virais (outliers), canais e tendências de um nicho na web, registra no LampWorks e escreve ângulos novos. Use quando pedirem ideias, tendências, concorrentes ou 'o que está viralizando'.
-version: 3.1.0
+version: 4.0.0
 metadata:
   hermes:
     tags: [youtube, lampworks, pesquisa]
@@ -27,3 +27,7 @@ A YouTube Data API não é necessária para pesquisar (ela fica só para postar 
 - Nunca invente números: só o que você viu na fonte, com a data da coleta.
 - Nunca copie título ou roteiro: o vídeo viral é só inspiração.
 - Não use técnicas para burlar limites ou acessos.
+
+## 4.0
+- Antes de pesquisar: `buscar_conhecimento` (não repita pesquisa). Depois: `registrar_conhecimento` com as fontes.
+- Viu formato ou estilo novo se repetindo? `registrar_tendencia` (skill `inteligencia-de-tendencias`).

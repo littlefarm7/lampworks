@@ -335,8 +335,12 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                         q = quadros_3d[k]
                         fundo = Image.open(q[min(len(q) - 1, int(len(q) * 0.6))])
                     t_chave = min(durs[k] * 0.6, max([c.atraso_s for c in arte.camadas] + [0]) + 1.6)
-                    motor2d.compor_quadro(prontas, t_chave, durs[k], arte.camera, largura, altura,
-                                          fundo, arte.planos).save(destino, quality=92)
+                    try:
+                        motor2d.compor_quadro(prontas, t_chave, durs[k], arte.camera, largura, altura,
+                                              fundo, arte.planos).save(destino, quality=92)
+                    finally:
+                        for pr in prontas:
+                            pr.fechar()
                     fonte_v = "arte_3d" if k in quadros_3d else "arte_2d"
                     v = visuais.Visual(destino, fonte_v, "Arte original da cena (agente + LampWorks)")
                 elif cena.imagem and Path(cena.imagem).expanduser().is_file():
@@ -670,6 +674,9 @@ def storyboard(molde_id: int, rot: "roteiro.Roteiro", pasta: Path, largura: int 
                 ini = sum(x.peso for x in c.arte.planos[:j]) / total * dur
                 t = ini + pl.peso / total * dur * 0.6
             img = motor2d.compor_quadro(prontas, t, dur, c.arte.camera, w, h, None, c.arte.planos)
+            if j == len(planos) - 1:
+                for pr in prontas:
+                    pr.fechar()
             arq = pasta / f"sb_{k:02d}_{j}.jpg"
             img.save(arq, quality=85)
             quadros.append({"cena": k + 1, "plano": j + 1, "arquivo": str(arq), "segundo": round(t, 2),

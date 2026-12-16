@@ -53,6 +53,13 @@ def planejar(m: moldes.MoldeDados, rot: roteiro.Roteiro, tem_banco: bool) -> dic
                                  "mande camadas SVG para esta cena.")
         if c.arte:
             for j, cam in enumerate(c.arte.camadas):
+                if cam.tipo == "capacidade":
+                    from lampworks import capacidades
+
+                    motivo = capacidades.disponivel_para_producao(cam.dados.get("capacidade", ""))
+                    if motivo:
+                        problemas.append(f"Cena {k + 1}, camada {j + 1}: {motivo}.")
+                    continue
                 if cam.tipo != "svg":
                     continue  # primitivas já foram validadas pelo formato
                 try:

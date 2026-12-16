@@ -7,6 +7,7 @@ import json
 import threading
 import time
 import webbrowser
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -834,3 +835,94 @@ def ver_cota(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")
 
 if __name__ == "__main__":
     app()
+
+
+# ---------- 4.0: capacidades, estudos e conhecimento ----------
+
+capacidade_app = typer.Typer(help="Capacidades: o que o LampWorks sabe fazer (nativas e aprendidas).",
+                             no_args_is_help=True)
+app.add_typer(capacidade_app, name="capacidade")
+estudo_app = typer.Typer(help="Estudos de referência: decomposição de imagem e áudio.", no_args_is_help=True)
+app.add_typer(estudo_app, name="estudo")
+
+
+@app.command("capacidade-rodar", hidden=True)
+def capacidade_rodar(cfg: str = typer.Argument(...)):
+    """Uso interno: processo isolado de um plugin aprovado."""
+    from lampworks import capacidades
+
+    capacidades._servir(cfg)
+
+
+@capacidade_app.command("listar")
+def capacidade_listar(json_: bool = typer.Option(False, "--json")):
+    """Lista as capacidades com status (validada, experimental...)."""
+    from lampworks import capacidades
+
+    itens = [capacidades.para_dict(c) for c in capacidades.listar()]
+    _imprimir(itens, json_, "\n".join(f"{c['slug']:22} {c['tipo']:7} {c['status']:12} {c['titulo']}" for c in itens))
+
+
+@capacidade_app.command("ver")
+def capacidade_ver(slug: str = typer.Argument(...)):
+    """Mostra a capacidade e o código do plugin (para revisar antes de aprovar)."""
+    from lampworks import capacidades
+
+    c = capacidades.obter(slug)
+    if c is None:
+        _falhar("Capacidade não encontrada.", False)
+    d = capacidades.para_dict(c, codigo=True)
+    typer.echo(json.dumps({k: v for k, v in d.items() if k != "codigo"}, ensure_ascii=False, indent=2))
+    if d.get("codigo"):
+        typer.echo("\n----- capacidade.py -----\n" + d["codigo"])
+
+
+@capacidade_app.command("aprovar")
+def capacidade_aprovar(slug: str = typer.Argument(...),
+                       sim: bool = typer.Option(False, "--sim", help="Confirma sem perguntar.")):
+    """Você aprova o código de um plugin para ele poder rodar (revise com 'capacidade ver' antes)."""
+    from lampworks import capacidades
+
+    if not sim and not typer.confirm(f"Aprovar o código atual de '{slug}' para rodar neste computador?"):
+        raise typer.Exit(1)
+    try:
+        typer.echo(json.dumps(capacidades.aprovar(slug), ensure_ascii=False))
+    except ValueError as e:
+        _falhar(str(e), False)
+
+
+@capacidade_app.command("testar")
+def capacidade_testar(slug: str = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Renderiza uma demo real da capacidade e mede se anima."""
+    from lampworks import capacidades
+
+    try:
+        r = capacidades.testar(slug)
+    except (ValueError, PermissionError) as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"ok={r['ok']} demo={r.get('demo')} erro={r.get('erro')}")
+
+
+@estudo_app.command("novo")
+def estudo_novo(caminho: str = typer.Argument(...), titulo: str = typer.Option(""), origem: str = typer.Option(""),
+                nicho: str = typer.Option(""), json_: bool = typer.Option(False, "--json")):
+    """Estuda um vídeo de referência (decomposição, áudio, fala). Pode levar alguns minutos."""
+    from lampworks import estudos
+
+    try:
+        eid = estudos.iniciar(Path(caminho), titulo, origem, nicho, em_segundo_plano=False)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    d = estudos.detalhes(eid)
+    _imprimir(d, json_, f"Estudo {eid}: {d['status']} {d.get('erro') or ''}")
+
+
+@estudo_app.command("ver")
+def estudo_ver(estudo_id: int = typer.Argument(...), json_: bool = typer.Option(True, "--json/--texto")):
+    """Mostra o estudo: resumo visual, áudio, timeline medida, quadros escolhidos e progresso."""
+    from lampworks import estudos
+
+    try:
+        _imprimir(estudos.detalhes(estudo_id), json_, "")
+    except ValueError as e:
+        _falhar(str(e), json_)

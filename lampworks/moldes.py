@@ -101,6 +101,13 @@ class Producao(BaseModel):
                                                                      "luz, câmera, tipografia; o agente segue isso")
     motores_preferidos: list[str] = Field(default_factory=list, description="ex.: ['personagem', 'grafico_barras', '3d']")
     estrutura_id: int | None = Field(None, description="estrutura narrativa aprendida que o roteiro segue")
+    capacidades: list[str] = Field(default_factory=list, description="capacidades (nativas ou aprendidas) que este "
+                                                                   "estilo usa, ex.: ['terminal_ascii', 'personagem_2d']")
+    referencia_estudo_id: int | None = Field(None, description="estudo da referência que definiu este estilo")
+    referencia_lock: bool = Field(False, description="máxima fidelidade à linguagem da referência (conteúdo original)")
+    aprovado: bool = Field(True, description="Moldes criados por aprendizado nascem não aprovados até a pessoa ver")
+    limitacoes: str = Field("", max_length=1500)
+    exemplos: list[str] = Field(default_factory=list, description="vídeos de demonstração deste estilo")
 
 
 class MoldeDados(BaseModel):

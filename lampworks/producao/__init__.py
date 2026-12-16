@@ -334,7 +334,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                         fundo = Image.open(q[min(len(q) - 1, int(len(q) * 0.6))])
                     t_chave = min(durs[k] * 0.6, max([c.atraso_s for c in arte.camadas] + [0]) + 1.6)
                     motor2d.compor_quadro(prontas, t_chave, durs[k], arte.camera, largura, altura,
-                                          fundo).save(destino, quality=92)
+                                          fundo, arte.planos).save(destino, quality=92)
                     fonte_v = "arte_3d" if k in quadros_3d else "arte_2d"
                     v = visuais.Visual(destino, fonte_v, "Arte original da cena (agente + LampWorks)")
                 elif cena.imagem and Path(cena.imagem).expanduser().is_file():
@@ -364,36 +364,42 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     clipes = []
     with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg"
                          if any(c.arte for c in rot.cenas) else "FFmpeg (estilo do Molde)", por_cena=True) as et:
-        def fazer_cena(k: int) -> None:
-            img, d = imagens[k], durs[k]
-            clipe = pasta_c / f"cena_{k:02d}.mp4"
-            if clipe.exists():
-                return
-            et.gerados += 1
-            arte = rot.cenas[k].arte
-            if arte and (arte.camadas or k in quadros_3d):
-                r2 = motor2d.renderizar(arte, largura, altura, d, clipe, fundo_quadros=quadros_3d.get(k))
-                relatorio.cena(pasta, k, render={"motor": "motor 2D" + (" + 3D" if k in quadros_3d else ""),
-                                                 "quadros": r2.quadros, "segundos": r2.segundos,
-                                                 "camera": r2.camera, "camadas": r2.camadas},
-                               clipe=str(clipe), duracao_s=round(d, 2), estado="renderizada")
-            else:
-                parcial = clipe.with_suffix(".tmp.mp4")
-                montagem.render_cena(img, estilo, largura, altura, d, k, parcial)
-                parcial.rename(clipe)
-                relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
-                               clipe=str(clipe), duracao_s=round(d, 2), estado="renderizada")
-
-        # várias cenas ao mesmo tempo (cada uma é independente); LAMPWORKS_CENAS_PARALELAS ajusta
-        from concurrent.futures import ThreadPoolExecutor
+        from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+        import multiprocessing
 
         try:
             paralelas = max(1, int(ler_chave("LAMPWORKS_CENAS_PARALELAS") or min(4, os.cpu_count() or 2)))
         except ValueError:
             paralelas = 2
         _etapa(pid, 6, f"{n} cenas, {paralelas} por vez")
+        pendentes = [k for k in range(n) if not (pasta_c / f"cena_{k:02d}.mp4").exists()]
+        et.gerados = len(pendentes)
+        com_arte = [k for k in pendentes if rot.cenas[k].arte and (rot.cenas[k].arte.camadas or k in quadros_3d)]
+        sem_arte = [k for k in pendentes if k not in com_arte]
+        # cenas com arte: processos separados (o rasterizador de SVG não libera o GIL); as demais: FFmpeg
+        if com_arte:
+            ctx = multiprocessing.get_context("spawn")
+            with ProcessPoolExecutor(max_workers=min(paralelas, len(com_arte)), mp_context=ctx) as pool:
+                futuros = {k: pool.submit(motor2d.renderizar_em_processo, rot.cenas[k].arte.model_dump_json(),
+                                          largura, altura, durs[k], str(pasta_c / f"cena_{k:02d}.mp4"),
+                                          [str(q) for q in quadros_3d[k]] if k in quadros_3d else None)
+                           for k in com_arte}
+                for k, fut in futuros.items():
+                    r2 = fut.result()
+                    relatorio.cena(pasta, k, render={"motor": "motor 2D" + (" + 3D" if k in quadros_3d else ""), **r2},
+                                   clipe=str(pasta_c / f"cena_{k:02d}.mp4"), duracao_s=round(durs[k], 2),
+                                   estado="renderizada")
+
+        def fazer_cena(k: int) -> None:
+            clipe = pasta_c / f"cena_{k:02d}.mp4"
+            parcial = clipe.with_suffix(".tmp.mp4")
+            montagem.render_cena(imagens[k], estilo, largura, altura, durs[k], k, parcial)
+            parcial.rename(clipe)
+            relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
+                           clipe=str(clipe), duracao_s=round(durs[k], 2), estado="renderizada")
+
         with ThreadPoolExecutor(max_workers=paralelas) as pool:
-            list(pool.map(fazer_cena, range(n)))
+            list(pool.map(fazer_cena, sem_arte))
         clipes = [pasta_c / f"cena_{k:02d}.mp4" for k in range(n)]
         cfg = legendas.config(estilo, m, altura, largura)
         ass = pasta / "legendas.ass"

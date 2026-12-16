@@ -37,7 +37,7 @@ def planejar(m: moldes.MoldeDados, rot: roteiro.Roteiro, tem_banco: bool) -> dic
         item = {"cena": k + 1, "narracao": c.narracao, "visual_pedido": c.visual, "tecnica": tecnica,
                 "origem": origem, "camera": c.arte.camera if c.arte else "do estilo",
                 "transicao_saida": estilos.transicao(estilo, k) if k < len(rot.cenas) - 1 else None,
-                "camadas": [{"nome": cam.nome, "entrada": cam.entrada, "movimento": cam.movimento,
+                "camadas": [{"nome": cam.nome, "tipo": cam.tipo, "entrada": cam.entrada, "movimento": cam.movimento,
                              "profundidade": cam.profundidade, "atraso_s": cam.atraso_s}
                             for cam in (c.arte.camadas if c.arte else [])],
                 "objetos_3d": [o.tipo for o in c.arte.cena_3d.objetos] if c.arte and c.arte.cena_3d else [],
@@ -53,6 +53,8 @@ def planejar(m: moldes.MoldeDados, rot: roteiro.Roteiro, tem_banco: bool) -> dic
                                  "mande camadas SVG para esta cena.")
         if c.arte:
             for j, cam in enumerate(c.arte.camadas):
+                if cam.tipo != "svg":
+                    continue  # primitivas já foram validadas pelo formato
                 try:
                     from lampworks.producao import motor2d
 

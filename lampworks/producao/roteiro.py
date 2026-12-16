@@ -27,11 +27,17 @@ TECNICAS = ("ilustracao", "animacao_2d", "3d", "hibrida", "foto")
 EFEITOS = ("whoosh", "impacto", "clique", "mecanico", "sino", "vapor", "subida", "brilho")
 
 
+TIPOS_CAMADA = ("svg", "personagem", "grafico_barras", "grafico_linha", "contador", "texto_cinetico", "mapa_rota",
+                "linha_do_tempo", "hud", "particulas")
+
+
 class Camada(BaseModel):
-    """Uma camada de arte vetorial da cena. O SVG ocupa o quadro inteiro (mesmo viewBox para todas)."""
-    svg: str = Field(min_length=20, max_length=300_000,
-                     description="Documento SVG completo (<svg viewBox='0 0 1920 1080'> no vídeo longo ou "
+    """Uma camada da cena: um SVG fixo (desenho) ou uma primitiva animada quadro a quadro (tipo + dados)."""
+    tipo: Literal[TIPOS_CAMADA] = "svg"  # type: ignore[valid-type]
+    svg: str = Field("", max_length=300_000,
+                     description="tipo 'svg': documento SVG completo (<svg viewBox='0 0 1920 1080'> no vídeo longo ou "
                                  "'0 0 1080 1920' no Short). Fundo transparente, menos na camada de fundo.")
+    dados: dict = Field(default_factory=dict, description="parâmetros da primitiva (veja 'primitivas' nas instruções)")
     nome: str = Field("", max_length=60)
     profundidade: float = Field(0.5, ge=0, le=1, description="0 = fundo (mexe pouco), 1 = frente (mexe mais)")
     entrada: Literal[ENTRADAS] = "nenhuma"  # type: ignore[valid-type]
@@ -39,12 +45,16 @@ class Camada(BaseModel):
     atraso_s: float = Field(0.0, ge=0, le=60, description="Quando a camada entra, em segundos desde o início da cena")
     som: str = Field("", description="Efeito sonoro quando a camada entra: " + ", ".join(EFEITOS))
 
-    @field_validator("svg")
-    @classmethod
-    def _e_svg(cls, v: str) -> str:
-        if "<svg" not in v[:2000].lower():
-            raise ValueError("a camada precisa ser um documento SVG (<svg ...>)")
-        return v
+    @model_validator(mode="after")
+    def _conteudo(self):
+        if self.tipo == "svg":
+            if len(self.svg) < 20 or "<svg" not in self.svg[:2000].lower():
+                raise ValueError("a camada precisa ser um documento SVG (<svg ...>)")
+        else:
+            from lampworks.producao import primitivas
+
+            primitivas.validar(self.tipo, self.dados)
+        return self
 
     @field_validator("som")
     @classmethod
@@ -96,6 +106,16 @@ class SomCena(BaseModel):
         return v
 
 
+class Plano(BaseModel):
+    """Um plano (shot) dentro da cena: o corte entre planos é seco, como na montagem de cinema."""
+    peso: float = Field(1.0, gt=0, le=10, description="duração relativa dentro da cena")
+    enquadramento: Literal["geral", "medio", "close", "detalhe"] = "geral"
+    foco: list[float] = Field(default_factory=lambda: [0.5, 0.5], min_length=2, max_length=2,
+                              description="ponto [x, y] (0 a 1) que fica no centro do plano")
+    movimento: Literal["fixo", "aproximar", "afastar", "pan_esquerda", "pan_direita", "subir", "descer"] = "fixo"
+    inclinacao: float = Field(0.0, ge=-12, le=12, description="câmera inclinada (graus), para tensão")
+
+
 class Arte(BaseModel):
     """Direção visual da cena, executada pelos motores 2D e 3D do LampWorks."""
     tecnica: Literal[TECNICAS] = "animacao_2d"  # type: ignore[valid-type]
@@ -103,6 +123,10 @@ class Arte(BaseModel):
     camera: Literal[CAMERAS] = "zoom_in"  # type: ignore[valid-type]
     cena_3d: Cena3D | None = None
     sons: list[SomCena] = Field(default_factory=list, max_length=12)
+    planos: list[Plano] = Field(default_factory=list, max_length=8,
+                                description="vários planos na mesma cena (geral, médio, close...) com corte seco")
+    ambiente: str = Field("", description="ambiência sonora contínua da cena (veja audio.AMBIENCIAS)")
+    intensidade: float = Field(0.5, ge=0, le=1, description="tensão da cena: guia a trilha (0 calma, 1 clímax)")
 
     @model_validator(mode="after")
     def _coerente(self):

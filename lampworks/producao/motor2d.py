@@ -26,6 +26,7 @@ FPS = 30
 SOBRA = 1.06  # cada camada é desenhada um pouco maior que o quadro, para a câmera não mostrar borda
 DUR_ENTRADA = 0.7
 DUR_DESENHO = 1.4
+FPS_PRIMITIVAS = 15
 
 
 class ErroMotor2D(Exception):
@@ -34,7 +35,7 @@ class ErroMotor2D(Exception):
 
 @dataclass
 class CamadaPronta:
-    img: Image.Image  # RGBA, já no tamanho do quadro * SOBRA
+    img: Image.Image | None  # RGBA, já no tamanho do quadro * SOBRA (None = primitiva desenhada a cada quadro)
     centro: tuple[float, float]  # centro do conteúdo (para girar/crescer)
     caixa: tuple[int, int, int, int] | None
     profundidade: float
@@ -42,6 +43,41 @@ class CamadaPronta:
     movimento: str
     atraso: float
     nome: str = ""
+    tipo: str = "svg"
+    modelo: object = None
+    tamanho: tuple[int, int] = (0, 0)
+    _cache: dict = field(default_factory=dict)
+
+    def regiao_em(self, t: float, duracao: float) -> tuple[int, int, int, int] | None:
+        """Retângulo da camada que tem desenho (None = camada vazia)."""
+        if self.img is not None:
+            return self.caixa
+        from lampworks.producao import primitivas
+
+        lw, lh = self.tamanho
+        r = primitivas.regiao(self.tipo, self.modelo, lw, lh)
+        return r if r[2] > r[0] and r[3] > r[1] else None
+
+    def imagem(self, t: float, duracao: float) -> Image.Image:
+        """A imagem da camada no instante t (primitivas são redesenhadas: personagem anda, gráfico cresce...)."""
+        if self.img is not None:
+            return self.img
+        from lampworks.producao import primitivas
+
+        chave = round(max(0.0, t) * FPS_PRIMITIVAS)  # animação "em dois" (15 qps), como no desenho animado
+        if chave not in self._cache:
+            if len(self._cache) > 2:
+                self._cache.clear()
+            lw, lh = self.tamanho
+            x0, y0, x1, y1 = primitivas.regiao(self.tipo, self.modelo, lw, lh)
+            tela = Image.new("RGBA", (lw, lh), (0, 0, 0, 0))
+            if x1 - x0 > 1 and y1 - y0 > 1:
+                svg = primitivas.svg_quadro(self.tipo, self.modelo, max(0.0, t), duracao, lw, lh)
+                svg = svg.replace(f'viewBox="0 0 {lw} {lh}" width="{lw}" height="{lh}"',
+                                  f'viewBox="{x0} {y0} {x1 - x0} {y1 - y0}" width="{x1 - x0}" height="{y1 - y0}"', 1)
+                tela.paste(rasterizar(svg, x1 - x0, y1 - y0), (x0, y0))
+            self._cache[chave] = tela
+        return self._cache[chave]
 
 
 @dataclass
@@ -75,7 +111,13 @@ def rasterizar(svg: str, largura: int, altura: int) -> Image.Image:
 def preparar(camadas, largura: int, altura: int) -> list[CamadaPronta]:
     lw, lh = round(largura * SOBRA), round(altura * SOBRA)
     prontas = []
+    from lampworks.producao import primitivas
+
     for c in sorted(camadas, key=lambda c: c.profundidade):
+        if c.tipo != "svg":
+            prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
+                                        c.atraso_s, c.nome, c.tipo, primitivas.validar(c.tipo, c.dados), (lw, lh)))
+            continue
         img = rasterizar(c.svg, lw, lh)
         caixa = img.getchannel("A").getbbox()
         if caixa:
@@ -118,10 +160,51 @@ def _matriz_inversa(cx_dest: float, cy_dest: float, escala: float, angulo: float
     return tuple(inv[0]) + tuple(inv[1])
 
 
+ZOOM_PLANO = {"geral": 1.0, "medio": 1.45, "close": 2.1, "detalhe": 3.0}
+
+
+def plano_em(planos, t: float, duracao: float):
+    """(plano, progresso dentro do plano, índice) no instante t."""
+    if not planos:
+        return None, 0.0, -1
+    total = sum(pl.peso for pl in planos)
+    ini = 0.0
+    for i, pl in enumerate(planos):
+        fim = ini + duracao * pl.peso / total
+        if t < fim or i == len(planos) - 1:
+            return pl, (t - ini) / max(0.001, fim - ini), i
+        ini = fim
+    return planos[-1], 1.0, len(planos) - 1
+
+
+def _transformacao_plano(pl, q: float, largura: int, altura: int) -> tuple[float, float, float, float]:
+    """(zoom, foco_x, foco_y, inclinação) do plano no progresso q."""
+    z = ZOOM_PLANO[pl.enquadramento]
+    qq = q * q * (3 - 2 * q)
+    fx, fy = pl.foco[0] * largura, pl.foco[1] * altura
+    if pl.movimento == "aproximar":
+        z *= 1 + 0.18 * qq
+    elif pl.movimento == "afastar":
+        z *= 1.18 - 0.18 * qq
+    elif pl.movimento in ("pan_esquerda", "pan_direita"):
+        fx += (1 if pl.movimento == "pan_direita" else -1) * largura * 0.12 / z * (qq - 0.5) * 2
+    elif pl.movimento in ("subir", "descer"):
+        fy += (1 if pl.movimento == "descer" else -1) * altura * 0.12 / z * (qq - 0.5) * 2
+    z *= 1 + abs(math.sin(math.radians(pl.inclinacao))) * 1.1  # câmera inclinada: zoom extra para não mostrar borda
+    # o enquadramento nunca mostra fora do desenho
+    fx = min(max(fx, largura / (2 * z)), largura - largura / (2 * z))
+    fy = min(max(fy, altura / (2 * z)), altura - altura / (2 * z))
+    return z, fx, fy, pl.inclinacao
+
+
 def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera: str,
-                  largura: int, altura: int, fundo: Image.Image | None = None) -> Image.Image:
+                  largura: int, altura: int, fundo: Image.Image | None = None, planos=None) -> Image.Image:
     p = 0.0 if duracao <= 0 else min(1.0, t / duracao)
     zoom, cdx, cdy = _camera(camera, p, largura, altura)
+    pl, q, _ = plano_em(planos, t, duracao)
+    if pl is not None:  # o plano manda na câmera
+        zoom, cdx, cdy = 1.0, 0.0, 0.0
+        z_pl, f_x, f_y, inclina = _transformacao_plano(pl, q, largura, altura)
     quadro = (fundo.convert("RGBA").resize((largura, altura)) if fundo is not None
               else Image.new("RGBA", (largura, altura), (0, 0, 0, 255)))
     for c in prontas:
@@ -133,7 +216,8 @@ def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera:
         escala_base = escala  # posição do desenho não muda quando ele cresce ou pulsa
         dx, dy = cdx * k, cdy * k
         angulo, alfa = 0.0, 1.0
-        lw, lh = c.img.size
+        fonte = c.imagem(local, duracao - c.atraso)
+        lw, lh = fonte.size
         piv = (lw / 2, lh / 2)
         destino = [largura / 2, altura / 2]
         e = _suave(local / DUR_ENTRADA) if c.entrada != "nenhuma" else 1.0
@@ -171,18 +255,37 @@ def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera:
                        altura / 2 + (c.centro[1] - lh / 2) * escala_base]
         destino[0] += dx
         destino[1] += dy
-        camada = c.img.transform((largura, altura), Image.AFFINE,
-                                 _matriz_inversa(destino[0], destino[1], escala, angulo, piv),
+        if pl is not None:  # leva o foco do plano ao centro, com leve paralaxe entre camadas
+            par = 0.9 + 0.1 * c.profundidade
+            destino = [largura / 2 + (destino[0] - f_x) * z_pl * par, altura / 2 + (destino[1] - f_y) * z_pl * par]
+            escala *= z_pl
+            angulo += inclina
+        inv = _matriz_inversa(destino[0], destino[1], escala, angulo, piv)
+        # só a área onde a camada tem desenho é transformada (bem mais rápido que o quadro inteiro)
+        regiao = c.regiao_em(local, duracao - c.atraso)
+        if regiao is None:
+            continue
+        fx = np.linalg.inv(np.array([[inv[0], inv[1], inv[2]], [inv[3], inv[4], inv[5]], [0, 0, 1.0]]))
+        cantos = [fx @ np.array([px, py, 1.0]) for px in (regiao[0], regiao[2]) for py in (regiao[1], regiao[3])]
+        ox = max(0, int(math.floor(min(v[0] for v in cantos))) - 1)
+        oy = max(0, int(math.floor(min(v[1] for v in cantos))) - 1)
+        ex = min(largura, int(math.ceil(max(v[0] for v in cantos))) + 1)
+        ey = min(altura, int(math.ceil(max(v[1] for v in cantos))) + 1)
+        if ex - ox < 1 or ey - oy < 1:
+            continue
+        a_, b_, c_, d_, e_, f_ = inv
+        camada = fonte.transform((ex - ox, ey - oy), Image.AFFINE,
+                                 (a_, b_, c_ + a_ * ox + b_ * oy, d_, e_, f_ + d_ * ox + e_ * oy),
                                  resample=Image.BILINEAR)
         if c.entrada == "desenhar" and local < DUR_DESENHO:
             caixa = camada.getchannel("A").getbbox()
             if caixa:
                 limite = caixa[0] + (caixa[2] - caixa[0]) * _suave(local / DUR_DESENHO)
-                camada.paste((0, 0, 0, 0), (int(limite), 0, largura, altura))
+                camada.paste((0, 0, 0, 0), (int(limite), 0, camada.width, camada.height))
         if alfa < 0.999:
             a = camada.getchannel("A").point(lambda v, f=max(0.0, alfa): int(v * f))
             camada.putalpha(a)
-        quadro.alpha_composite(camada)
+        quadro.alpha_composite(camada, dest=(ox, oy))
     return quadro.convert("RGB")
 
 
@@ -206,7 +309,7 @@ def renderizar(arte, largura: int, altura: int, duracao: float, destino: Path,
             fundo = None
             if fundo_quadros:
                 fundo = Image.open(fundo_quadros[min(len(fundo_quadros) - 1, int(i * len(fundo_quadros) / n))])
-            img = compor_quadro(prontas, t, duracao, arte.camera, largura, altura, fundo)
+            img = compor_quadro(prontas, t, duracao, arte.camera, largura, altura, fundo, arte.planos)
             if abs(t - chave_t) < 0.5 / fps or (i == n - 1 and not quadro_chave.exists()):
                 img.save(quadro_chave, quality=90)
             proc.stdin.write(img.tobytes())
@@ -222,3 +325,13 @@ def renderizar(arte, largura: int, altura: int, duracao: float, destino: Path,
                        [{"nome": c.nome, "profundidade": c.profundidade, "entrada": c.entrada,
                          "movimento": c.movimento, "atraso_s": c.atraso, "vazia": c.caixa is None}
                         for c in prontas], arte.camera)
+
+
+def renderizar_em_processo(arte_json: str, largura: int, altura: int, duracao: float, destino: str,
+                           fundo_quadros: list[str] | None = None) -> dict:
+    """Mesma coisa que renderizar(), mas recebendo dados simples: roda em outro processo (usa todos os núcleos)."""
+    from lampworks.producao.roteiro import Arte
+
+    r = renderizar(Arte.model_validate_json(arte_json), largura, altura, duracao, Path(destino),
+                   [Path(q) for q in fundo_quadros] if fundo_quadros else None)
+    return {"quadros": r.quadros, "segundos": r.segundos, "camera": r.camera, "camadas": r.camadas}

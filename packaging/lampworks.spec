@@ -17,6 +17,8 @@ MAC = sys.platform == "darwin"
 
 datas = collect_data_files("lampworks", excludes=["**/__pycache__/**"])
 datas += [(os.path.join(RAIZ, "skills"), "skills")]
+# o Blender executa este arquivo direto do disco (motor 3D), então ele vai como arquivo, não só compilado
+datas += [(os.path.join(RAIZ, "lampworks", "producao", "blender_cena.py"), os.path.join("lampworks", "producao"))]
 for pacote in ("faster_whisper", "piper_tts", "certifi"):
     datas += collect_data_files(pacote)
 for dist in ("mcp", "edge-tts", "google-auth-oauthlib", "APScheduler", "uvicorn", "fastapi",
@@ -37,7 +39,7 @@ if pasta_ffmpeg:
         binaries.append((arq, "ffmpeg"))
 
 hidden = (collect_submodules("lampworks") + collect_submodules("uvicorn") + collect_submodules("keyring.backends")
-          + collect_submodules("apscheduler") + ["edge_tts", "piper_tts", "faster_whisper"])
+          + collect_submodules("apscheduler") + ["edge_tts", "piper_tts", "faster_whisper", "resvg_py", "numpy"])
 # OpenCV/PySceneDetect ficam de fora (~290 MB): no app empacotado os cortes saem do filtro 'scene' do FFmpeg.
 excluir = ["tkinter", "matplotlib", "pytest", "IPython", "notebook", "torch", "tensorflow", "cv2", "scenedetect"]
 

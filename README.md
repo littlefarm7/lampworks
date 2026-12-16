@@ -1,21 +1,43 @@
-# LampWorks
+<p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-**Descubra. Produza. Publique. Automaticamente.**
+# LampWorks 2.0
 
-O LampWorks é um app que roda no seu computador e ajuda a cuidar de canais faceless do YouTube:
-acha ideias que estão dando certo, faz o vídeo, agenda a postagem e mostra os resultados.
-É de código aberto. Seus vídeos e logins ficam só no seu PC.
+**Um estúdio de vídeo automatizado, comandado pelo Hermes.**
+
+O LampWorks roda no seu computador e transforma uma ideia num vídeo completo: roteiro, cenas
+desenhadas e animadas, cenas 3D, narração, trilha, efeitos sonoros, legendas, edição, checagem
+de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logins ficam só no seu PC.
 
 ## Como funciona: o Hermes pensa, o LampWorks faz
 
 | Quem | O que faz |
 |---|---|
 | **Hermes** (o agente, com o Claude) | Escolhe nichos, cria ideias, escreve roteiros, títulos e descrições, decide quando postar |
-| **LampWorks** (a ferramenta) | Busca vídeos virais, faz a voz, as imagens, a edição, as legendas, a thumbnail, agenda no YouTube e mostra os resultados |
+| **Hermes** como diretor de arte | Desenha cada cena em camadas vetoriais (SVG) e descreve cenas 3D |
+| **LampWorks** (o estúdio) | Anima as camadas, renderiza o 3D no Blender, faz voz, trilha e efeitos, edita, confere e publica |
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
 e o YouTube é usado pela API oficial e gratuita. Detalhes em [docs/hermes.md](docs/hermes.md).
+
+## Como uma cena é feita
+
+1. **Direção:** antes de renderizar, o LampWorks monta um plano audiovisual (técnica, câmera,
+   transição e sons de cada cena) e recusa o que não daria certo: SVG quebrado, 3D sem Blender ou
+   cena sem visual ligado à narração.
+2. **Motor 2D:** cada camada SVG ganha profundidade (paralaxe), câmera (zoom, pan, subir, descer),
+   entrada (surgir, deslizar, subir, crescer, desenhar) e movimento (flutuar, girar, pulsar, balançar).
+3. **Motor 3D:** a cena 3D (engrenagens, cilindros, esferas, texto...) é montada e animada no
+   **Blender** por script, renderizada na CPU e pode receber camadas 2D por cima.
+4. **Áudio:** narração grátis (Edge ou Piper), trilha original sintetizada pelo clima do canal
+   (ou suas músicas livres de direitos) e efeitos sonoros nos momentos certos, com ducking e -14 LUFS.
+5. **Checagem:** além de duração, volume e tela preta, a checagem olha cada cena: fundo genérico,
+   cena vazia ou repetida reprovam. Dá para **corrigir uma cena só**, sem refazer o vídeo.
+6. **Inspetor:** cada vídeo mostra as etapas, ferramentas, tempos, erros e o que foi feito em cada cena.
+
+O Blender é opcional e grátis ([blender.org](https://www.blender.org/download/)). Sem ele, as cenas
+são 2D. Ajustes: `LAMPWORKS_3D_AMOSTRAS` (qualidade), `LAMPWORKS_3D_ESCALA` (resolução do 3D),
+`LAMPWORKS_3D_FPS` e `LAMPWORKS_BLENDER` (caminho do executável).
 
 ## Baixar (o jeito mais fácil)
 
@@ -189,6 +211,10 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `lampworks upload listar` / `rodar` / `reagendar` / `cancelar` | Publicações |
 | `lampworks painel` | Receita e números por canal (`--mes AAAA-MM`, `--atualizar`) |
 | `lampworks receita CANAL venda 150.00` | Lança uma venda (ou `parceria`) |
+| `lampworks planejar --molde ID --roteiro roteiro.json` | Valida o roteiro com arte e mostra o plano de cada cena |
+| `lampworks relatorio ID` | Inspetor: etapas, ferramentas, tempos, erros e cenas |
+| `lampworks corrigir-cena ID N --arquivo cena.json` | Troca a cena N e refaz só o que depende dela |
+| `lampworks motores` | Mostra os motores disponíveis (SVG, Blender, áudio) |
 | `lampworks mcp` | Liga o servidor MCP (para agentes de IA) |
 | `lampworks hermes instalar` | Liga o Hermes ao LampWorks e copia as skills (`--perfil NOME`) |
 
@@ -226,6 +252,8 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **2.0.0:** estúdio de produção visual (motor 2D de camadas SVG, 3D no Blender, plano de direção,
+  trilha e efeitos originais, checagem visual, inspetor e correção de cena) e nova identidade monocromática.
 - **0.8.0:** app sem IA paga (o Hermes escreve tudo), assistente para vincular o canal, tela Começar,
   menu com nomes simples, pedidos prontos para o Hermes e visual novo.
 - **0.7.0:** modo agente com o Hermes.

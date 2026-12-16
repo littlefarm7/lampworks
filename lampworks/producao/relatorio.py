@@ -50,19 +50,26 @@ def nova_rodada(pasta: Path) -> None:
 class Etapa:
     """with Etapa(pasta, "Voz", "Edge TTS"): ...  -> registra início, fim, tempo e erro."""
 
-    def __init__(self, pasta: Path, nome: str, ferramenta: str = "", reaproveitada: bool = False):
+    def __init__(self, pasta: Path, nome: str, ferramenta: str = "", reaproveitada: bool = False,
+                 por_cena: bool = False):
         self.pasta, self.nome, self.ferramenta, self.reaproveitada = Path(pasta), nome, ferramenta, reaproveitada
+        self.marcar_gerados = por_cena  # etapa feita cena a cena: sem nada novo = reaproveitada
         self.detalhe: str = ""
         self.arquivos: list[str] = []
+        self.gerados: int | None = None  # etapas por cena: quantos itens foram feitos nesta rodada
 
     def __enter__(self):
         self.inicio = time.monotonic()
+        self.gerados = 0
         return self
+
+    def _nada_novo(self) -> bool:
+        return self.marcar_gerados and self.gerados == 0
 
     def __exit__(self, tipo, erro, _tb):
         registro = {"etapa": self.nome, "ferramenta": self.ferramenta, "quando": _agora(),
                     "segundos": round(time.monotonic() - self.inicio, 2),
-                    "status": "erro" if erro else ("reaproveitada" if self.reaproveitada else "ok"),
+                    "status": "erro" if erro else ("reaproveitada" if self.reaproveitada or self._nada_novo() else "ok"),
                     "detalhe": (str(erro)[:500] if erro else self.detalhe), "arquivos": self.arquivos[:50]}
         with _trava:
             d = ler(self.pasta)

@@ -12,7 +12,11 @@ O LampWorks **não tem IA paga**. Você (o agente, ex.: Hermes com o Claude) esc
 render, thumbnail, agenda e mostra os resultados.
 
 - Ideias: `cacar_ideias` → `instrucoes_angulos` → (você escreve) `salvar_angulos` → `guardar_ideia(angulo_id, molde_id)`
-- Vídeo: `instrucoes_roteiro` → (você escreve roteiro + metadados) `produzir_com_roteiro` → `ver_video` → `agendar_video`
+- Vídeo: `instrucoes_roteiro` → (você escreve roteiro, metadados e a **arte de cada cena**) `planejar_video` →
+  `produzir_com_roteiro` → `relatorio_producao` → (se uma cena reprovar) `corrigir_cena` → `agendar_video`
+- Arte: cada cena leva `arte.camadas` (SVGs no viewBox do formato, com profundidade, entrada, movimento e som)
+  e/ou `arte.cena_3d` (objetos, câmera e luz, renderizados no Blender). Cena sem arte e sem imagem reprova.
+- Motores deste computador: `motores_disponiveis`
 - Testar um Molde sem roteiro: `video_demonstracao(molde_id)`
 - Molde por vídeo de referência: `analisar_video_referencia` → (você olha os quadros) `criar_molde_da_analise`
 - Ajustes: `atualizar_molde(molde_id, campos)`
@@ -59,11 +63,14 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
 
 ### Vídeos
 
-13. Regras e formato do roteiro: `lampworks instrucoes --molde ID --tema "..."`
+13. Regras, formato do roteiro e guia da arte: `lampworks instrucoes --molde ID --tema "..."`
+    Valide antes: `lampworks planejar --molde ID --roteiro roteiro.json --json`
 14. Produzir o seu roteiro: `lampworks produzir --molde ID --roteiro roteiro.json [--metadados meta.json] --json`
 15. Testar sem roteiro: `lampworks produzir --molde ID --demo --agora --json`
 16. Produzir a fila: com o app aberto (`lampworks iniciar`) ou `lampworks fila rodar --json`
-17. Ver o resultado: `lampworks video ID --json`. Vídeo com `status: erro` não vai para o upload.
+17. Ver o resultado: `lampworks video ID --json` e o inspetor `lampworks relatorio ID --json`.
+    Vídeo com `status: erro` não vai para o upload. Corrija só a cena com problema:
+    `lampworks corrigir-cena ID N --arquivo cena.json`
 
 ### Publicação
 
@@ -88,7 +95,13 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
   login do canal), `cota.py`, `ideias.py`, `moldes.py`, `estilos/` (14 pacotes + FFmpeg), `referencia.py`,
   `midia.py`, `producao/` (roteiro, voz, visuais, legendas, montagem, thumbnail, checagem e fila),
   `fontes/` (fontes livres OFL), `pedidos.py` (pedidos prontos para o Hermes).
-- Não há IA paga no app: nada de SDK de IA nem chave de IA. Quem escreve é o agente.
+- Não há IA paga no app: nada de SDK de IA nem chave de IA. Quem escreve e desenha é o agente.
+- Produção visual: `producao/diretor.py` (plano validado), `motor2d.py` (SVG -> animação, resvg + numpy -> FFmpeg),
+  `motor3d.py` + `blender_cena.py` (cena 3D declarativa no Blender, sem executar código do agente),
+  `audio.py` (efeitos e trilha sintetizados), `checagem.py` (QC técnico, de áudio e visual por cena),
+  `relatorio.py` (inspetor: só registra o que aconteceu). `arte_demo.py` é o exemplo de arte.
+- Marca: `lampworks/marca` desenha o símbolo; `packaging/gerar_marca.py` gera logos, favicons e ícones.
+- Interface: tokens no topo de `web/static/estilo.css` (monocromático, tema escuro e claro); não use cor solta.
 - Testes de produção usam `LAMPWORKS_VOZ_FORCADA=teste` (voz sintética) e `LAMPWORKS_QUALIDADE=teste`.
 - Upload: `google_oauth.py` (assistente, login e tokens cifrados) e `upload.py` (agenda, envio resumível, fila).
   Testes usam o Google falso de `tests/google_falso.py`.
@@ -97,7 +110,6 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
   Toda função nova precisa existir nas 3 portas: tela, CLI e MCP.
 - Colunas novas: o `db._migrar` adiciona colunas que faltam em bancos antigos.
   Coluna nova precisa ser opcional ou ter valor padrão.
-- Interface: visual semi-neobrutalista (bordas de 2px, sombras sólidas, `--sombra`), nomes simples no menu.
 - Testes de rede usam o YouTube falso de `tests/youtube_falso.py`; nunca chame APIs reais nos testes.
 - Testes: `.venv/bin/pytest`. Rode antes de dizer que terminou.
 - Textos para o usuário em português simples.

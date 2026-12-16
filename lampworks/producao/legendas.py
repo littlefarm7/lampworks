@@ -24,6 +24,9 @@ class ConfigLegenda:
     palavras_por_vez: int
 
 
+ESPACO = " \\h"  # espaço normal + espaço fixo: palavras não grudam com contorno grosso
+
+
 def _ass_cor(hexa: str, alfa: int = 0) -> str:
     r, g, b = hexa[1:3], hexa[3:5], hexa[5:7]
     return f"&H{alfa:02X}{b}{g}{r}".upper()
@@ -96,14 +99,14 @@ def gerar_ass(trilha: list[tuple[float, list[Palavra]]], cfg: ConfigLegenda, lar
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         f"Style: Legenda,{fontes.nome_ass(cfg.fonte)},{tamanho_ass(cfg.fonte, tamanho)},{_ass_cor(cfg.cor)},{_ass_cor(cfg.destaque)},"
-        f"{_ass_cor(contorno)},{_ass_cor('#000000', 0x80)},0,0,0,0,100,100,0,0,1,"
+        f"{_ass_cor(contorno)},{_ass_cor('#000000', 0x80)},0,0,0,0,100,100,{max(1, tamanho // 34)},0,1,"
         f"{max(2, tamanho // 14)},{max(1, tamanho // 30)},{alinhamento},{lateral},{lateral},{vertical},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     destaque = "{\\c" + _ass_cor(cfg.destaque) + "}"
     normal = "{\\c" + _ass_cor(cfg.cor) + "}"
     for n, g in enumerate(blocos):
-        tam_g, cabe_g = tamanho_do_grupo(cfg, " ".join(w.texto for w in g), largura)
+        tam_g, cabe_g = tamanho_do_grupo(cfg, "  ".join(w.texto for w in g), largura)
         cabe = cabe and cabe_g
         menor_fonte = "" if tam_g == tamanho else "{\\fs" + str(tamanho_ass(cfg.fonte, tam_g)) + "}"
         fim_grupo = min(blocos[n + 1][0].ini, g[-1].fim + 0.6) if n + 1 < len(blocos) else g[-1].fim + 0.4
@@ -116,15 +119,15 @@ def gerar_ass(trilha: list[tuple[float, list[Palavra]]], cfg: ConfigLegenda, lar
         if cfg.animacao == "nenhuma":
             continue
         if cfg.animacao == "fade":
-            evento(g[0].ini, fim_grupo, "{\\fad(100,80)}" + " ".join(w.texto for w in g))
+            evento(g[0].ini, fim_grupo, "{\\fad(100,80)}" + ESPACO.join(w.texto for w in g))
             continue
         for k, w in enumerate(g):
             fim = g[k + 1].ini if k + 1 < len(g) else fim_grupo
             if cfg.animacao == "maquina_escrever":
-                texto = " ".join(x.texto for x in g[:k + 1])
+                texto = ESPACO.join(x.texto for x in g[:k + 1])
             else:  # pop e karaoke: a palavra falada fica destacada
                 partes = [(destaque + x.texto + normal) if i == k else x.texto for i, x in enumerate(g)]
-                texto = " ".join(partes)
+                texto = ESPACO.join(partes)
                 if cfg.animacao == "pop" and k == 0:
                     texto = "{\\fscx82\\fscy82\\t(0,90,\\fscx104\\fscy104)\\t(90,150,\\fscx100\\fscy100)}" + texto
             evento(w.ini, fim, texto)

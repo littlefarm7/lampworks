@@ -250,7 +250,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         pasta_voz.mkdir(exist_ok=True)
         falas: list[voz.Fala] = []
         provedor = ler_chave("LAMPWORKS_VOZ_FORCADA") or m.voz.provedor
-        with relatorio.Etapa(pasta, "Voz", f"{provedor} ({m.voz.voz or 'voz padrão'})") as et:
+        with relatorio.Etapa(pasta, "Voz", f"{provedor} ({m.voz.voz or 'voz padrão'})", por_cena=True) as et:
             for k, cena in enumerate(rot.cenas):
                 info = pasta_voz / f"cena_{k:02d}.json"
                 if info.exists():
@@ -259,6 +259,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                                           [voz.Palavra(**x) for x in d["palavras"]], d["provedor"]))
                     continue
                 _etapa(pid, 3, f"{k + 1}/{n}")
+                et.gerados += 1
                 f = await voz.falar(cena.narracao, provedor, m.voz.voz, m.idioma, m.voz.velocidade,
                                     pasta_voz / f"cena_{k:02d}.mp3", cliente)
                 _custo(pid, f.provedor, "voz", f.custo_brl)
@@ -273,12 +274,13 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         pasta_t = pasta / "tempos"
         pasta_t.mkdir(exist_ok=True)
         tempos: list[list[voz.Palavra]] = []
-        with relatorio.Etapa(pasta, "Tempos", "Edge/faster-whisper/estimado") as et:
+        with relatorio.Etapa(pasta, "Tempos", "Edge/faster-whisper/estimado", por_cena=True) as et:
             fontes_t = set()
             for k, (cena, f) in enumerate(zip(rot.cenas, falas)):
                 arq = pasta_t / f"cena_{k:02d}.json"
                 if not arq.exists():
                     _etapa(pid, 4, f"{k + 1}/{n}")
+                    et.gerados += 1
                     palavras, fonte = voz.alinhar(cena.narracao, f, usar_whisper)
                     voz.salvar_tempos(arq, palavras, fonte)
                 fontes_t.add(json.loads(arq.read_text(encoding="utf-8")).get("fonte", "?"))
@@ -295,7 +297,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         usados: set = set(creditos.get("_usados", []))
         imagens: list[Path] = []
         quadros_3d: dict[int, list[Path]] = {}
-        with relatorio.Etapa(pasta, "Visuais", "resvg (SVG) + Blender (3D) + Pexels/Pixabay") as et:
+        with relatorio.Etapa(pasta, "Visuais", "resvg (SVG) + Blender (3D) + Pexels/Pixabay", por_cena=True) as et:
             for k, cena in enumerate(rot.cenas):
                 destino = pasta_vis / f"cena_{k:02d}.jpg"
                 arte = cena.arte
@@ -323,6 +325,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                     imagens.append(destino)
                     continue
                 _etapa(pid, 5, f"{k + 1}/{n}")
+                et.gerados += 1
                 if arte and (arte.camadas or k in quadros_3d):
                     prontas = motor2d.preparar(arte.camadas, largura, altura)
                     fundo = None
@@ -351,7 +354,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
             et.detalhe = ", ".join(f"cena {k}: {creditos.get(str(k - 1), {}).get('fonte', '?')}"
                                    for k in range(1, n + 1))
             usadas = {creditos.get(str(k), {}).get("fonte") for k in range(n)}
-            nomes = {"arte_2d": "resvg (SVG)", "arte_3d": "Blender (3D) + resvg", "agente": "imagem do agente",
+            nomes = {"arte_2d": "resvg (SVG)", "arte_3d": "Blender (3D)", "agente": "imagem do agente",
                      "pexels": "Pexels", "pixabay": "Pixabay", "codigo": "cartão desenhado (genérico)"}
             et.ferramenta = " + ".join(nomes.get(f, str(f)) for f in sorted(u for u in usadas if u))
 
@@ -360,12 +363,13 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     pasta_c.mkdir(exist_ok=True)
     clipes = []
     with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg"
-                         if any(c.arte for c in rot.cenas) else "FFmpeg (estilo do Molde)") as et:
+                         if any(c.arte for c in rot.cenas) else "FFmpeg (estilo do Molde)", por_cena=True) as et:
         def fazer_cena(k: int) -> None:
             img, d = imagens[k], durs[k]
             clipe = pasta_c / f"cena_{k:02d}.mp4"
             if clipe.exists():
                 return
+            et.gerados += 1
             arte = rot.cenas[k].arte
             if arte and (arte.camadas or k in quadros_3d):
                 r2 = motor2d.renderizar(arte, largura, altura, d, clipe, fundo_quadros=quadros_3d.get(k))

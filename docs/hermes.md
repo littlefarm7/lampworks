@@ -10,13 +10,15 @@ agenda e mostra os resultados. O LampWorks **não tem IA paga**: não pede chave
 | Escolher nicho, criar ângulos, escrever roteiro e metadados | Hermes (modelo dele) |
 | Olhar quadros de um vídeo de referência e montar o Molde | Hermes, com as medições do LampWorks |
 | Buscar vídeos virais, cota e cache | LampWorks (API grátis do YouTube, com o login do canal) |
-| Voz, imagens, edição, legendas, render, thumbnail, checagem | LampWorks (Edge TTS ou Piper, fotos grátis ou cenas desenhadas, FFmpeg) |
+| Desenhar cada cena (camadas SVG) e descrever cenas 3D | Hermes (diretor de arte) |
+| Animar as camadas, renderizar 3D, voz, trilha, efeitos, edição, checagem | LampWorks (motor 2D, Blender, Piper/Edge, FFmpeg) |
+| Corrigir uma cena reprovada | Hermes manda a cena nova com `corrigir_cena`; o LampWorks refaz só ela |
 | Agendar no YouTube, painel | LampWorks |
 | Rotina diária | Tarefa agendada do Hermes |
 
-O modelo da Anthropic escreve e enxerga imagens, mas não gera imagem, vídeo ou voz. Se o Hermes tiver uma
-ferramenta de imagem, ele pode mandar o arquivo de cada cena e da thumbnail (`cenas[].imagem`, `imagem_thumb`)
-e o LampWorks usa no lugar das fotos.
+O Claude não gera imagem em pixels, mas escreve vetor muito bem: por isso cada cena é desenhada em SVG
+pelo Hermes e animada pelo LampWorks. Se o Hermes tiver uma ferramenta de imagem, também pode mandar
+arquivos prontos (`cenas[].imagem`, `imagem_thumb`).
 
 ## Instalar
 

@@ -8,7 +8,6 @@ se não estiver instalado, a cena 3D não acontece e o relatório diz isso.
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import time
@@ -79,7 +78,10 @@ def renderizar(cena_3d, largura: int, altura: int, duracao: float, pasta: Path) 
     spec = pasta / "cena_3d.json"
     spec.write_text(cena_3d.model_dump_json(indent=2), encoding="utf-8")
     inicio = time.monotonic()
-    ambiente = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    from lampworks.desktop import ambiente_do_sistema
+
+    # ambiente limpo: sem as bibliotecas do app empacotado e sem o Python dele (o Blender tem o próprio)
+    ambiente = {k: v for k, v in ambiente_do_sistema().items() if not k.startswith("PYTHON")}
     try:
         proc = subprocess.run([exe, "-b", "--factory-startup", "--python", str(SCRIPT), "--", str(spec),
                                str(pasta), str(lw), str(lh), str(fps), str(quadros), str(amostras)],

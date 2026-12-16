@@ -350,12 +350,17 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 imagens.append(destino)
             et.detalhe = ", ".join(f"cena {k}: {creditos.get(str(k - 1), {}).get('fonte', '?')}"
                                    for k in range(1, n + 1))
+            usadas = {creditos.get(str(k), {}).get("fonte") for k in range(n)}
+            nomes = {"arte_2d": "resvg (SVG)", "arte_3d": "Blender (3D) + resvg", "agente": "imagem do agente",
+                     "pexels": "Pexels", "pixabay": "Pixabay", "codigo": "cartão desenhado (genérico)"}
+            et.ferramenta = " + ".join(nomes.get(f, str(f)) for f in sorted(u for u in usadas if u))
 
     # 7. Montagem (cenas animadas com o estilo + legendas)
     pasta_c = pasta / "cenas"
     pasta_c.mkdir(exist_ok=True)
     clipes = []
-    with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg") as et:
+    with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg"
+                         if any(c.arte for c in rot.cenas) else "FFmpeg (estilo do Molde)") as et:
         def fazer_cena(k: int) -> None:
             img, d = imagens[k], durs[k]
             clipe = pasta_c / f"cena_{k:02d}.mp4"

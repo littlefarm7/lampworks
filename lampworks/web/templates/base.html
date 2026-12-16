@@ -1,4 +1,4 @@
-{% from "_icones.html" import icone, logo, pedido %}
+{% from "_icones.html" import icone, pedido %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -6,7 +6,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block titulo %}LampWorks{% endblock %} · LampWorks</title>
   <link rel="stylesheet" href="/static/estilo.css">
-  <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="/static/favicon.ico">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <meta name="theme-color" content="#080808">
+  <script>
+    // tema: o escolhido pela pessoa; na primeira vez, o do sistema
+    (function () {
+      var t = localStorage.getItem("lw-tema") || (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro");
+      document.documentElement.dataset.tema = t;
+    })();
+    function lwTema(t) {
+      localStorage.setItem("lw-tema", t);
+      document.documentElement.dataset.tema = t;
+      document.querySelectorAll(".tema button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.t === t); });
+    }
+    document.addEventListener("DOMContentLoaded", function () { lwTema(document.documentElement.dataset.tema); });
+  </script>
   <script src="/static/htmx.min.js" defer></script>
   <script>
     function lwCopiar(botao) {
@@ -31,7 +47,10 @@
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <div class="app">
     <aside class="lateral">
-      <a class="marca" href="/">{{ logo() }}<span>LampWorks</span></a>
+      <a class="marca" href="/" aria-label="LampWorks, início">
+        <img class="escuro" src="/static/marca/simbolo-escuro.svg" alt="" width="30" height="30">
+        <img class="claro" src="/static/marca/simbolo-claro.svg" alt="" width="30" height="30">
+        <span>LampWorks</span></a>
       <nav aria-label="Menu">
         {% for chave, rotulo, url, ic in menu %}
         <a href="{{ url }}" class="item{% if chave == ativo %} ativo{% endif %}"{% if chave == ativo %} aria-current="page"{% endif %}>
@@ -43,6 +62,10 @@
         <form method="post" action="/sair" onsubmit="return confirm('Fechar o LampWorks? A produção e os envios em andamento param até você abrir de novo.')">
           <button class="botao pequeno sair" type="submit">Fechar o app</button>
         </form>
+        <div class="tema" role="group" aria-label="Tema">
+          <button type="button" data-t="escuro" onclick="lwTema('escuro')" aria-pressed="true">Escuro</button>
+          <button type="button" data-t="claro" onclick="lwTema('claro')" aria-pressed="false">Claro</button>
+        </div>
         <span>Versão {{ versao }}, roda só no seu computador</span>
       </div>
     </aside>

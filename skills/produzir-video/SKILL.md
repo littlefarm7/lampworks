@@ -1,39 +1,48 @@
 ---
 name: produzir-video
-description: Escreve o roteiro e os metadados de um vídeo e manda o LampWorks produzir (voz, imagens, edição, legendas, thumbnail). Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
-version: 2.0.0
+description: Escreve o roteiro, os metadados e a ARTE de cada cena (camadas SVG animadas e cenas 3D) e manda o LampWorks produzir o vídeo completo. Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
+version: 3.0.0
 metadata:
   hermes:
-    tags: [youtube, lampworks, video]
+    tags: [youtube, lampworks, video, animacao, 3d]
     category: lampworks
 ---
 
 # Produzir vídeos com o LampWorks
 
-Você escreve; o LampWorks executa de graça (voz Edge, fotos do Pexels ou cenas desenhadas, FFmpeg).
+Você é o diretor: escreve o roteiro e desenha cada cena. O LampWorks executa de graça e no computador:
+anima as camadas SVG (câmera, profundidade, entradas e movimentos), renderiza cenas 3D no Blender,
+faz a voz, a trilha original, os efeitos sonoros, as legendas, a edição e a checagem.
 
 ## Quando usar
-- "Produz 2 vídeos do canal X", "faz um vídeo sobre polvos para o Fatos Incríveis".
+- "Produz 2 vídeos do canal X", "faz um vídeo sobre a máquina a vapor para o Engenharia Antiga".
 
 ## Procedimento
-1. Ache o Molde (`listar_moldes`). Para ideias prontas: `listar_ideias` (status `pronta`).
-2. `instrucoes_roteiro(molde_id, ideia_id=...)` ou `instrucoes_roteiro(molde_id, tema="...")`.
-   Leia `regras`, `plano` (quantas cenas e palavras) e `formato_roteiro`.
-3. Escreva **você** o roteiro no formato pedido:
-   - gancho forte na 1ª cena, frases curtas, final em loop ou chamada para ação (conforme as regras);
-   - `busca_banco` em inglês (2 a 4 palavras) para achar fotos;
-   - nada de fatos inventados.
-4. Revise com a lista `revise_antes_de_enviar` e corrija.
-5. Escreva os metadados (3 títulos, descrição, tags, hashtags, texto_thumb) no `formato_metadados`.
-6. Opcional: se você tiver uma ferramenta de imagem, gere imagens e ponha o caminho em `cenas[].imagem`
-   e `imagem_thumb`.
+1. Ache o Molde (`listar_moldes`). Ideias prontas: `listar_ideias` (status `pronta`).
+2. `instrucoes_roteiro(molde_id, tema="...")`. Leia `regras`, `plano`, `formato_roteiro` e **`arte`**.
+3. Escreva o roteiro: gancho na 1ª cena, frases curtas, fatos verificáveis, final do Molde.
+4. **Desenhe cada cena** (`cenas[].arte`), sempre mostrando o que a narração diz:
+   - 2 a 5 camadas `svg` com o `viewBox` indicado: fundo (profundidade 0) + elementos + destaque (1);
+   - escolha `entrada` (surgir, deslizar, subir, crescer, desenhar), `movimento` (flutuar, girar, pulsar...)
+     e `atraso_s` para revelar as coisas no ritmo da fala; varie a `camera` entre as cenas;
+   - ponha `som` nas camadas que entram (impacto, mecanico, sino, vapor, clique...);
+   - mantenha o mesmo traço e paleta em todas as cenas; deixe livre a área da legenda;
+   - use `tecnica: "3d"` ou `"hibrida"` com `cena_3d` em 1 ou 2 cenas que ganham com 3D
+     (engrenagens, máquinas, objetos girando). Confira `arte.3d.disponivel` antes.
+5. Escreva os metadados (3 títulos, descrição, tags, hashtags, texto_thumb).
+6. `planejar_video(molde_id, roteiro)`: corrija tudo o que aparecer em `problemas`.
 7. `produzir_com_roteiro(molde_id, roteiro, metadados, ideia_id)`.
-8. Acompanhe com `ver_video(id)` a cada 1 ou 2 minutos até `status: pronto`.
-9. Informe: título, duração e caminho do arquivo. Se `status: erro`, leia o `erro` e corrija o roteiro.
+8. Acompanhe com `relatorio_producao(id)` a cada 1 ou 2 minutos até `estado: concluída`.
+9. Se `com falhas`: leia `checagem` e as `cenas` reprovadas e mande só a cena corrigida com
+   `corrigir_cena(video_id, cena, {"arte": {...}})`. Não refaça o vídeo inteiro.
+10. Informe: título, duração, caminho do arquivo e as técnicas usadas (do relatório, sem inventar).
+
+## Regras
+- Nunca copie personagens, logos ou imagens de terceiros. Desenhe tudo original.
+- Cena sem arte e sem imagem reprova: o LampWorks não aceita fundo genérico.
 
 ## Canais irmãos (outros idiomas)
-- Escreva o roteiro adaptado ao outro idioma (não traduza palavra por palavra) e chame
-  `produzir_com_roteiro(..., idioma="en")`.
+- Adapte o roteiro ao idioma (não traduza palavra por palavra) e chame `produzir_com_roteiro(..., idioma="en")`.
 
 ## Verificação
-- `ver_video` com `status: pronto` e `checagem.ok: true`.
+- `relatorio_producao` com `estado: concluída` e `checagem.ok: true`.

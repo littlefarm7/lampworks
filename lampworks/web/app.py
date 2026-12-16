@@ -726,7 +726,7 @@ def create_app() -> FastAPI:
 
         threading.Timer(0.5, parar).start()
         return HTMLResponse('<!DOCTYPE html><meta charset="utf-8"><title>LampWorks</title>'
-                            '<body style="background:#050b1a;color:#e8eefc;font-family:system-ui;padding:40px">'
+                            '<body style="background:#080808;color:#f2f2f2;font-family:system-ui;padding:40px"><img src="/static/marca/splash.svg" alt="LampWorks" style="width:360px;display:block;margin-bottom:24px">'
                             '<h1>LampWorks fechado</h1><p>Pode fechar esta aba.</p></body>')
 
     # ---------- Estilos ----------

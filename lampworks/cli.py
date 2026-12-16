@@ -978,3 +978,113 @@ def hf_teste(json_: bool = typer.Option(False, "--json")):
     except hyperframes.ErroHyperFrames as e:
         _falhar(str(e), json_)
     _imprimir(r, json_, f"OK: {r['video']} ({r['duracao_s']} s)")
+
+
+# ---------- 4.2: recorte, rotoscopia, receitas e estilo próprio ----------
+
+recorte_app = typer.Typer(help="Recorte de fundo, rotoscopia e chroma key (modelo local, sem internet).",
+                          no_args_is_help=True)
+app.add_typer(recorte_app, name="recorte")
+
+
+@recorte_app.command("imagem")
+def recorte_imagem(arquivo: Path, destino: Optional[Path] = typer.Option(None), dureza: float = 0.5,
+                   json_: bool = typer.Option(False, "--json")):
+    """Tira o fundo de uma imagem (PNG com transparência)."""
+    from lampworks import recorte
+
+    try:
+        r = recorte.recortar_imagem(arquivo, destino, dureza)
+    except (recorte.ErroRecorte, ValueError) as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"OK: {r['arquivo']}")
+
+
+@recorte_app.command("video")
+def recorte_video(arquivo: Path, destino: Optional[Path] = typer.Option(None), suavidade: float = 0.6,
+                  dureza: float = 0.5, json_: bool = typer.Option(False, "--json")):
+    """Rotoscopia: recorta o assunto quadro a quadro (WebM com transparência)."""
+    from lampworks import recorte
+
+    try:
+        r = recorte.rotoscopia(arquivo, destino, suavidade, dureza)
+    except (recorte.ErroRecorte, ValueError) as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"OK: {r['arquivo']} ({r['quadros']} quadros)")
+
+
+@recorte_app.command("chroma")
+def recorte_chroma(arquivo: Path, destino: Path, cor: str = "0x00FF00", json_: bool = typer.Option(False, "--json")):
+    """Chroma key: tira o fundo verde (ou outra cor)."""
+    from lampworks import recorte
+
+    try:
+        r = recorte.chroma(arquivo, destino, cor)
+    except (recorte.ErroRecorte, ValueError) as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"OK: {r['arquivo']}")
+
+
+receita_app = typer.Typer(help="Receitas de estilo, estilo próprio, pauta sorteada e avaliação de roteiro.",
+                          no_args_is_help=True)
+app.add_typer(receita_app, name="estilo")
+
+
+@receita_app.command("de-estudo")
+def receita_de_estudo(estudo_id: int, nome: str = "", json_: bool = typer.Option(False, "--json")):
+    """Salva o passo a passo do estilo medido num estudo."""
+    from lampworks import receitas
+
+    try:
+        r = receitas.receita_de_estudo(estudo_id, nome)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Receita '{r['slug']}' com {len(r['passos'])} passos: {r['arquivos'][1]}")
+
+
+@receita_app.command("listar")
+def receita_listar(json_: bool = typer.Option(False, "--json")):
+    """Receitas salvas."""
+    from lampworks import receitas
+
+    lista = receitas.listar()
+    _imprimir(lista, json_, "\n".join(f"{r['slug']} ({r['tipo']}, {r['passos']} passos)" for r in lista)
+              or "Nenhuma receita ainda.")
+
+
+@receita_app.command("proprio")
+def receita_proprio(receitas_base: list[str], nome: str = "", semente: Optional[int] = None, ousadia: float = 0.4,
+                    json_: bool = typer.Option(False, "--json")):
+    """Cria um estilo próprio a partir de receitas (diferente das referências)."""
+    from lampworks import receitas
+
+    try:
+        r = receitas.estilo_proprio(receitas_base, nome, semente, ousadia)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Estilo '{r['slug']}' (semente {r['semente']}): {r['arquivos'][1]}")
+
+
+@receita_app.command("pauta")
+def receita_pauta(semente: Optional[int] = None, nicho: str = "", formato: str = "short",
+                  json_: bool = typer.Option(False, "--json")):
+    """Sorteia tema, ângulo e estrutura."""
+    from lampworks import receitas
+
+    r = receitas.sortear_pauta(semente, nicho, formato)
+    _imprimir(r, json_, f"{r['angulo']} | {r['estrutura']} (semente {r['semente']})")
+
+
+@receita_app.command("avaliar")
+def receita_avaliar(arquivo: Path, duracao_alvo_s: int = 45, receita: str = "",
+                    json_: bool = typer.Option(False, "--json")):
+    """Avalia um roteiro em JSON e aprova (nota >= 70) ou diz o que consertar."""
+    import json as _j
+
+    from lampworks import receitas
+
+    try:
+        r = receitas.avaliar_roteiro(_j.loads(arquivo.read_text(encoding="utf-8")), duracao_alvo_s, None, receita)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Nota {r['nota']}: {r['decisao']}" + "".join(f"\n- {c}" for c in r["consertar"]))

@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 4.1
+# LampWorks 4.2
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -25,6 +25,12 @@ aprova o código), gera skills testadas para o Hermes, acompanha tendências e g
 **Novo na 4.1 — HyperFrames 100% local:** vídeos em HTML animado (motion graphics, tipografia, infográficos, verticais)
 renderizados no seu computador, sem conta da HeyGen, sem nuvem e sem telemetria. Veja
 [docs/hyperframes-local.md](docs/hyperframes-local.md).
+
+**Novo na 4.2 — tudo já vem dentro e o estúdio cria estilo próprio:** os instaladores trazem Node.js, HyperFrames,
+GSAP, Chrome sem tela, o modelo de transcrição (Whisper base), a voz Piper em português e o modelo de recorte.
+Funciona sem internet e sem instalar nada. E mais: recorte de fundo, rotoscopia, curvas de câmera e cor medidas na
+referência, receitas passo a passo, estilo próprio (diferente das referências) e roteiro sorteado que o próprio
+agente avalia antes de produzir. Veja [docs/estilo-proprio.md](docs/estilo-proprio.md).
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -61,7 +67,9 @@ são 2D. Ajustes: `LAMPWORKS_3D_AMOSTRAS` (qualidade), `LAMPWORKS_3D_ESCALA` (re
 
 ## Baixar (o jeito mais fácil)
 
-Na página de [Releases](https://github.com/littlefarm7/lampworks/releases/latest), baixe o arquivo do seu sistema. Python e FFmpeg já vêm dentro.
+Na página de [Releases](https://github.com/littlefarm7/lampworks/releases/latest), baixe o arquivo do seu sistema.
+Já vêm dentro: Python, FFmpeg, Node.js, HyperFrames + GSAP, Chrome sem tela, Whisper (base), voz Piper em
+português e o modelo de recorte. Não precisa instalar nada nem estar na internet para produzir.
 
 | Sistema | Arquivo | Como abrir |
 |---|---|---|
@@ -276,6 +284,9 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **4.2.0:** dependências embutidas nos instaladores (funciona offline), recorte, rotoscopia, chroma key, camadas de
+  imagem e vídeo, curvas de câmera e cor medidas, receitas de estilo, estilo próprio, pauta sorteada e roteiro
+  com autoaprovação.
 - **4.1.0:** HyperFrames local (HTML → MP4) sem login, controlado pelo Hermes, com narração, trilha e volume do LampWorks.
 - **4.0.0:** inteligência audiovisual universal: decomposição quadro a quadro e de áudio, engenharia reversa,
   capacidades aprendidas com aprovação, skills testadas, assets e ferramentas com licença, conhecimento com fontes,

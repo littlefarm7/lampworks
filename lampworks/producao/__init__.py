@@ -386,6 +386,9 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         if com_arte:
             ctx = multiprocessing.get_context("spawn")
             with ProcessPoolExecutor(max_workers=min(paralelas, len(com_arte)), mp_context=ctx) as pool:
+                for k in com_arte:  # a curva de câmera do Molde vale onde o roteiro não escolheu outra
+                    if "curva" not in rot.cenas[k].arte.model_fields_set:
+                        rot.cenas[k].arte.curva = m.producao.curva_movimento
                 futuros = {k: pool.submit(motor2d.renderizar_em_processo, rot.cenas[k].arte.model_dump_json(),
                                           largura, altura, durs[k], str(pasta_c / f"cena_{k:02d}.mp4"),
                                           [str(q) for q in quadros_3d[k]] if k in quadros_3d else None, fps)
@@ -418,7 +421,15 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     with relatorio.Etapa(pasta, "Render", "FFmpeg (H.264, -14 LUFS)", reaproveitada=video.exists()) as et:
         if not video.exists():
             _etapa(pid, 7)
-            acabamento = montagem.cadeia_acabamento(m.producao, m.formato, largura, altura)
+            filtro_cor = ""
+            if m.producao.look == "medido" and m.producao.cor_medida:
+                from lampworks import cor
+
+                medido = cor.medir_videos(clipes)
+                filtro_cor = cor.filtro_para(medido, m.producao.cor_medida)
+                relatorio.geral(pasta, cor_medida={"alvo": cor.alvo_valido(m.producao.cor_medida),
+                                                   "antes": medido, "filtro": filtro_cor or "nenhum"})
+            acabamento = montagem.cadeia_acabamento(m.producao, m.formato, largura, altura, filtro_cor)
             mudo = montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
                                          pasta / "video_mudo.mp4", fps, acabamento)
             gpu = midia.codificador_gpu()

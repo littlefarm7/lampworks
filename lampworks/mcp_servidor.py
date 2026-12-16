@@ -1143,6 +1143,135 @@ def criar_servidor() -> MCPServer:
     async def hyperframes_renderizar(projeto: str, qualidade: str = "standard", fps: int = 30) -> dict:
         return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.renderizar(projeto, qualidade, fps)))
 
+    # ---------- 4.2: recorte, rotoscopia, cor medida, receitas e estilo próprio ----------
+
+    def _r(fn):
+        from lampworks import receitas, recorte
+
+        try:
+            return fn()
+        except (ValueError, recorte.ErroRecorte, FileNotFoundError) as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Recorta o assunto de uma imagem (tira o fundo) com um modelo local (U²-Net, sem internet). "
+                          "Devolve um PNG com transparência para usar como camada 'imagem' ou no HyperFrames. "
+                          "dureza 0..1: borda mais firme. Use só imagens com licença.", annotations=ESCRITA)
+    async def recortar_imagem(arquivo: str, destino: str = "", dureza: float = 0.5) -> dict:
+        from lampworks import recorte
+
+        return await anyio.to_thread.run_sync(lambda: _r(lambda: recorte.recortar_imagem(
+            Path(arquivo), Path(destino) if destino else None, dureza)))
+
+    @srv.tool(description="Rotoscopia: recorta o assunto quadro a quadro de um vídeo e gera um WebM com transparência "
+                          "(+ máscara em MP4). suavidade 0..0,9 tira o tremido da borda sem deixar rastro. Use com a camada "
+                          "'video' do motor 2D ou <video> no HyperFrames. Só vídeos com licença.", annotations=ESCRITA)
+    async def rotoscopia_video(arquivo: str, destino: str = "", suavidade: float = 0.6, dureza: float = 0.5,
+                               largura_max: int = 1280) -> dict:
+        from lampworks import recorte
+
+        return await anyio.to_thread.run_sync(lambda: _r(lambda: recorte.rotoscopia(
+            Path(arquivo), Path(destino) if destino else None, suavidade, dureza, largura_max)))
+
+    @srv.tool(description="Chroma key (fundo verde ou azul) → WebM com transparência. cor em hex 0xRRGGBB.",
+              annotations=ESCRITA)
+    async def chroma_key(arquivo: str, destino: str, cor: str = "0x00FF00", similaridade: float = 0.18,
+                         mistura: float = 0.08) -> dict:
+        from lampworks import recorte
+
+        return await anyio.to_thread.run_sync(lambda: _r(lambda: recorte.chroma(
+            Path(arquivo), Path(destino), cor, similaridade, mistura)))
+
+    @srv.tool(description="Mede a cor de vídeos (luz, contraste, saturação, temperatura) e, com 'alvo', devolve o filtro "
+                          "que leva o vídeo até a cor alvo (look 'medido' do Molde faz isso sozinho no render).",
+              annotations=LEITURA)
+    async def medir_cor(arquivos: list[str], alvo: dict | None = None) -> dict:
+        from lampworks import cor
+
+        def fazer():
+            medido = cor.medir_videos([Path(a) for a in arquivos])
+            saida = {"medido": medido}
+            if alvo:
+                saida.update(alvo=cor.alvo_valido(alvo), filtro=cor.filtro_para(medido, alvo) or "nenhum",
+                             distancia=cor.distancia(medido, cor.alvo_valido(alvo)))
+            return saida
+
+        return await anyio.to_thread.run_sync(lambda: _r(fazer))
+
+    @srv.tool(description="Salva a RECEITA de um estudo pronto: cada passo (medida → decisão → campo do Molde) para "
+                          "refazer o estilo em qualquer ideia. Grava JSON e Markdown na pasta receitas.",
+              annotations=ESCRITA)
+    def receita_de_estudo(estudo_id: int, nome: str = "") -> dict:
+        from lampworks import receitas
+
+        return _r(lambda: receitas.receita_de_estudo(estudo_id, nome))
+
+    @srv.tool(description="Lista as receitas salvas (aprendidas e próprias).", annotations=LEITURA)
+    def listar_receitas() -> list[dict]:
+        from lampworks import receitas
+
+        return receitas.listar()
+
+    @srv.tool(description="Lê uma receita inteira (passos, medidas, campos do Molde).", annotations=LEITURA)
+    def ver_receita(slug: str) -> dict:
+        from lampworks import receitas
+
+        return _r(lambda: receitas.obter(slug))
+
+    @srv.tool(description="Propõe aplicar uma receita num Molde existente (vira proposta; aprove com decidir_proposta).",
+              annotations=ESCRITA)
+    def aplicar_receita(slug: str, molde_id: int) -> dict:
+        from lampworks import receitas
+
+        return _r(lambda: receitas.aplicar(slug, molde_id))
+
+    @srv.tool(description="Cria um Molde novo a partir de uma receita (nasce não aprovado até a pessoa ver).",
+              annotations=ESCRITA)
+    def molde_de_receita(slug: str, nome_canal: str, nicho: str = "", formato: str = "short",
+                         duracao_alvo_s: int = 45) -> dict:
+        from lampworks import receitas
+
+        return _r(lambda: receitas.molde_de_receita(slug, nome_canal, nicho, formato, duracao_alvo_s))
+
+    @srv.tool(description="Cria um ESTILO PRÓPRIO a partir de receitas: mistura e desloca ritmo, aceleração, cor e "
+                          "paleta, registra cada decisão e recusa se ficar perto demais de uma referência. "
+                          "semente refaz igual; ousadia 0,1..1.", annotations=ESCRITA)
+    def criar_estilo_proprio(receitas_base: list[str], nome: str = "", semente: int | None = None,
+                             ousadia: float = 0.4) -> dict:
+        from lampworks import receitas
+
+        return _r(lambda: receitas.estilo_proprio(receitas_base, nome, semente, ousadia))
+
+    @srv.tool(description="Sorteia uma pauta (tema, ângulo e estrutura) de um banco local. Depois escreva o roteiro e "
+                          "chame avaliar_roteiro.", annotations=LEITURA)
+    def sortear_pauta(semente: int | None = None, nicho: str = "", formato: str = "short") -> dict:
+        from lampworks import receitas
+
+        return receitas.sortear_pauta(semente, nicho, formato)
+
+    @srv.tool(description="Avalia um roteiro (mesmo formato de produzir_com_roteiro) numa rubrica de 100 pontos: gancho, "
+                          "frases, duração, variedade visual, fidelidade ao estilo, segurança, fecho e originalidade. "
+                          "Aprova sozinho com nota >= 70 e sem bloqueio; senão devolve o que consertar.",
+              annotations=LEITURA)
+    def avaliar_roteiro(roteiro: dict, duracao_alvo_s: int = 45, receita: str = "", molde_id: int | None = None,
+                        texto_referencia: str = "") -> dict:
+        from lampworks import moldes, receitas
+
+        def fazer():
+            proibidas = []
+            alvo = duracao_alvo_s
+            if molde_id is not None:
+                m = moldes.obter(molde_id)
+                if m is None:
+                    raise ValueError("Molde não encontrado.")
+                d = moldes.dados_de(m)
+                proibidas, alvo = d.palavras_proibidas, d.duracao_alvo_s
+            return receitas.avaliar_roteiro(roteiro, alvo, proibidas, receita, texto_referencia)
+
+        try:
+            return _r(fazer)
+        except Exception as e:  # roteiro fora do formato
+            return {"erro": f"roteiro inválido: {e}"[:1500]}
+
     return srv
 
 

@@ -74,7 +74,7 @@ def _bordas(g: np.ndarray) -> np.ndarray:
 
 def medidas_por_quadro(quadros: np.ndarray) -> dict[str, np.ndarray]:
     n = len(quadros)
-    luz, sat, borda, texto = (np.zeros(n, np.float32) for _ in range(4))
+    luz, sat, borda, texto, contraste, temp = (np.zeros(n, np.float32) for _ in range(6))
     hists = np.zeros((n, 128), np.float32)
     cinzas = []
     for i, q in enumerate(quadros):
@@ -82,6 +82,8 @@ def medidas_por_quadro(quadros: np.ndarray) -> dict[str, np.ndarray]:
         cinzas.append(g)
         f = q.astype(np.float32)
         luz[i] = g.mean() / 255
+        contraste[i] = g.std() / 255
+        temp[i] = float((f[..., 0] - f[..., 2]).mean() / 255)
         mx, mn = f.max(axis=2), f.min(axis=2)
         sat[i] = float(((mx - mn) / (mx + 1)).mean())
         e = _bordas(g)
@@ -93,7 +95,7 @@ def medidas_por_quadro(quadros: np.ndarray) -> dict[str, np.ndarray]:
     for i in range(1, n):
         dif_hist[i] = 0.5 * np.abs(hists[i] - hists[i - 1]).sum()
         dif_pix[i] = np.abs(cinzas[i] - cinzas[i - 1]).mean() / 255
-    return {"luz": luz, "saturacao": sat, "bordas": borda, "texto": texto, "hists": hists,
+    return {"luz": luz, "saturacao": sat, "bordas": borda, "contraste": contraste, "temperatura": temp, "texto": texto, "hists": hists,
             "dif_hist": dif_hist, "dif_pix": dif_pix, "cinzas": np.stack(cinzas)}
 
 
@@ -263,8 +265,39 @@ def movimento_do_plano(cinzas: np.ndarray, ini: int, fim: int, fps: float) -> di
         camera = "tilt para baixo" if dy_med > 0 else "tilt para cima"
     else:
         camera = "parada"
+    curva, suavidade = curva_de_movimento(dxs, dys, zs, w)
+    if camera == "parada":
+        curva = "parada"
     return {"camera": camera, "pan_px_s": round(dx_med / w * 1920, 1), "tilt_px_s": round(dy_med / w * 1920, 1),
-            "zoom_por_s": round(zoom, 4), "tremor": round(tremor, 2), "movimento_interno": round(interno, 4)}
+            "zoom_por_s": round(zoom, 4), "tremor": round(tremor, 2), "movimento_interno": round(interno, 4),
+            "curva": curva, "suavidade": suavidade}
+
+
+def curva_de_movimento(dxs: list[float], dys: list[float], zs: list[float], w: int) -> tuple[str, float]:
+    """Como a câmera acelera dentro do plano, medido pela velocidade quadro a quadro.
+
+    'suave' (começa e termina devagar), 'entrada' (acelera), 'saida' (freia), 'linear' (velocidade constante),
+    'parada'. suavidade 0..1: 1 = velocidade muda sem trancos.
+    """
+    v = np.hypot(np.asarray(dxs, float), np.asarray(dys, float)) + np.abs(np.asarray(zs, float) - 1) * w / 2
+    if len(v) < 6 or float(v.mean()) < w * 0.0015:
+        return "parada", 1.0
+    v = np.convolve(v, np.ones(3) / 3, mode="same")  # tira o ruído da medida
+    a, b, c = (float(x.mean()) for x in np.array_split(v, 3))
+    pico = max(a, b, c) + 1e-6
+    if b >= max(a, c) and a < 0.75 * b and c < 0.75 * b:
+        curva = "suave"
+    elif a < 0.7 * c:
+        curva = "entrada"
+    elif c < 0.7 * a:
+        curva = "saida"
+    else:
+        curva = "linear"
+    # tranco: quanto o vetor de velocidade muda de um quadro para o outro (vai e volta = tranco).
+    # Mediana: um erro raro de medida não conta como tranco.
+    dv = np.hypot(np.diff(np.asarray(dxs, float)), np.diff(np.asarray(dys, float)))
+    tranco = float(np.median(dv)) / (float(np.median(np.hypot(dxs, dys))) + 1.0)
+    return curva, round(float(np.clip(1 - tranco, 0, 1)), 2)
 
 
 # ---------- cor e composição ----------
@@ -519,16 +552,25 @@ def decompor(caminho: Path, pasta: Path, max_quadros: int = 24) -> dict:
     cameras = {}
     for p in planos:
         cameras[p["movimento"]["camera"]] = round(cameras.get(p["movimento"]["camera"], 0) + p["duracao_s"], 2)
+    curvas = {}
+    for p in planos:
+        cv = p["movimento"].get("curva", "parada")
+        if cv != "parada":
+            curvas[cv] = round(curvas.get(cv, 0) + p["duracao_s"], 2)
     resumo = {
         "duracao_s": round(duracao, 2), "fps_analise": fps, "resolucao_analise": [w, h],
         "planos": len(planos), "planos_por_minuto": round(len(planos) / max(duracao, 1) * 60, 1),
         "duracao_media_plano_s": round(float(np.mean(duracoes)), 2),
         "duracao_mediana_plano_s": round(float(np.median(duracoes)), 2),
-        "transicoes": tipos, "camera_por_tempo_s": cameras,
+        "transicoes": tipos, "camera_por_tempo_s": cameras, "curva_por_tempo_s": curvas,
+        "suavidade_media": round(float(np.mean([p["movimento"].get("suavidade", 1.0) for p in planos
+                                                 if p["movimento"].get("curva") != "parada"] or [1.0])), 2),
         "movimento_interno_medio": round(float(np.mean([p["movimento"]["movimento_interno"] for p in planos] or [0])), 4),
         "texto_na_tela_pct": round(100 * float(np.mean([p["texto"] > 0.55 for p in planos] or [0])), 1),
         "tipografia": tipografia(planos),
         "luz_media": round(float(m["luz"].mean()), 3), "saturacao_media": round(float(m["saturacao"].mean()), 3),
+        "contraste_medio": round(float(m["contraste"].mean()), 3),
+        "temperatura_media": round(float(m["temperatura"].mean()), 3),
         "densidade_media": round(float(m["bordas"].mean()), 3),
         "paleta_geral": paleta(quadros[:: max(1, len(quadros) // 12)], 6),
     }

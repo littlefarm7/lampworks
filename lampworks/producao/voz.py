@@ -89,12 +89,16 @@ def _teste(texto: str, velocidade: float, destino: Path) -> Fala:
 
 async def falar(texto: str, provedor: str, voz: str, idioma: str, velocidade: float,
                 destino: Path, cliente: httpx.AsyncClient | None = None) -> Fala:
-    """Gera a voz de UMA cena (Edge ou Piper, grátis). Se falhar, tenta o Edge."""
+    """Gera a voz de UMA cena (Edge ou Piper, grátis). Se falhar, tenta o outro (o Piper vem dentro do app e
+    funciona sem internet)."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     proprio = cliente is None
     cliente = cliente or httpx.AsyncClient(timeout=60)
     try:
-        tentativas = [provedor] + ([] if provedor in ("edge", "teste") else ["edge"])
+        if provedor == "teste":
+            tentativas = ["teste"]
+        else:
+            tentativas = [provedor] + [p for p in ("edge", "piper") if p != provedor]
         erros = []
         for p in tentativas:
             try:

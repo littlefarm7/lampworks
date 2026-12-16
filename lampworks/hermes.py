@@ -24,7 +24,9 @@ SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", 
           "engenharia-reversa", "pesquisa-de-producao", "aquisicao-de-recursos", "desenvolvedor-de-capacidades",
           "analista-de-nicho", "inteligencia-de-tendencias",
           # motor HyperFrames local, sem login
-          "hyperframes-local")
+          "hyperframes-local",
+          # receitas, estilo próprio, recorte e rotoscopia (4.2)
+          "estilo-proprio")
 
 
 class ErroHermes(Exception):

@@ -66,11 +66,14 @@ LOOKS = {
 }
 
 
-def cadeia_acabamento(prod, formato: str, largura: int, altura: int) -> str:
-    """Tratamento de cor e acabamento do Molde (look, granulação, vinheta, barras de cinema, marca d'água)."""
+def cadeia_acabamento(prod, formato: str, largura: int, altura: int, cor_medida: str = "") -> str:
+    """Tratamento de cor e acabamento do Molde (look, granulação, vinheta, barras de cinema, marca d'água).
+
+    cor_medida: filtro calculado por lampworks.cor (look 'medido'), vai antes do resto.
+    """
     if prod is None:
-        return ""
-    filtros = [f for f in (LOOKS.get(prod.look, ""),) if f]
+        return cor_medida
+    filtros = [f for f in (cor_medida, LOOKS.get(prod.look, "")) if f]
     if prod.perfil == "cinematico" and prod.look == "neutro":
         filtros.append("eq=contrast=1.06:saturation=0.94,colorbalance=rs=.02:bs=-.02")
     if prod.vinheta or prod.perfil == "cinematico":

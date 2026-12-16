@@ -264,9 +264,21 @@ def _suave(x: float) -> float:
     return 1 - (1 - x) ** 3
 
 
-def _camera(camera: str, p: float, largura: int, altura: int) -> tuple[float, float, float]:
+def curva(q: float, nome: str = "suave") -> float:
+    """Progresso 0..1 com aceleração: suave (começa e termina devagar), linear, entrada (acelera), saida (freia)."""
+    q = max(0.0, min(1.0, q))
+    if nome == "linear":
+        return q
+    if nome == "entrada":
+        return q * q * q
+    if nome == "saida":
+        return 1 - (1 - q) ** 3
+    return q * q * (3 - 2 * q)
+
+
+def _camera(camera: str, p: float, largura: int, altura: int, nome_curva: str = "suave") -> tuple[float, float, float]:
     """(zoom, dx, dy) da câmera no progresso p (0..1) da cena."""
-    q = p * p * (3 - 2 * p)  # começa e termina devagar
+    q = curva(p, nome_curva)
     amp_x, amp_y = largura * 0.025, altura * 0.025
     return {
         "fixa": (1.0, 0.0, 0.0),
@@ -308,10 +320,11 @@ def plano_em(planos, t: float, duracao: float):
     return planos[-1], 1.0, len(planos) - 1
 
 
-def _transformacao_plano(pl, q: float, largura: int, altura: int) -> tuple[float, float, float, float]:
+def _transformacao_plano(pl, q: float, largura: int, altura: int,
+                         nome_curva: str = "suave") -> tuple[float, float, float, float]:
     """(zoom, foco_x, foco_y, inclinação) do plano no progresso q."""
     z = ZOOM_PLANO[pl.enquadramento]
-    qq = q * q * (3 - 2 * q)
+    qq = curva(q, nome_curva)
     fx, fy = pl.foco[0] * largura, pl.foco[1] * altura
     if pl.movimento == "aproximar":
         z *= 1 + 0.18 * qq
@@ -329,13 +342,14 @@ def _transformacao_plano(pl, q: float, largura: int, altura: int) -> tuple[float
 
 
 def compor_quadro(prontas: list[CamadaPronta], t: float, duracao: float, camera: str,
-                  largura: int, altura: int, fundo: Image.Image | None = None, planos=None) -> Image.Image:
+                  largura: int, altura: int, fundo: Image.Image | None = None, planos=None,
+                  nome_curva: str = "suave") -> Image.Image:
     p = 0.0 if duracao <= 0 else min(1.0, t / duracao)
-    zoom, cdx, cdy = _camera(camera, p, largura, altura)
+    zoom, cdx, cdy = _camera(camera, p, largura, altura, nome_curva)
     pl, q, _ = plano_em(planos, t, duracao)
     if pl is not None:  # o plano manda na câmera
         zoom, cdx, cdy = 1.0, 0.0, 0.0
-        z_pl, f_x, f_y, inclina = _transformacao_plano(pl, q, largura, altura)
+        z_pl, f_x, f_y, inclina = _transformacao_plano(pl, q, largura, altura, nome_curva)
     quadro = (fundo.convert("RGBA").resize((largura, altura)) if fundo is not None
               else Image.new("RGBA", (largura, altura), (0, 0, 0, 255)))
     for c in prontas:
@@ -442,7 +456,8 @@ def renderizar(arte, largura: int, altura: int, duracao: float, destino: Path,
             fundo = None
             if fundo_quadros:
                 fundo = Image.open(fundo_quadros[min(len(fundo_quadros) - 1, int(i * len(fundo_quadros) / n))])
-            img = compor_quadro(prontas, t, duracao, arte.camera, largura, altura, fundo, arte.planos)
+            img = compor_quadro(prontas, t, duracao, arte.camera, largura, altura, fundo, arte.planos,
+                                getattr(arte, "curva", "suave"))
             if abs(t - chave_t) < 0.5 / fps or (i == n - 1 and not quadro_chave.exists()):
                 img.save(quadro_chave, quality=90)
             proc.stdin.write(img.tobytes())

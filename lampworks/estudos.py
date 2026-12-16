@@ -214,6 +214,10 @@ def perfil_de(dec: dict, aud: dict) -> dict:
         "movimento_interno": r.get("movimento_interno_medio"),
         "texto_na_tela_pct": r.get("texto_na_tela_pct"),
         "luz": r.get("luz_media"), "saturacao": r.get("saturacao_media"), "densidade": r.get("densidade_media"),
+        "contraste": r.get("contraste_medio"), "temperatura": r.get("temperatura_media"),
+        "curva_pct": {k: round(100 * v / (sum(r.get("curva_por_tempo_s", {}).values()) or 1), 1)
+                      for k, v in r.get("curva_por_tempo_s", {}).items()},
+        "suavidade": r.get("suavidade_media"),
         "paleta": r.get("paleta_geral", []),
         "legenda_queimada": (r.get("tipografia") or {}).get("legenda_queimada_provavel"),
         "caixa_alta_pct": (r.get("tipografia") or {}).get("caixa_alta_pct"),

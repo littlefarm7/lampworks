@@ -91,7 +91,14 @@ class Producao(BaseModel):
     """Como os vídeos do canal são acabados: perfil de exportação, cor e ritmo. Vale para todos os motores."""
     perfil: Literal["padrao", "cinematico", "alta"] = "padrao"
     resolucao_alta: Literal[1440, 2160] = 1440
-    look: Literal["neutro", "quente", "frio", "preto_e_branco", "sepia", "alto_contraste", "desbotado", "noturno"] = "neutro"
+    look: Literal["neutro", "quente", "frio", "preto_e_branco", "sepia", "alto_contraste", "desbotado", "noturno",
+                  "medido"] = "neutro"
+    cor_medida: dict[str, float] = Field(default_factory=dict, description="look 'medido': luz, contraste, "
+                                         "saturacao e temperatura (vermelho - azul) que o vídeo final deve ter")
+    curva_movimento: Literal["suave", "linear", "entrada", "saida"] = Field(
+        "suave", description="aceleração da câmera: suave (começa e termina devagar), linear, entrada (acelera), "
+                             "saida (freia)")
+    receita: str = Field("", max_length=80, description="receita de estilo que deu origem a este Molde")
     granulacao: float = Field(0.0, ge=0, le=1)
     vinheta: bool = False
     barras_cinema: bool = False

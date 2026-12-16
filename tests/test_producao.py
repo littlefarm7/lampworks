@@ -103,9 +103,26 @@ def test_voz_sem_internet_avisa(monkeypatch, tmp_path):
             raise ConnectionError("sem internet")
 
     monkeypatch.setattr(edge_tts, "Communicate", SemRede)
+
+    def sem_piper(*a, **k):
+        raise ConnectionError("voz não baixou")
+
+    monkeypatch.setattr(voz, "_piper", sem_piper)
     with pytest.raises(voz.ErroVoz) as e:
         asyncio.run(voz.falar("oi", "edge", "", "pt", 1.0, tmp_path / "c.mp3"))
-    assert "edge" in str(e.value) and "internet" in str(e.value)
+    assert "edge" in str(e.value) and "piper" in str(e.value) and "internet" in str(e.value)
+
+
+def test_voz_sem_internet_usa_o_piper(monkeypatch, tmp_path):
+    import edge_tts
+
+    def sem_rede(*a, **k):
+        raise ConnectionError("sem internet")
+
+    monkeypatch.setattr(edge_tts, "Communicate", sem_rede)
+    monkeypatch.setattr(voz, "_piper", lambda texto, idioma, vel, destino: voz.Fala(destino, 1.0, [], "piper"))
+    f = asyncio.run(voz.falar("oi", "edge", "", "pt", 1.0, tmp_path / "c.mp3"))
+    assert f.provedor == "piper"
 
 
 def test_visual_do_pexels_e_cache(tmp_path):

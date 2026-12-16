@@ -193,6 +193,8 @@ class Arte(BaseModel):
     tecnica: Literal[TECNICAS] = "animacao_2d"  # type: ignore[valid-type]
     camadas: list[Camada] = Field(default_factory=list, max_length=10)
     camera: Literal[CAMERAS] = "zoom_in"  # type: ignore[valid-type]
+    curva: Literal["suave", "linear", "entrada", "saida"] = Field(
+        "suave", description="aceleração da câmera e dos planos: suave, linear, entrada (acelera), saida (freia)")
     cena_3d: Cena3D | None = None
     sons: list[SomCena] = Field(default_factory=list, max_length=12)
     planos: list[Plano] = Field(default_factory=list, max_length=8,

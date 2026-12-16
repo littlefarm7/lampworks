@@ -129,7 +129,7 @@ def tempos_whisper(arquivo: Path) -> list[Palavra] | None:
 
             _whisper["modelo"] = WhisperModel(ler_chave("LAMPWORKS_WHISPER_MODELO") or "base", device="cpu",
                                               compute_type="int8", download_root=str(pasta_dados() / "modelos"))
-        segmentos, _ = _whisper["modelo"].transcribe(str(arquivo), word_timestamps=True)
+        segmentos, _ = _whisper["modelo"].transcribe(midia.audio_16k(arquivo), word_timestamps=True)
         return [Palavra(w.word.strip(), w.start, w.end) for s in segmentos for w in (s.words or [])
                 if w.word.strip()]
     except Exception:

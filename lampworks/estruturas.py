@@ -15,6 +15,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from sqlmodel import col, select
 
+from lampworks import midia
 from lampworks.db import EstruturaNarrativa, sessao
 
 PERGUNTA = re.compile(r"\?|\b(por que|porque|como|o que|será|você sabia|imagine|e se)\b", re.I)
@@ -39,15 +40,20 @@ def transcrever_com_tempos(caminho: Path) -> dict:
 
     modelo = WhisperModel(ler_chave("LAMPWORKS_WHISPER_MODELO") or "base", device="cpu", compute_type="int8",
                           download_root=str(pasta_dados() / "modelos"))
-    segmentos, info = modelo.transcribe(str(caminho), vad_filter=True)
+    segmentos, info = modelo.transcribe(midia.audio_16k(caminho), vad_filter=True)
     trechos = [{"ini": round(s.start, 2), "fim": round(s.end, 2), "texto": s.text.strip()} for s in segmentos]
     return {"idioma": info.language, "duracao": round(info.duration, 2), "trechos": trechos}
 
 
+SEM_FALA = re.compile(r"^[\[(♪]*\s*(music|música|musica|aplausos|applause|silêncio|risos)?\s*[\])♪.]*$", re.I)
+
+
 def sugerir_batidas(trechos: list[dict], duracao: float) -> list[dict]:
     """Primeira proposta de estrutura, por pistas do texto. O agente refina."""
-    if not trechos or duracao <= 0:
-        return []
+    trechos = [t for t in trechos if not SEM_FALA.match(t.get("texto", "").strip())]
+    palavras = sum(len(t["texto"].split()) for t in trechos)
+    if not trechos or duracao <= 0 or palavras < max(4, duracao / 6):
+        return []  # sem narração (só música, ou o Whisper "ouviu" uma palavra solta na trilha)
 
     def pct(t):
         return round(100 * t / duracao, 1)
@@ -58,6 +64,7 @@ def sugerir_batidas(trechos: list[dict], duracao: float) -> list[dict]:
     revelacoes = [t for t in trechos if REVELA.search(t["texto"])]
     fecho = next((t for t in trechos if FECHO.search(t["texto"]) and t["ini"] > duracao * 0.6), None)
     fim_corpo = fecho["ini"] if fecho else duracao * 0.9
+    gancho_fim = min(gancho_fim, fim_corpo * 0.5)
     batidas = [{"nome": "gancho", "inicio_pct": 0, "fim_pct": pct(gancho_fim),
                 "objetivo": "prender nos primeiros segundos",
                 "tecnica": "pergunta aberta" if PERGUNTA.search(trechos[0]["texto"]) else "afirmação forte",
@@ -88,6 +95,15 @@ def sugerir_batidas(trechos: list[dict], duracao: float) -> list[dict]:
     batidas.append({"nome": "fechamento", "inicio_pct": pct(fim_corpo), "fim_pct": 100,
                     "objetivo": "fechar o ciclo e chamar para a ação" if fecho else "fechar o ciclo",
                     "tecnica": "loop com o começo ou chamada para ação", "exemplo": (fecho or trechos[-1])["texto"][:160]})
+    # cada batida começa onde a anterior terminou e nenhuma fica com tamanho zero
+    limpas, ini = [], 0.0
+    for b in batidas:
+        b["inicio_pct"] = max(b["inicio_pct"], ini)
+        b["fim_pct"] = min(max(b["fim_pct"], b["inicio_pct"]), 100)
+        if b["fim_pct"] - b["inicio_pct"] >= 1 or b["nome"] == "fechamento":
+            limpas.append(b)
+            ini = b["fim_pct"]
+    batidas = limpas
     perguntas = sum(1 for t in trechos if PERGUNTA.search(t["texto"]))
     for b in batidas:
         b["perguntas_no_video"] = perguntas

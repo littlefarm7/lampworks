@@ -65,6 +65,16 @@ def ffmpeg_bytes(*args: str, tempo_limite: int = 120) -> bytes:
     return proc.stdout
 
 
+def audio_16k(caminho: Path | str, tempo_limite: int = 600):
+    """Áudio mono 16 kHz em float32 (numpy), decodificado pelo FFmpeg. É o formato que o faster-whisper aceita
+    direto, sem depender do PyAV (versões novas do PyAV quebram a leitura de arquivos no faster-whisper)."""
+    import numpy as np
+
+    bruto = ffmpeg_bytes("-i", str(caminho), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-",
+                         tempo_limite=tempo_limite)
+    return np.frombuffer(bruto, dtype=np.float32).copy()
+
+
 def ffmpeg(*args: str, tempo_limite: int = 600) -> subprocess.CompletedProcess:
     return rodar([_binario("ffmpeg"), "-hide_banner", "-nostdin", "-y", *args], tempo_limite)
 

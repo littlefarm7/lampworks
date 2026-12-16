@@ -160,3 +160,28 @@ def test_ferramentas_mcp_novas():
     r = asyncio.run(srv.call_tool("registrar_pesquisa", {"nicho": "x", "videos": [{"titulo": "t", "canal": "c",
                                                                                      "views": 3}], "fonte": "web"}))
     assert json.loads(r.content[0].text)["novos"] == 1
+
+
+def test_batidas_continuas_e_video_sem_fala():
+    from lampworks import estruturas
+
+    assert estruturas.sugerir_batidas([{"ini": 0, "fim": 24, "texto": "Music"}], 24.8) == []
+    assert estruturas.sugerir_batidas([{"ini": 0, "fim": 2, "texto": "You"}], 24.8) == []
+    trechos = [{"ini": 0, "fim": 4.2, "texto": "No começo, as minas viviam inundadas."},
+               {"ini": 4.2, "fim": 9.7, "texto": "Mas a máquina gastava muito carvão."},
+               {"ini": 9.7, "fim": 30, "texto": "Watt separou o condensador."},
+               {"ini": 30, "fim": 43, "texto": "E foi assim que tudo mudou."}]
+    batidas = estruturas.sugerir_batidas(trechos, 43.8)
+    assert batidas[0]["inicio_pct"] == 0 and batidas[-1]["fim_pct"] == 100
+    for a, b in zip(batidas, batidas[1:]):
+        assert a["fim_pct"] == b["inicio_pct"]
+    assert all(b["fim_pct"] > b["inicio_pct"] for b in batidas)
+
+
+def test_audio_para_whisper_sem_pyav(tmp_path):
+    from lampworks import midia
+
+    wav = tmp_path / "tom.wav"
+    midia.ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(wav))
+    amostras = midia.audio_16k(wav)
+    assert amostras.dtype.name == "float32" and 15000 < len(amostras) < 17000

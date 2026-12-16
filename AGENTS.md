@@ -14,8 +14,16 @@ render, thumbnail, agenda e mostra os resultados.
 - Ideias: `cacar_ideias` → `instrucoes_angulos` → (você escreve) `salvar_angulos` → `guardar_ideia(angulo_id, molde_id)`
 - Vídeo: `instrucoes_roteiro` → (você escreve roteiro, metadados e a **arte de cada cena**) `planejar_video` →
   `produzir_com_roteiro` → `relatorio_producao` → (se uma cena reprovar) `corrigir_cena` → `agendar_video`
-- Arte: cada cena leva `arte.camadas` (SVGs no viewBox do formato, com profundidade, entrada, movimento e som)
-  e/ou `arte.cena_3d` (objetos, câmera e luz, renderizados no Blender). Cena sem arte e sem imagem reprova.
+- Arte: cada cena leva `arte.camadas` (SVGs no viewBox do formato, ou primitivas animadas com `tipo` + `dados`:
+  personagem, grafico_barras, grafico_linha, contador, texto_cinetico, mapa_rota, linha_do_tempo, hud,
+  particulas), `arte.planos` (geral, medio, close, detalhe, com foco e inclinação), `arte.ambiente`,
+  `arte.intensidade` e/ou `arte.cena_3d` (ambiente, objetos, boneco, modelos, luzes, névoa, partículas,
+  câmera e foco, no Blender). Cena sem arte e sem imagem reprova. O guia completo vem em `instrucoes_roteiro`.
+- Estúdio (3.1): `storyboard_previa` antes de produzir; depois `amostrar_quadros` → (você olha) `avaliar_video`;
+  `revisar_cena` (aprovar/pedir mudança) → `pedidos_de_alteracao` → `corrigir_cena`.
+- Estilos: `versoes_molde`, `restaurar_versao_molde`, `combinar_moldes`.
+- Estruturas virais: `estrutura_de_referencia` → `salvar_estrutura` → `instrucoes_roteiro(estrutura_id=...)`.
+- Pesquisa sem API: pesquise na web e grave com `registrar_pesquisa`; leia `relatorio_viral` (com limitações).
 - Motores deste computador: `motores_disponiveis`
 - Testar um Molde sem roteiro: `video_demonstracao(molde_id)`
 - Molde por vídeo de referência: `analisar_video_referencia` → (você olha os quadros) `criar_molde_da_analise`

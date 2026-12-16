@@ -186,7 +186,7 @@ def transcrever(caminho: Path) -> dict:
         nome = ler_chave("LAMPWORKS_WHISPER_MODELO") or "base"
         modelo = WhisperModel(nome, device="cpu", compute_type="int8",
                               download_root=str(pasta_dados() / "modelos"))
-        segmentos, info = modelo.transcribe(str(caminho), vad_filter=True)
+        segmentos, info = modelo.transcribe(midia.audio_16k(caminho), vad_filter=True)
         partes = [s.text.strip() for s in segmentos]
         return {"texto": " ".join(p for p in partes if p), "idioma": info.language}
     except Exception as e:  # sem internet para baixar o modelo, áudio estranho etc.

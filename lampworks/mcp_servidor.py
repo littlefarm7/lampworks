@@ -518,7 +518,11 @@ def criar_servidor() -> MCPServer:
             t = await anyio.to_thread.run_sync(estruturas.transcrever_com_tempos, arquivo)
         except Exception as e:  # modelo não baixou, áudio estranho
             return {"erro": f"Não deu para transcrever: {type(e).__name__}: {e}"}
-        return {**t, "batidas_sugeridas": estruturas.sugerir_batidas(t["trechos"], t["duracao"]),
+        batidas = estruturas.sugerir_batidas(t["trechos"], t["duracao"])
+        if not batidas:
+            return {**t, "batidas_sugeridas": [], "aviso": "Não há narração neste vídeo (só música ou silêncio): "
+                                                            "não dá para aprender a estrutura falada dele."}
+        return {**t, "batidas_sugeridas": batidas,
                 "depois": "Ajuste as batidas (nome, inicio_pct, fim_pct, objetivo, tecnica) e chame salvar_estrutura."}
 
     @srv.tool(description="Salva uma estrutura narrativa aprendida (batidas de 0% a 100%) para reutilizar em roteiros "

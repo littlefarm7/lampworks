@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 2.0
+# LampWorks 3.1
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -13,8 +13,9 @@ de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logi
 | Quem | O que faz |
 |---|---|
 | **Hermes** (o agente, com o Claude) | Escolhe nichos, cria ideias, escreve roteiros, títulos e descrições, decide quando postar |
-| **Hermes** como diretor de arte | Desenha cada cena em camadas vetoriais (SVG) e descreve cenas 3D |
-| **LampWorks** (o estúdio) | Anima as camadas, renderiza o 3D no Blender, faz voz, trilha e efeitos, edita, confere e publica |
+| **Claude** como diretor criativo | Planeja cada cena, revisa o storyboard, olha quadros do vídeo pronto e aprova ou pede correção |
+| **Hermes** como orquestrador | Usa as ferramentas do LampWorks (MCP), em 14 papéis: roteirista, animador 2D, artista 3D, diretor de áudio, controle de qualidade... |
+| **LampWorks** (o estúdio) | Anima personagens, gráficos e camadas, renderiza o 3D no Blender, faz voz, trilha, ambiência e efeitos, edita, confere e publica |
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -25,15 +26,25 @@ e o YouTube é usado pela API oficial e gratuita. Detalhes em [docs/hermes.md](d
 1. **Direção:** antes de renderizar, o LampWorks monta um plano audiovisual (técnica, câmera,
    transição e sons de cada cena) e recusa o que não daria certo: SVG quebrado, 3D sem Blender ou
    cena sem visual ligado à narração.
-2. **Motor 2D:** cada camada SVG ganha profundidade (paralaxe), câmera (zoom, pan, subir, descer),
-   entrada (surgir, deslizar, subir, crescer, desenhar) e movimento (flutuar, girar, pulsar, balançar).
-3. **Motor 3D:** a cena 3D (engrenagens, cilindros, esferas, texto...) é montada e animada no
-   **Blender** por script, renderizada na CPU e pode receber camadas 2D por cima.
-4. **Áudio:** narração grátis (Edge ou Piper), trilha original sintetizada pelo clima do canal
-   (ou suas músicas livres de direitos) e efeitos sonoros nos momentos certos, com ducking e -14 LUFS.
-5. **Checagem:** além de duração, volume e tela preta, a checagem olha cada cena: fundo genérico,
-   cena vazia ou repetida reprovam. Dá para **corrigir uma cena só**, sem refazer o vídeo.
-6. **Inspetor:** cada vídeo mostra as etapas, ferramentas, tempos, erros e o que foi feito em cada cena.
+2. **Storyboard:** um quadro por plano de cada cena, em segundos, para revisar antes de gastar tempo de render.
+3. **Motor 2D:** camadas SVG com paralaxe, câmera, entradas e movimentos, mais **primitivas animadas**:
+   personagens (andar, correr, acenar, apontar, falar, pensar, 6 expressões, boca sincronizada),
+   gráficos de barras e de linha, contadores, texto cinético, mapas com rota, linha do tempo, HUD e
+   partículas (fumaça, chuva, neve, faíscas, brasas, vapor). Cada cena pode ter **planos** (geral, médio,
+   close, detalhe) com cortes secos, como numa edição de verdade.
+4. **Motor 3D:** ambientes prontos (fábrica, laboratório, cidade, deserto, estúdio), boneco que anda,
+   modelos .glb/.obj/.fbx, luzes, névoa, partículas, travelling, órbita e foco (profundidade de campo),
+   tudo no **Blender** por script, na CPU.
+5. **Áudio:** narração grátis (Edge ou Piper), trilha original pelo clima do canal, **ambiências**
+   (vento, chuva, fábrica, noite, oceano, cidade, fogo, caverna), camada de tensão que segue a intensidade
+   de cada cena, efeitos sonoros, limpeza da voz, ducking, -14 LUFS e pico abaixo de -0,2 dB.
+6. **Acabamento:** perfis de exportação (Padrão 1080p30, Cinematográfico 24 fps, Alta 1440p/2160p), looks
+   de cor, granulação, vinheta, barras de cinema e marca d'água. Usa a placa de vídeo quando dá
+   (NVENC, AMF, VAAPI, QSV, VideoToolbox) e volta para a CPU sozinho.
+7. **Checagem:** duração, volume, pico, tela preta, decodificação completa, movimento e ritmo de cada cena;
+   fundo genérico, cena vazia ou repetida reprovam. O diretor recebe **quadros amostrados** do vídeo final
+   para olhar e dar nota. Dá para **corrigir uma cena só**, sem refazer o vídeo.
+8. **Inspetor:** cada vídeo mostra as etapas, ferramentas, tempos, erros e o que foi feito em cada cena.
 
 O Blender é opcional e grátis ([blender.org](https://www.blender.org/download/)). Sem ele, as cenas
 são 2D. Ajustes: `LAMPWORKS_3D_AMOSTRAS` (qualidade), `LAMPWORKS_3D_ESCALA` (resolução do 3D),
@@ -126,20 +137,23 @@ O Hermes sempre pergunta antes de publicar algo no YouTube.
 | **Início** | Canais, views, receita e vídeos sendo feitos |
 | **Hermes** | Ligar o Hermes com um clique e copiar pedidos prontos |
 | **Canais** | Vincular canais (assistente) e escolher o Molde de cada um |
-| **Moldes** | O jeito de cada canal; 14 estilos de edição; aprender com um vídeo de referência |
-| **Ideias** | Buscar vídeos que tiveram 3x ou mais as views normais do canal, e guardar ideias |
+| **Estúdio** | Storyboard, linha do tempo com as faixas, prévia de cada cena, aprovar ou pedir mudança |
+| **Moldes** | O jeito de cada canal; 14 estilos; aprender com um vídeo de referência; versões e combinar moldes |
+| **Ideias** | Vídeos que tiveram 3x ou mais as views normais do canal, pesquisas do Hermes na web e ideias |
 | **Vídeos** | A fila de vídeos, o vídeo de demonstração e cada vídeo pronto (título, thumbnail, checagem) |
 | **Publicação** | Os vídeos agendados no YouTube: editar, reagendar ou cancelar |
 | **Resultados** | Receita (AdSense, vendas e parcerias) e views de cada canal |
 | **Ajustes** | Chaves opcionais e grátis (fotos do Pexels/Pixabay) |
 
-**Busca de ideias:** usa o login do canal vinculado (sem chave). Cada busca nova gasta cerca de 100 a 130
+**Pesquisa sem API:** o Hermes pesquisa na web e registra os vídeos com `registrar_pesquisa`; o LampWorks
+calcula os destaques (outliers) e mostra as limitações dos dados. A API do YouTube fica para envio e resultados.
+
+**Busca de ideias pelo YouTube:** usa o login do canal vinculado (sem chave). Cada busca nova gasta cerca de 100 a 130
 unidades da cota grátis do YouTube; o mesmo nicho em 24 h vem do cache e não gasta nada.
 
-**Cada vídeo passa por 10 etapas**, salvas na pasta do vídeo (se parar no meio, continua de onde parou):
-roteiro (do Hermes), conferência, voz, tempo de cada palavra, imagens, montagem com o estilo do Molde,
-render em 1080p com áudio em -14 LUFS, 2 thumbnails, metadados e checagem final (duração, tela preta,
-silêncio, legenda dentro da tela e volume). Vídeo que não passa na checagem não vai para o YouTube.
+**Cada vídeo passa por 11 etapas**, salvas na pasta do vídeo (se parar no meio, continua de onde parou, e
+cenas já aprovadas são reaproveitadas): roteiro (do Hermes), revisão, direção, voz, tempo de cada palavra,
+visuais, montagem com o estilo do Molde, render pelo perfil do Molde, thumbnails, metadados e checagem final. Vídeo que não passa na checagem não vai para o YouTube.
 
 **Música:** coloque faixas **livres de direitos** na pasta `musicas/` (dentro da pasta de dados).
 Sem músicas, o vídeo sai só com a narração.
@@ -252,6 +266,10 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **3.1.0:** estúdio autônomo: personagens e gráficos animados, planos e cortes, 3D com ambientes e
+  boneco, ambiências e tensão no áudio, perfis de exportação e GPU, storyboard, tela Estúdio com
+  aprovação por cena, versões e combinação de Moldes, estruturas narrativas, pesquisa sem API e QC por
+  amostragem de quadros. Auditoria dos motores em [docs/motores.md](docs/motores.md).
 - **2.0.0:** estúdio de produção visual (motor 2D de camadas SVG, 3D no Blender, plano de direção,
   trilha e efeitos originais, checagem visual, inspetor e correção de cena) e nova identidade monocromática.
 - **0.8.0:** app sem IA paga (o Hermes escreve tudo), assistente para vincular o canal, tela Começar,

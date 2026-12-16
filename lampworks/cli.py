@@ -17,7 +17,7 @@ from lampworks.provedores.chaves import POR_NOME, estado_chaves, testar_chave
 
 app = typer.Typer(help="LampWorks: descubra, produza e publique vídeos automaticamente.",
                   no_args_is_help=True, add_completion=False)
-chaves_app = typer.Typer(help="Ver, salvar e testar as chaves das IAs.", no_args_is_help=True)
+chaves_app = typer.Typer(help="Ver, salvar e testar as chaves opcionais (bancos de imagem, YouTube).", no_args_is_help=True)
 app.add_typer(chaves_app, name="chaves")
 ideias_app = typer.Typer(help="Ideias guardadas para produção.", no_args_is_help=True)
 app.add_typer(ideias_app, name="ideias")
@@ -29,8 +29,6 @@ canais_app = typer.Typer(help="Canais do YouTube conectados por login do Google.
 app.add_typer(canais_app, name="canais")
 upload_app = typer.Typer(help="Fila de publicações no YouTube.", no_args_is_help=True)
 app.add_typer(upload_app, name="upload")
-piloto_app = typer.Typer(help="Piloto automático: caçar, produzir e agendar todo dia.", no_args_is_help=True)
-app.add_typer(piloto_app, name="piloto")
 hermes_app = typer.Typer(help="Integração com o Hermes Agent.", no_args_is_help=True)
 app.add_typer(hermes_app, name="hermes")
 
@@ -67,7 +65,7 @@ def iniciar(
 
     from lampworks import trabalhos
 
-    # produz, envia, agenda e roda o piloto em segundo plano (se nenhum outro processo já faz isso)
+    # produz, envia, agenda e atualiza o painel em segundo plano (se nenhum outro processo já faz isso)
     trabalhos.iniciar_tudo()
     url = f"http://127.0.0.1:{porta}"
     aplicativo = create_app()
@@ -109,7 +107,7 @@ def chaves_listar(json_: bool = typer.Option(False, "--json", help="Saída em JS
 
 
 @chaves_app.command("definir")
-def chaves_definir(nome: str = typer.Argument(..., help="Ex.: ANTHROPIC_API_KEY")):
+def chaves_definir(nome: str = typer.Argument(..., help="Ex.: PEXELS_API_KEY")):
     """Salva uma chave. O valor é digitado escondido, nunca aparece na tela."""
     nome = nome.upper()
     if nome not in POR_NOME:
@@ -174,16 +172,14 @@ def cacar(
 @app.command()
 def angulos(
     video_id: str = typer.Argument(..., help="ID do vídeo (da saída de 'lampworks cacar')."),
-    novos: bool = typer.Option(False, "--novos", help="Gerar mais 5 mesmo se já existirem."),
-    arquivo: Optional[str] = typer.Option(None, "--arquivo", help="Modo agente: JSON com os ângulos escritos pelo agente."),
-    instrucoes: bool = typer.Option(False, "--instrucoes", help="Modo agente: mostra os dados e o formato para escrever."),
+    arquivo: Optional[str] = typer.Option(None, "--arquivo", help="JSON com os ângulos escritos pelo agente."),
+    instrucoes: bool = typer.Option(False, "--instrucoes", help="Mostra os dados e o formato para o agente escrever."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
 ):
-    """Ângulos novos para um vídeo viral (modo agente: o agente escreve; modo API: o Claude cria)."""
+    """Ângulos novos para um vídeo viral. Quem escreve é o agente; aqui você vê, salva ou pega as instruções."""
     from pathlib import Path
 
     from lampworks import ideias
-    from lampworks.provedores import texto
 
     if instrucoes:
         try:
@@ -198,12 +194,8 @@ def angulos(
         except Exception as e:
             _falhar(f"Ângulos inválidos: {e}", json_)
     lista = ideias.angulos_salvos(video_id)
-    if not arquivo and (novos or not lista):
-        try:
-            asyncio.run(ideias.gerar_angulos(video_id))
-        except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
-            _falhar(str(e), json_)
-        lista = ideias.angulos_salvos(video_id)
+    if not lista and not json_:
+        typer.echo("Nenhum ângulo ainda. Peça ao Hermes, ou veja o formato com: lampworks angulos ID --instrucoes")
     dados = [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque} for a in lista]
     texto_saida = "\n".join(f"[{a['id']}] {a['titulo']}\n      Gancho: {a['gancho']}" for a in dados)
     _imprimir(dados, json_, texto_saida)
@@ -339,7 +331,7 @@ def instrucoes_roteiro(
     tema: str = typer.Option("", "--tema", help="Tema do vídeo."),
     ideia: Optional[int] = typer.Option(None, "--ideia", help="ID de uma ideia guardada (usa tema e gancho dela)."),
 ):
-    """Modo agente: regras do Molde e formato JSON para o agente escrever o roteiro e os metadados."""
+    """Regras do Molde e formato JSON para o agente escrever o roteiro e os metadados."""
     from lampworks import moldes
     from lampworks.db import Ideia, sessao
     from lampworks.producao import roteiro
@@ -429,15 +421,14 @@ def _resumo_producao(p) -> dict:
 def produzir(
     ideia: Optional[list[int]] = typer.Option(None, "--ideia", help="ID de ideia pronta (pode repetir)."),
     molde: Optional[int] = typer.Option(None, "--molde", help="Molde para os temas."),
-    tema: Optional[list[str]] = typer.Option(None, "--tema", help="Tema livre (pode repetir)."),
     demo: bool = typer.Option(False, "--demo", help="Vídeo de demonstração, sem gastar nada."),
-    roteiro_arq: Optional[str] = typer.Option(None, "--roteiro", help="Modo agente: arquivo JSON com o roteiro escrito pelo agente."),
-    metadados_arq: Optional[str] = typer.Option(None, "--metadados", help="Modo agente: arquivo JSON com títulos, descrição e tags."),
+    roteiro_arq: Optional[str] = typer.Option(None, "--roteiro", help="Arquivo JSON com o roteiro escrito pelo agente."),
+    metadados_arq: Optional[str] = typer.Option(None, "--metadados", help="Arquivo JSON com títulos, descrição e tags (opcional)."),
     agora_: bool = typer.Option(False, "--agora", help="Produzir já, neste terminal, e esperar terminar."),
     qualidade: str = typer.Option("final", help="final (1080p), rapida (540p) ou teste."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
 ):
-    """Põe vídeos na fila de produção (com IA paga, pergunte antes de rodar em massa)."""
+    """Põe um vídeo na fila: com o roteiro do agente (--roteiro) ou de demonstração (--demo). Não usa IA paga."""
     from lampworks import producao
     from lampworks.db import Ideia, sessao
     from lampworks.producao import fila
@@ -465,25 +456,17 @@ def produzir(
             criados.append(producao.criar(alvo, ideia_id=ideia_id, roteiro_pronto=rot, metadados_prontos=meta))
         except (ValidationError, OSError, ValueError) as e:
             _falhar(f"Roteiro inválido: {e}", json_)
-        ideia, tema, demo = None, None, False
-    try:
-        for i in ideia or []:
-            with sessao() as s:
-                obj = s.get(Ideia, i)
-            if obj is None or not obj.molde_id:
-                _falhar(f"A ideia {i} não existe ou não está ligada a um Molde.", json_)
-            criados.append(producao.criar(obj.molde_id, ideia_id=i))
-        if tema or demo:
-            if molde is None:
-                _falhar("Informe --molde.", json_, 2)
-            if demo:
-                criados.append(producao.criar(molde, demo=True))
-            for t in tema or []:
-                criados.append(producao.criar(molde, tema=t))
-    except ValueError as e:
-        _falhar(str(e), json_)
+        demo = False
+    if demo:
+        if molde is None:
+            _falhar("Informe --molde.", json_, 2)
+        try:
+            criados.append(producao.criar(molde, demo=True))
+        except ValueError as e:
+            _falhar(str(e), json_)
     if not criados:
-        _falhar("Nada para produzir. Use --ideia, --tema ou --demo.", json_, 2)
+        _falhar("Nada para produzir. Use --roteiro (escrito pelo agente) ou --demo. "
+                "Veja as regras do roteiro com: lampworks instrucoes --molde ID --tema \"...\"", json_, 2)
     if agora_:
         ids = [p.id for p in criados]
         for pid in ids:
@@ -553,36 +536,13 @@ def video(video_id: int = typer.Argument(...), json_: bool = typer.Option(False,
     _imprimir(dados, json_, f"[{p.id}] {p.titulo} — {p.status}\nVídeo: {dados['arquivo_video']}")
 
 
-@app.command()
-def custo(
-    videos: int = typer.Option(1, "--videos", help="Quantos vídeos estimar."),
-    molde: Optional[int] = typer.Option(None, "--molde", help="Molde do lote."),
-    mes: Optional[str] = typer.Option(None, "--mes", help="Relatório de gastos do mês (AAAA-MM)."),
-    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
-):
-    """Quanto a IA custou no mês (por vídeo e por canal) e quanto um lote deve custar."""
-    from lampworks import painel as mod
-    from lampworks.producao import fila
-
-    e = fila.estimar_custo(videos, molde)
-    r = mod.resumo(mes)
-    dados = {"estimativa": e, "mes": r["mes"], "total_mes_brl": r["custo_ia_brl"],
-             "por_canal": {c["nome"]: c["custo_brl"] for c in r["canais"]}, "sem_canal_brl": r["sem_canal_brl"],
-             "por_tarefa": r["custo_por_tarefa"], "por_video": r["custo_por_video"]}
-    linhas = [f"Custo de IA em {r['mes']}: R$ {r['custo_ia_brl']:.2f}"]
-    linhas += [f"  {v['titulo'][:60]}: R$ {v['custo_brl']:.4f}" for v in r["custo_por_video"][:15]]
-    linhas.append(f"Estimativa para {videos} vídeo(s): R$ {e['total_brl']:.2f} (R$ {e['por_video_brl']:.2f} "
-                  f"por vídeo, modo {e['modo']}). Base: {e['base']}.")
-    _imprimir(dados, json_, "\n".join(linhas))
-
-
 @app.command("painel")
 def ver_painel(
     mes: Optional[str] = typer.Option(None, "--mes", help="AAAA-MM (padrão: mês atual)."),
     atualizar: bool = typer.Option(False, "--atualizar", help="Puxar os números do YouTube antes."),
     json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
 ):
-    """Receita do mês (AdSense, vendas, parcerias), custo de IA, lucro e números por canal."""
+    """Receita do mês (AdSense, vendas, parcerias), lucro e números por canal."""
     from lampworks import painel as mod
 
     avisos = mod.atualizar_todos() if atualizar else []
@@ -590,8 +550,8 @@ def ver_painel(
     for c in r["canais"]:
         c["atualizado"] = c["atualizado"].isoformat() if c["atualizado"] else None
     r["atualizacao"] = avisos
-    linhas = [f"{r['mes']}: receita R$ {r['receita_brl']:.2f} · custo IA R$ {r['custo_ia_brl']:.2f} · "
-              f"lucro R$ {r['lucro_brl']:.2f} · views 30d {r['views_30']}"]
+    linhas = [f"{r['mes']}: receita R$ {r['receita_brl']:.2f} · lucro R$ {r['lucro_brl']:.2f} · "
+              f"views 30d {r['views_30']}"]
     for c in r["canais"]:
         linhas.append(f"  {c['nome']}: {c['inscritos']} inscritos, {c['views_30']} views/30d, "
                       f"receita R$ {c['receita_brl']:.2f}, lucro R$ {c['lucro_brl']:.2f}")
@@ -617,53 +577,6 @@ def lancar_receita(
     except (mod.ErroPainel, ValueError) as e:
         _falhar(str(e), False)
     typer.echo(f"Lançado: {r.tipo} de R$ {r.valor_brl:.2f} em {r.dia.isoformat()}.")
-
-
-@piloto_app.command("listar")
-def piloto_listar(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
-    """Mostra o piloto automático de cada Molde."""
-    from lampworks import moldes, piloto
-
-    dados = []
-    for m in moldes.listar():
-        p = piloto.obter(m.id)
-        dados.append({"molde_id": m.id, "canal": m.nome, "ativo": p.ativo, "hora": p.hora, "nicho": p.nicho,
-                      "videos_por_dia": p.videos_por_dia, "custo_dia_brl": piloto.custo_por_dia(m.id),
-                      "ultimo_resultado": p.ultimo_resultado})
-    _imprimir(dados, json_, "\n".join(f"[{d['molde_id']}] {d['canal']}: {'LIGADO' if d['ativo'] else 'desligado'} "
-                                      f"às {d['hora']}, {d['videos_por_dia']}/dia (~R$ {d['custo_dia_brl']:.2f}/dia)"
-                                      for d in dados) or "Nenhum Molde.")
-
-
-@piloto_app.command("configurar")
-def piloto_configurar(
-    molde: int = typer.Argument(..., help="ID do Molde."),
-    ligar: Optional[bool] = typer.Option(None, "--ligar/--desligar", help="Liga (gasta dinheiro todo dia) ou desliga."),
-    hora: Optional[str] = typer.Option(None, help="HH:MM no fuso do Molde."),
-    nicho: Optional[str] = typer.Option(None, help="Nicho para caçar (vazio = nicho do Molde)."),
-    videos: Optional[int] = typer.Option(None, "--videos", help="Vídeos por dia (1 a 10)."),
-):
-    """Configura o piloto automático de um Molde."""
-    from lampworks import piloto
-
-    try:
-        p = piloto.configurar(molde, ligar, hora, nicho, videos)
-    except piloto.ErroPiloto as e:
-        _falhar(str(e), False)
-    typer.echo(f"Piloto do Molde {molde}: {'LIGADO' if p.ativo else 'desligado'} às {p.hora}, "
-               f"{p.videos_por_dia} vídeo(s)/dia, ~R$ {piloto.custo_por_dia(molde):.2f}/dia.")
-
-
-@piloto_app.command("rodar")
-def piloto_rodar(molde: int = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
-    """Roda o piloto agora (caça, cria ângulos e põe vídeos na fila; gasta dinheiro)."""
-    from lampworks import ideias, piloto
-
-    try:
-        r = piloto.rodar(molde)
-    except (piloto.ErroPiloto, ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube) as e:
-        _falhar(str(e), json_)
-    _imprimir(r, json_, "\n".join(f"[{c['producao_id']}] {c['tema']}" for c in r["criados"]) or r["aviso"])
 
 
 @app.command()

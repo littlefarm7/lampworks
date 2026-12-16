@@ -12,17 +12,17 @@ def test_pasta_dados_cria_subpastas(pasta_isolada):
 
 
 def test_salvar_ler_e_remover_chave():
-    salvar_chave("ANTHROPIC_API_KEY", "  sk-ant-123456789  ")
-    assert ler_chave("ANTHROPIC_API_KEY") == "sk-ant-123456789"
-    salvar_chave("ANTHROPIC_API_KEY", "")
-    assert ler_chave("ANTHROPIC_API_KEY") == ""
+    salvar_chave("PEXELS_API_KEY", "  px-123456789  ")
+    assert ler_chave("PEXELS_API_KEY") == "px-123456789"
+    salvar_chave("PEXELS_API_KEY", "")
+    assert ler_chave("PEXELS_API_KEY") == ""
 
 
 def test_env_do_sistema_e_fallback(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-do-sistema")
-    assert ler_chave("OPENAI_API_KEY") == "sk-do-sistema"
-    salvar_chave("OPENAI_API_KEY", "sk-do-arquivo")
-    assert ler_chave("OPENAI_API_KEY") == "sk-do-arquivo"
+    monkeypatch.setenv("PIXABAY_API_KEY", "sk-do-sistema")
+    assert ler_chave("PIXABAY_API_KEY") == "sk-do-sistema"
+    salvar_chave("PIXABAY_API_KEY", "sk-do-arquivo")
+    assert ler_chave("PIXABAY_API_KEY") == "sk-do-arquivo"
 
 
 def test_env_so_dono_le():

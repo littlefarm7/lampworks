@@ -166,7 +166,7 @@ class Producao(SQLModel, table=True):
     # na_fila, produzindo, pronto, erro, cancelado
     status: str = Field(default="na_fila", index=True)
     etapa: str = ""
-    auto_agendar: bool = False  # piloto automático: agenda sozinho quando ficar pronto
+    auto_agendar: bool = False  # agenda sozinho quando ficar pronto
     pasta: str = ""
     erro: str = ""
     custo_brl: float = 0.0
@@ -225,19 +225,6 @@ class ReceitaManual(SQLModel, table=True):
     valor_brl: float = 0.0
     dia: date = Field(index=True)
     criado_em: datetime = Field(default_factory=agora)
-
-
-class Piloto(SQLModel, table=True):
-    """Piloto automático de um Molde: caçar, produzir e agendar todo dia."""
-
-    id: Optional[int] = Field(default=None, primary_key=True)
-    molde_id: int = Field(foreign_key="molde.id", index=True, unique=True)
-    ativo: bool = False
-    hora: str = "07:00"  # no fuso do Molde
-    nicho: str = ""  # vazio = nicho do Molde
-    videos_por_dia: int = 1
-    ultimo_em: Optional[datetime] = None
-    ultimo_resultado: str = ""
 
 
 def como_utc(dt: datetime) -> datetime:

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Hermes{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Hermes</h1><p class="sub">O Hermes, com o Claude, pensa e escreve: ideias, roteiros e títulos. O LampWorks faz o resto de graça: voz, edição, thumbnail e postagem.</p></div>
+</header>
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<section class="cartao ligar-hermes {{ 'ligado' if instalado }}">
+  {% if instalado %}
+  <div>
+    <h2>{{ icone('check') }} O Hermes está ligado ao LampWorks</h2>
+    <p class="sub">Abra uma conversa nova no Hermes e use os pedidos abaixo.</p>
+  </div>
+  <form method="post" action="/hermes/instalar"><button class="botao" type="submit">Ligar de novo</button></form>
+  {% elif existe %}
+  <div>
+    <h2>Ligue o Hermes com um clique</h2>
+    <p class="sub">O LampWorks se registra no Hermes e instala as {{ skills | length }} habilidades dele (achar ideias, fazer vídeo, agendar, relatório e criar Molde). Seu arquivo de configuração ganha um backup antes.</p>
+  </div>
+  <form method="post" action="/hermes/instalar"><button class="botao primario grande" type="submit">Ligar o Hermes</button></form>
+  {% else %}
+  <div>
+    <h2>Instale o Hermes primeiro</h2>
+    <p class="sub">Não achei o Hermes neste computador. Instale o Hermes Agent, escolha o Claude como modelo e volte aqui para ligar com um clique.</p>
+  </div>
+  <a class="botao primario" href="https://github.com/NousResearch/hermes-agent" target="_blank" rel="noopener">{{ icone('externo') }} Como instalar o Hermes</a>
+  {% endif %}
+</section>
+
+<section class="cartao">
+  <h2>Pedidos prontos</h2>
+  <p class="sub">Copie e cole no Hermes. Ele sempre pergunta antes de publicar algo no YouTube.</p>
+  <div class="pedidos">
+    {{ pedido(pedido_molde, "Criar um Molde") }}
+    {% for x in pedidos_hermes %}{{ pedido(x.texto, x.titulo) }}{% endfor %}
+  </div>
+</section>
+
+<details class="cartao avancado">
+  <summary><strong>Avançado: outros agentes e perfis</strong></summary>
+  <div class="grade-campos dois">
+    <div>
+      <h3>Um perfil do Hermes por canal</h3>
+      <form method="post" action="/hermes/instalar" class="linha-botoes form-agendar">
+        <label>Nome do perfil<input name="perfil" placeholder="ex.: fatos-incriveis"></label>
+        <button class="botao" type="submit">Ligar neste perfil</button>
+      </form>
+    </div>
+    <div>
+      <h3>Claude Code e outros agentes (MCP)</h3>
+      <pre class="codigo">claude mcp add lampworks -- {{ comando }}</pre>
+      <p class="meta">Codex, OpenCode e outros: use o comando <code>{{ comando }}</code> (stdio).</p>
+    </div>
+  </div>
+  <details><summary>{{ ferramentas | length }} ferramentas que o agente pode usar</summary>
+    <ul class="ferramentas">{% for f in ferramentas %}<li><code>{{ f.nome }}</code> <span class="meta">{{ f.descricao }}</span></li>{% endfor %}</ul>
+  </details>
+</details>
+{% endblock %}

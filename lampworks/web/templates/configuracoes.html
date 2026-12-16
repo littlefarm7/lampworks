@@ -1,43 +1,36 @@
 {% extends "base.html" %}
-{% block titulo %}Configurações{% endblock %}
+{% block titulo %}Ajustes{% endblock %}
 {% block conteudo %}
 <header class="topo">
   <div>
-    <h1>Configurações</h1>
-    <p class="sub">Cole suas chaves e teste cada uma com um clique.</p>
+    <h1>Ajustes</h1>
+    <p class="sub">Nada aqui é obrigatório. O LampWorks funciona sem chave nenhuma: quem escreve é o Hermes, a voz é grátis e as cenas podem ser desenhadas pelo app.</p>
   </div>
 </header>
 
-{% if salvo %}<div class="aviso ok" role="status">{{ icone('check') }} Chaves salvas.</div>{% endif %}
+{% if salvo %}<div class="aviso ok" role="status">{{ icone('check') }} Ajustes salvos.</div>{% endif %}
 
 <div class="cartao info">
   {{ icone('pasta') }}
-  <p>As chaves ficam só neste computador, no arquivo <code>{{ pasta }}/.env</code>. Nada é enviado para o Git nem para outro lugar.
-  Para deixar um campo como está, deixe-o vazio.</p>
+  <p>Tudo fica só neste computador, em <code>{{ pasta }}</code>. Para deixar um campo como está, deixe-o vazio.</p>
 </div>
 
 <form method="post" action="/configuracoes/salvar" class="form-chaves">
-  <fieldset class="cartao">
-    <legend>Quem escreve os textos</legend>
-    <label class="check opcao-modo"><input type="radio" name="modo_ia" value="agente" {{ 'checked' if modo_ia == 'agente' }}>
-      <span><strong>Seu agente (Hermes)</strong> — recomendado. O agente escolhe nichos, escreve ângulos, roteiros e títulos com o modelo dele; o LampWorks só executa e <strong>nunca gasta crédito de API</strong>.</span></label>
-    <label class="check opcao-modo"><input type="radio" name="modo_ia" value="api" {{ 'checked' if modo_ia == 'api' }}>
-      <span><strong>API do Claude</strong> — o próprio LampWorks escreve, usando a chave abaixo (gasta crédito da API).</span></label>
-  </fieldset>
   {% for grupo, chaves in grupos.items() %}
+  {% set lista = chaves | rejectattr('tipo', 'equalto', 'arquivo') | list %}
+  {% if lista %}
   <fieldset class="cartao">
     <legend>{{ grupo }}</legend>
-    {% for c in chaves %}
+    {% for c in lista %}
     <div class="campo">
       <div class="campo-topo">
-        <label for="{{ c.nome }}">{{ c.rotulo }}{% if c.recomendada %} <span class="selo">recomendada</span>{% endif %}</label>
-        {% if c.configurada %}<span class="estado ok">configurada {{ c.mascara }}</span>{% else %}<span class="estado">não configurada</span>{% endif %}
+        <label for="{{ c.nome }}">{{ c.rotulo }}</label>
+        {% if c.configurada %}<span class="estado ok">configurada {{ c.mascara }}</span>{% else %}<span class="estado">opcional</span>{% endif %}
       </div>
-      <p class="ajuda">{{ c.descricao }} <a href="{{ c.link }}" target="_blank" rel="noopener">Onde pegar</a></p>
+      <p class="ajuda">{{ c.descricao }} <a href="{{ c.link }}" target="_blank" rel="noopener">Pegar a chave grátis</a></p>
       <div class="linha">
-        <input id="{{ c.nome }}" name="{{ c.nome }}" type="{{ 'text' if c.tipo == 'arquivo' else 'password' }}"
-               autocomplete="off" spellcheck="false"
-               placeholder="{{ '/caminho/para/client_secret.json' if c.tipo == 'arquivo' else ('cole uma nova chave para trocar' if c.configurada else 'cole a chave aqui') }}">
+        <input id="{{ c.nome }}" name="{{ c.nome }}" type="password" autocomplete="off" spellcheck="false"
+               placeholder="{{ 'cole uma nova chave para trocar' if c.configurada else 'cole a chave aqui' }}">
         <button type="button" class="botao" {% if not c.configurada %}disabled title="Salve a chave antes de testar"{% endif %}
                 hx-post="/configuracoes/testar/{{ c.nome }}" hx-target="#teste-{{ c.nome }}" hx-indicator="#ind-{{ c.nome }}">Testar</button>
         <span id="ind-{{ c.nome }}" class="htmx-indicator carregando">Testando…</span>
@@ -47,7 +40,10 @@
     </div>
     {% endfor %}
   </fieldset>
+  {% endif %}
   {% endfor %}
-  <div class="acoes"><button type="submit" class="botao primario">Salvar chaves</button></div>
+  <div class="acoes"><button type="submit" class="botao primario">Salvar ajustes</button></div>
 </form>
+
+<div class="cartao info">{{ icone('tv') }}<p>O arquivo do Google (para postar no YouTube) é enviado pelo <a href="/canais/vincular">assistente de Canais</a>.</p></div>
 {% endblock %}

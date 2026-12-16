@@ -35,8 +35,9 @@
 </div>
 {% else %}
 <div class="cartao vazio grande">
-  <p>Nenhum Molde ainda. Crie um do zero ou deixe o LampWorks aprender com um vídeo que você admira.</p>
+  <p>Nenhum Molde ainda. Crie um preenchendo o formulário, aprenda com um vídeo que você admira ou peça ao Hermes.</p>
   <div class="botoes"><a class="botao" href="/aprender">Aprender com vídeo</a><a class="botao primario" href="/moldes/novo">Criar do zero</a></div>
+  {{ pedido(pedido_molde, "Ou peça ao Hermes") }}
 </div>
 {% endif %}
 {% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Canais{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Canais</h1><p class="sub">Os canais do YouTube vinculados e o Molde de cada um. O Molde diz como os vídeos do canal são feitos.</p></div>
+  <a class="botao primario" href="/canais/vincular">+ Vincular outro canal</a>
+</header>
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+{% if canais %}
+<div class="grade-canais">
+  {% for c in canais %}
+  <article class="cartao canal {{ '' if c.ativo else 'inativo' }}">
+    <div class="cab-canal">
+      {% if c.thumbnail %}<img class="avatar" src="{{ c.thumbnail }}" alt="" onerror="this.style.visibility='hidden'">{% else %}<span class="avatar">{{ c.nome[:1] }}</span>{% endif %}
+      <div><h3>{{ c.nome }}</h3><small class="meta">{{ c.inscritos | compacto }} inscritos{% if c.monetizado %}, monetizado{% endif %}{% if not c.ativo %}, desconectado{% endif %}</small></div>
+    </div>
+    {% if c.ativo %}
+    <form method="post" action="/canais/{{ c.id }}/molde" class="grade-campos dois">
+      <label>Molde do canal<select name="molde_id"><option value="">Nenhum</option>{% for m in lista_moldes %}<option value="{{ m.id }}" {{ 'selected' if c.molde_id == m.id }}>{{ m.nome }}</option>{% endfor %}</select></label>
+      <label>Idioma<select name="idioma">{% for cod, nome in [("pt", "Português"), ("en", "Inglês"), ("es", "Espanhol")] %}<option value="{{ cod }}" {{ 'selected' if c.idioma == cod }}>{{ nome }}</option>{% endfor %}</select></label>
+      <div class="linha-botoes largo">
+        <button class="botao primario pequeno" type="submit">Salvar</button>
+        {% if not lista_moldes %}<a class="botao pequeno" href="/moldes/novo">Criar um Molde</a>{% endif %}
+      </div>
+    </form>
+    <form method="post" action="/canais/{{ c.id }}/desconectar" onsubmit="return confirm('Desconectar {{ c.nome }}? Os vídeos já agendados continuam no YouTube.')">
+      <button class="botao pequeno perigo" type="submit">Desconectar</button>
+    </form>
+    {% else %}
+    <a class="botao pequeno" href="/canais/vincular#passo-5">Conectar de novo</a>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao vazio grande"><p>Nenhum canal vinculado.</p><a class="botao primario" href="/canais/vincular">Vincular canal</a></div>
+{% endif %}
+{% endblock %}

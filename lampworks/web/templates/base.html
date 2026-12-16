@@ -1,4 +1,4 @@
-{% from "_icones.html" import icone, logo %}
+{% from "_icones.html" import icone, logo, pedido %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -8,12 +8,31 @@
   <link rel="stylesheet" href="/static/estilo.css">
   <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
   <script src="/static/htmx.min.js" defer></script>
+  <script>
+    function lwCopiar(botao) {
+      const texto = botao.dataset.texto;
+      const pronto = () => {
+        const rotulo = botao.querySelector("span");
+        rotulo.textContent = "Copiado";
+        botao.classList.add("copiado");
+        setTimeout(() => { rotulo.textContent = "Copiar"; botao.classList.remove("copiado"); }, 1800);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(texto).then(pronto);
+      } else {
+        const area = document.createElement("textarea");
+        area.value = texto; document.body.appendChild(area); area.select();
+        document.execCommand("copy"); area.remove(); pronto();
+      }
+    }
+  </script>
 </head>
 <body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <div class="app">
     <aside class="lateral">
       <a class="marca" href="/">{{ logo() }}<span>LampWorks</span></a>
-      <nav>
+      <nav aria-label="Menu">
         {% for chave, rotulo, url, ic in menu %}
         <a href="{{ url }}" class="item{% if chave == ativo %} ativo{% endif %}"{% if chave == ativo %} aria-current="page"{% endif %}>
           {{ icone(ic) }}<span>{{ rotulo }}</span>
@@ -24,10 +43,10 @@
         <form method="post" action="/sair" onsubmit="return confirm('Fechar o LampWorks? A produção e os envios em andamento param até você abrir de novo.')">
           <button class="botao pequeno sair" type="submit">Fechar o app</button>
         </form>
-        v{{ versao }} · local
+        <span>Versão {{ versao }}, roda só no seu computador</span>
       </div>
     </aside>
-    <main class="conteudo">
+    <main class="conteudo" id="conteudo">
       {% block conteudo %}{% endblock %}
     </main>
   </div>

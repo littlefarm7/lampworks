@@ -14,8 +14,7 @@ from sqlmodel import col, select
 
 from lampworks import cota
 from lampworks.config import ler_chave
-from lampworks.db import Angulo, Busca, CanalYT, CustoIA, Ideia, VideoYT, agora, como_utc, sessao
-from lampworks.provedores import texto
+from lampworks.db import Angulo, Busca, CanalYT, Ideia, VideoYT, agora, como_utc, sessao
 from lampworks.youtube import ErroYouTube, YouTube, data_iso, duracao_segundos, melhor_thumb
 
 CACHE = timedelta(hours=24)
@@ -24,7 +23,7 @@ MINIMO_VIDEOS_CANAL = 5
 LIMITE_SHORT_S = 180
 IDIOMAS = {"pt": "Português", "en": "Inglês", "es": "Espanhol"}
 
-__all__ = ["cacar", "gerar_angulos", "guardar_ideia", "ResultadoCaca", "SemChave",
+__all__ = ["cacar", "guardar_ideia", "ResultadoCaca", "SemChave",
            "CotaEsgotada", "ErroYouTube"]
 CotaEsgotada = cota.CotaEsgotada
 
@@ -154,12 +153,15 @@ async def cacar(nicho: str, idioma: str = "pt", formato: str = "todos",
         if busca and como_utc(busca.criada_em) > limite_cache:
             return _resultado(busca, True, formato, limite)
 
-    chave = ler_chave("YOUTUBE_API_KEY")
+    chave, token = ler_chave("YOUTUBE_API_KEY"), None
     if not chave:
-        raise SemChave("Cole a chave da YouTube Data API em Configurações para caçar ideias.")
+        token = _token_de_um_canal()
+    if not chave and not token:
+        raise SemChave("Vincule um canal do YouTube (menu Canais) para caçar ideias. "
+                       "A busca usa o login do canal e é grátis.")
 
     async with novo_cliente() as cliente:
-        yt = YouTube(chave, cliente)
+        yt = YouTube(chave, cliente, token=token)
         canal_ids = await yt.canais_do_nicho(chave_nicho, idioma)
         with sessao() as s:
             frescos = {c.id for c in s.exec(select(CanalYT).where(col(CanalYT.id).in_(canal_ids)))
@@ -174,6 +176,27 @@ async def cacar(nicho: str, idioma: str = "pt", formato: str = "todos",
         s.commit()
         s.refresh(busca)
     return _resultado(busca, False, formato, limite)
+
+
+def _token_de_um_canal() -> str | None:
+    """Sem chave de API: usa o login de um canal vinculado (a busca é só leitura)."""
+    from lampworks import google_oauth
+
+    for c in google_oauth.canais():
+        if not c.ativo:
+            continue
+        try:
+            return google_oauth.token_de_acesso(c.youtube_id)
+        except google_oauth.ErroLogin:
+            continue
+    return None
+
+
+def pode_cacar() -> bool:
+    """Tem chave de API ou algum canal vinculado."""
+    from lampworks import google_oauth
+
+    return bool(ler_chave("YOUTUBE_API_KEY")) or any(c.ativo for c in google_oauth.canais())
 
 
 def buscas_recentes(quantidade: int = 6) -> list[dict]:
@@ -192,7 +215,7 @@ def ja_cacou() -> bool:
         return s.exec(select(Busca.id).limit(1)).first() is not None
 
 
-# ---------- Ângulos (IA de texto) ----------
+# ---------- Ângulos (escritos pelo agente) ----------
 
 class AnguloIA(BaseModel):
     titulo: str = Field(description="Título novo, curto e chamativo, no idioma pedido")
@@ -216,39 +239,6 @@ def angulos_salvos(video_id: str) -> list[Angulo]:
     with sessao() as s:
         return list(s.exec(select(Angulo).where(Angulo.video_id == video_id)
                             .order_by(col(Angulo.id))))
-
-
-async def gerar_angulos(video_id: str, quantidade: int = 5) -> list[Angulo]:
-    """Cria 5 ideias novas inspiradas num vídeo outlier. Grava o custo da IA."""
-    with sessao() as s:
-        video = s.get(VideoYT, video_id)
-        canal = s.get(CanalYT, video.canal_id) if video else None
-        busca = s.exec(select(Busca).where(col(Busca.canal_ids).contains(video.canal_id))
-                       .order_by(col(Busca.criada_em).desc())).first() if video else None
-    if video is None:
-        raise ValueError("Vídeo não encontrado. Cace o nicho de novo.")
-    idioma = IDIOMAS.get(busca.idioma if busca else "pt", "Português")
-    pedido = (
-        f"Vídeo viral: \"{video.titulo}\"\n"
-        f"Canal: {canal.titulo if canal else '?'} ({canal.inscritos if canal else 0} inscritos)\n"
-        f"Nicho: {busca.nicho if busca else '?'}\n"
-        f"Desempenho: {video.multiplicador:.1f}x a mediana do canal, {video.views} views\n"
-        f"Formato: {'Short (vertical, até 3 min)' if 0 < video.duracao_s <= LIMITE_SHORT_S else 'vídeo longo'}\n\n"
-        f"Crie exatamente {quantidade} ideias novas em {idioma}."
-    )
-    resposta = await texto.gerar_estruturado(SISTEMA_ANGULOS, pedido, AngulosIA, nivel="barato")
-    novos = [Angulo(video_id=video_id, titulo=a.titulo.strip(), gancho=a.gancho.strip(),
-                    porque=a.porque.strip())
-             for a in resposta.dados.angulos[:quantidade] if a.titulo.strip()]
-    with sessao() as s:
-        for a in novos:
-            s.add(a)
-        s.add(CustoIA(provedor=resposta.provedor, tarefa="texto:angulos",
-                      valor_brl=resposta.custo_brl))
-        s.commit()
-        for a in novos:
-            s.refresh(a)
-    return novos
 
 
 def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:

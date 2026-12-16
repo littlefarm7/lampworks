@@ -16,7 +16,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from sqlmodel import select
 
 from lampworks import cota
-from lampworks.config import ler_chave, pasta_dados
+from lampworks.config import ler_chave, pasta_dados, salvar_chave
 from lampworks.db import Canal, Molde, agora, sessao
 
 ESCOPOS = [
@@ -88,13 +88,13 @@ def token_de_acesso(youtube_id: str) -> str:
 
     dados = ler_token(youtube_id)
     if dados is None:
-        raise ErroLogin("Canal sem login. Conecte o canal de novo em Upload.")
+        raise ErroLogin("Canal sem login. Conecte o canal de novo em Canais.")
     cred = Credentials.from_authorized_user_info(dados)
     if not cred.valid:
         try:
             cred.refresh(Request())
         except RefreshError as e:
-            raise ErroLogin("O login do canal venceu. Conecte o canal de novo em Upload.") from e
+            raise ErroLogin("O login do canal venceu. Conecte o canal de novo em Canais.") from e
         salvar_token(youtube_id, cred.to_json())
     return cred.token
 
@@ -104,8 +104,41 @@ def token_de_acesso(youtube_id: str) -> str:
 def arquivo_cliente() -> Path:
     caminho = ler_chave("GOOGLE_CLIENT_SECRET_FILE")
     if not caminho or not Path(caminho).expanduser().is_file():
-        raise ErroLogin("Falta o arquivo OAuth do Google (client_secret.json). Configure em Configurações.")
+        raise ErroLogin("Falta o arquivo do Google (client_secret.json). Envie no passo 4 do assistente em Canais.")
     return Path(caminho).expanduser()
+
+
+def salvar_arquivo_cliente(conteudo: bytes) -> str:
+    """Recebe o client_secret.json enviado pela tela, confere e guarda na pasta de dados."""
+    try:
+        dados = json.loads(conteudo.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ErroLogin("Esse arquivo não é um JSON. Baixe de novo o arquivo do cliente OAuth no Google Cloud.")
+    if not isinstance(dados, dict) or not (dados.get("installed") or dados.get("web")):
+        raise ErroLogin("Esse JSON não é o arquivo do cliente OAuth do Google (client_secret).")
+    if "installed" not in dados:
+        raise ErroLogin("O cliente foi criado como 'Aplicativo da Web'. Crie outro do tipo "
+                        "'App para computador' (Desktop) e envie esse.")
+    if not dados["installed"].get("client_id") or not dados["installed"].get("client_secret"):
+        raise ErroLogin("O arquivo está incompleto (sem client_id ou client_secret). Baixe de novo.")
+    pasta = pasta_dados() / "tokens"
+    pasta.mkdir(parents=True, exist_ok=True)
+    destino = pasta / "client_secret.json"
+    destino.write_text(json.dumps(dados), encoding="utf-8")
+    try:
+        destino.chmod(0o600)
+    except OSError:
+        pass
+    salvar_chave("GOOGLE_CLIENT_SECRET_FILE", str(destino))
+    return str(destino)
+
+
+def tem_arquivo_cliente() -> bool:
+    try:
+        arquivo_cliente()
+    except ErroLogin:
+        return False
+    return True
 
 
 def novas_credenciais(escopos: list[str]):

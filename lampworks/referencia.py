@@ -7,7 +7,6 @@ Sem a chave do Claude, tudo roda igual e a parte visual é estimada pelos númer
 
 from __future__ import annotations
 
-import asyncio
 import json
 import shutil
 import statistics
@@ -20,11 +19,10 @@ from pydantic import BaseModel
 
 from lampworks import estilos, midia, moldes
 from lampworks.config import ler_chave, pasta_dados
-from lampworks.db import Analise, CustoIA, sessao
-from lampworks.provedores import texto
+from lampworks.db import Analise, sessao
 
 ETAPAS = ["Lendo o vídeo", "Medindo os cortes", "Medindo o volume", "Tirando quadros",
-          "Transcrevendo a narração", "Analisando as imagens com IA", "Montando o Molde"]
+          "Transcrevendo a narração", "Estimando o estilo", "Montando o Molde"]
 MAX_QUADROS = 8
 EXTENSOES = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
@@ -157,17 +155,6 @@ SISTEMA = (
 )
 
 
-def _pedido(metricas: dict, transcricao: str) -> str:
-    catalogo = "\n".join(f"- {e.slug}: {e.descricao}" for e in estilos.listar() if not e.personalizado)
-    return (
-        f"Medidas do vídeo: {json.dumps(metricas, ensure_ascii=False)}\n\n"
-        f"Transcrição (trecho): {transcricao[:4000] or '(sem narração)'}\n\n"
-        f"Escolha em estilo_edicao o slug mais parecido desta lista:\n{catalogo}\n\n"
-        f"Em transicoes use só nomes desta lista: {', '.join(sorted(estilos.TRANSICOES))}.\n"
-        "Os quadros acima são 1 por cena, em ordem."
-    )
-
-
 def _estimar_sem_ia(metricas: dict, saturacao: float) -> SugestaoIA:
     media = metricas["duracao_media_cena_s"]
     if saturacao < 0.08:
@@ -236,24 +223,9 @@ def analisar(caminho: Path, pasta_quadros: Path,
 
     avisar(ETAPAS[5])
     custo = 0.0
-    if texto.provedor_disponivel() and quadros:
-        imagens = [q.read_bytes() for q in quadros]
-        try:
-            resp = asyncio.run(texto.gerar_estruturado(
-                SISTEMA, _pedido(metricas, transcricao["texto"]), SugestaoIA,
-                nivel="barato", esforco="low", imagens=imagens))
-            sugestao, custo = resp.dados, resp.custo_brl
-            with sessao() as s:
-                s.add(CustoIA(provedor=resp.provedor, tarefa="visao:referencia", valor_brl=custo))
-                s.commit()
-        except (texto.ErroIA, texto.SemProvedor) as e:
-            avisos.append(f"{e} A parte visual foi estimada pelos números.")
-            sugestao = _estimar_sem_ia(metricas, saturacao)
-    else:
-        avisos.append("A parte visual foi estimada pelos números. No modo agente, o Hermes pode olhar os quadros "
-                      "e completar o Molde." if texto.modo_ia() == "agente" else
-                      "Sem a chave do Claude, a parte visual foi estimada pelos números.")
-        sugestao = _estimar_sem_ia(metricas, saturacao)
+    avisos.append("A parte visual foi estimada pelos números. O Hermes (Claude) pode olhar os quadros "
+                  "e completar o Molde: peça \"analise o vídeo de referência e complete o Molde\".")
+    sugestao = _estimar_sem_ia(metricas, saturacao)
 
     avisar(ETAPAS[6])
     molde, estilo = montar(metricas, sugestao, paleta, nome_arquivo=nome or caminho.stem)
@@ -390,7 +362,7 @@ def para_agente(analise_id: int) -> dict:
     if a.status != "pronta":
         return {"analise_id": analise_id, "status": a.status, "erro": a.erro}
     res = resultado(analise_id)
-    return {"analise_id": analise_id, "status": "pronta", "metricas": res["metricas"],
+    return {"analise_id": analise_id, "status": "pronta", "papel": SISTEMA, "metricas": res["metricas"],
             "transcricao": res["transcricao"], "molde_sugerido": res["molde"],
             "quadros": [str(pasta_quadros(analise_id) / q) for q in res["quadros"]],
             "estilos_disponiveis": [e.slug for e in estilos.listar() if not e.personalizado],

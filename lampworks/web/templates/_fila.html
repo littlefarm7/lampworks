@@ -6,14 +6,13 @@
   {% endif %}
   {% if itens %}
   <table class="tabela">
-    <thead><tr><th>Vídeo</th><th>Canal</th><th>Status</th><th>Custo IA</th><th></th></tr></thead>
+    <thead><tr><th>Vídeo</th><th>Canal</th><th>Status</th><th></th></tr></thead>
     <tbody>{% for p in itens %}
       <tr>
         <td><a href="/producao/{{ p.id }}">{{ p.titulo or p.tema }}</a>{% if p.demo %} <span class="selo">demo</span>{% endif %}{% if p.origem_id %} <span class="selo">{{ p.idioma }}</span>{% endif %}</td>
         <td class="meta">{{ nomes_moldes.get(p.molde_id, '—') }}</td>
         <td><span class="status {{ p.status }}">{{ {"na_fila": "na fila", "produzindo": "produzindo", "pronto": "pronto", "erro": "erro", "cancelado": "cancelado"}[p.status] }}</span>
           {% if p.status == "produzindo" and p.etapa %}<small class="meta">{{ p.etapa }}</small>{% endif %}</td>
-        <td class="meta">{{ p.custo_brl | brl }}</td>
         <td><a class="botao pequeno" href="/producao/{{ p.id }}">Abrir</a></td>
       </tr>{% endfor %}
     </tbody>

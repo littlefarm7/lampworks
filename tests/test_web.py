@@ -3,9 +3,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from lampworks.config import ler_chave, salvar_chave
-from lampworks.db import Busca, Canal, CustoIA, Video, sessao
+from lampworks.db import Canal, sessao
 from lampworks.provedores import chaves as mod_chaves
-from lampworks.web.app import EM_BREVE, create_app
+from lampworks.web.app import create_app
 
 
 @pytest.fixture
@@ -16,10 +16,11 @@ def cliente():
 def test_dashboard_vazio_sem_dados_falsos(cliente):
     r = cliente.get("/")
     assert r.status_code == 200
-    assert "Dashboard" in r.text
-    assert "Bem-vindo ao LampWorks" in r.text
+    assert "Início" in r.text
+    assert "Faltam 3 passos para começar" in r.text
     assert "R$ 0,00" in r.text
-    assert "Nenhum canal ainda" in r.text
+    assert "Nenhum canal vinculado ainda" in r.text
+    assert "Peça ao Hermes" in r.text and "lwCopiar" in r.text
 
 
 def test_dashboard_com_dados(cliente):
@@ -34,33 +35,38 @@ def test_dashboard_com_dados(cliente):
             s.add(MetricaDia(canal_id=canal.id, dia=date.today() - timedelta(days=k), views=90_000 + k * 100,
                              inscritos_ganhos=400))
             s.add(MetricaDia(canal_id=canal.id, dia=date.today() - timedelta(days=30 + k), views=80_000))
-        s.add(CustoIA(provedor="anthropic", tarefa="texto", valor_brl=96.12))
         s.commit()
     r = cliente.get("/")
     assert "Fatos Incríveis" in r.text and "942K inscritos" in r.text
     assert "2.7M" in r.text  # 30 dias de ~91 mil views
-    assert "R$ 96,12" in r.text and "↑ +14,4%" in r.text
-    assert "<svg" in r.text and "Ver os números" in r.text
+    assert "↑ +14,4%" in r.text and "<svg" in r.text
+    assert "Custo de IA" not in r.text
 
 
-@pytest.mark.usefixtures("modo_api")
-def test_boas_vindas_some_com_chaves(cliente):
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-1234567890")
-    salvar_chave("YOUTUBE_API_KEY", "AIza1234567890")
-    assert "Bem-vindo ao LampWorks" in cliente.get("/").text  # falta a 1ª caçada
+def test_comecar_e_os_tres_passos(cliente, tmp_path, monkeypatch):
+    from lampworks import moldes as m_
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+    r = cliente.get("/comecar")
+    assert r.status_code == 200 and r.text.count('<li class="etapa') == 3
+    assert "Ligar o Hermes" in r.text and "Fazer agora" in r.text
+    (tmp_path / "hermes").mkdir()
+    assert "Hermes+ligado" in cliente.post("/hermes/instalar", follow_redirects=False).headers["location"]
     with sessao() as s:
-        s.add(Busca(nicho="gatos"))
+        s.add(Canal(nome="Meu canal", youtube_id="UC9"))
         s.commit()
-    assert "Bem-vindo ao LampWorks" not in cliente.get("/").text
+    m_.criar(m_.padrao("Meu canal"))
+    assert "passo" not in cliente.get("/").text.split("<main", 1)[1].split("metricas", 1)[0]
+    assert cliente.get("/comecar").text.count('<li class="etapa feita') == 3
 
 
 def test_configuracoes_salva_sem_vazar_chave(cliente):
     r = cliente.post("/configuracoes/salvar",
-                     data={"ANTHROPIC_API_KEY": "sk-ant-segredo-XYZW", "OPENAI_API_KEY": ""},
+                     data={"PEXELS_API_KEY": "px-segredo-XYZW", "PIXABAY_API_KEY": ""},
                      follow_redirects=True)
     assert r.status_code == 200
-    assert "Chaves salvas" in r.text
-    assert ler_chave("ANTHROPIC_API_KEY") == "sk-ant-segredo-XYZW"
+    assert "Ajustes salvos" in r.text and "Nada aqui é obrigatório" in r.text
+    assert ler_chave("PEXELS_API_KEY") == "px-segredo-XYZW"
+    assert "Claude" not in r.text.split("<main", 1)[1]  # nenhuma chave de IA paga
     assert "segredo" not in r.text
     assert "••••XYZW" in r.text
 
@@ -78,22 +84,27 @@ def test_botao_testar(cliente, monkeypatch):
         return mod_chaves.Resultado(True, f"{nome} ok")
 
     monkeypatch.setattr("lampworks.web.app.testar_chave", falso)
-    r = cliente.post("/configuracoes/testar/ANTHROPIC_API_KEY")
+    r = cliente.post("/configuracoes/testar/PEXELS_API_KEY")
     assert r.status_code == 200
-    assert "ANTHROPIC_API_KEY ok" in r.text and "res ok" in r.text
+    assert "PEXELS_API_KEY ok" in r.text and "res ok" in r.text
 
 
-def test_paginas_das_proximas_fases(cliente):
-    for chave, (_, fase, _) in EM_BREVE.items():
-        r = cliente.get(f"/{chave}")
-        assert r.status_code == 200
-        assert f"Fase {fase}" in r.text
+def test_todas_as_paginas_do_menu_abrem(cliente):
+    from lampworks.web.app import MENU
+    for _, rotulo, url, _ in MENU:
+        r = cliente.get(url)
+        assert r.status_code == 200, url
+        assert rotulo in r.text
+    assert cliente.get("/custos", follow_redirects=False).headers["location"] == "/analytics"
+    assert cliente.get("/skills", follow_redirects=False).headers["location"] == "/hermes"
+    assert cliente.get("/fontes/Montserrat-ExtraBold.ttf").status_code == 200
+    assert cliente.get("/fontes/..%2F__init__.py").status_code == 404
 
 
 def test_api_status_sem_valores(cliente):
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-segredo-1234")
+    salvar_chave("PEXELS_API_KEY", "px-segredo-1234")
     dados = cliente.get("/api/status").json()
-    assert dados["chaves"]["ANTHROPIC_API_KEY"] is True
+    assert dados["chaves"]["PEXELS_API_KEY"] is True
     assert "segredo" not in str(dados)
 
 
@@ -105,19 +116,17 @@ def test_arquivos_estaticos(cliente):
 # ---------- Fase 2: Ideias ----------
 
 from lampworks import ideias as mod_ideias  # noqa: E402
-from lampworks.provedores import texto  # noqa: E402
 from tests.youtube_falso import YouTubeFalso  # noqa: E402
 
 
 def test_pagina_ideias_sem_chave(cliente):
     r = cliente.get("/ideias")
     assert r.status_code == 200
-    assert "Caçador de Oportunidades" in r.text
-    assert "cole a chave da YouTube Data API" in r.text
+    assert "<h1>Ideias</h1>" in r.text
+    assert "vincule um canal do YouTube" in r.text
     assert "Cota do YouTube hoje" in r.text
 
 
-@pytest.mark.usefixtures("modo_api")
 def test_cacar_pela_tela(cliente, monkeypatch):
     salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
     YouTubeFalso().instalar(monkeypatch)
@@ -126,8 +135,7 @@ def test_cacar_pela_tela(cliente, monkeypatch):
     assert "15.0x" in r.text and "Fatos Incríveis" in r.text
     assert "Outros vídeos de alto desempenho" in r.text
     assert 'hx-swap-oob="true"' in r.text and "105 / 10.000" in r.text
-    # Sem chave do Claude, o botão de ângulos fica desligado.
-    assert "Cole a chave do Claude" in r.text
+    assert "Criar ideias com o Hermes" in r.text
     r2 = cliente.post("/ideias/cacar", data={"nicho": "curiosidades"})
     assert "do cache" in r2.text
     assert "curiosidades" in cliente.get("/ideias").text  # buscas recentes
@@ -135,7 +143,7 @@ def test_cacar_pela_tela(cliente, monkeypatch):
 
 def test_cacar_erro_aparece_na_tela(cliente):
     r = cliente.post("/ideias/cacar", data={"nicho": "gatos"})
-    assert "aviso erro" in r.text and "YouTube Data API" in r.text
+    assert "aviso erro" in r.text and "Vincule um canal" in r.text
 
 
 def test_angulos_e_guardar_pela_tela(cliente, monkeypatch):
@@ -143,28 +151,16 @@ def test_angulos_e_guardar_pela_tela(cliente, monkeypatch):
     YouTubeFalso().instalar(monkeypatch)
     cliente.post("/ideias/cacar", data={"nicho": "gatos"})
 
-    async def falso(sistema, pedido, formato, nivel="barato", esforco="low"):
-        dados = formato(angulos=[{"titulo": f"Ideia {i}", "gancho": "G", "porque": "P"} for i in range(5)])
-        return texto.RespostaIA(dados, "anthropic", "claude-haiku-5-5", 10, 10, 0.001)
-
-    monkeypatch.setattr(texto, "gerar_estruturado", falso)
+    # Antes do Hermes escrever: mostra o pedido pronto para copiar.
     r = cliente.post("/ideias/angulos/a_viral")
-    assert r.text.count("Mandar para produção") == 5
+    assert "Quem cria as ideias é o Hermes" in r.text and "Vídeo a_viral" in r.text and "Copiar" in r.text
+    mod_ideias.salvar_angulos("a_viral", [{"titulo": f"Ideia {i}", "gancho": "G", "porque": "P"} for i in range(5)])
+    r = cliente.post("/ideias/angulos/a_viral")
+    assert r.text.count("Guardar para fazer") == 5
     angulo_id = mod_ideias.angulos_salvos("a_viral")[0].id
     assert "Guardada" in cliente.post(f"/ideias/guardar/{angulo_id}").text
-    # Ao abrir de novo, não gasta IA e mostra o que já foi guardado.
     assert "Guardada" in cliente.post("/ideias/angulos/a_viral").text
-    assert len(mod_ideias.angulos_salvos("a_viral")) == 5
     assert "Ideia 0" in cliente.get("/ideias").text
-    # "Gerar mais 5" soma às anteriores.
-    assert cliente.post("/ideias/angulos/a_viral", data={"novos": "1"}).text.count("<li>") == 10
-
-
-def test_angulos_sem_claude_mostra_erro(cliente, monkeypatch):
-    salvar_chave("YOUTUBE_API_KEY", "AIza-teste-123456")
-    YouTubeFalso().instalar(monkeypatch)
-    cliente.post("/ideias/cacar", data={"nicho": "gatos"})
-    assert "modo agente" in cliente.post("/ideias/angulos/a_viral").text
 
 
 # ---------- Fase 3: Moldes ----------
@@ -277,15 +273,14 @@ def test_producao_sem_molde(cliente):
     assert "crie primeiro um Molde" in cliente.get("/producao").text
 
 
-@pytest.mark.usefixtures("modo_api")
 def test_producao_demo_pela_tela(cliente, monkeypatch):
     monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
     monkeypatch.setenv("LAMPWORKS_QUALIDADE", "teste")
     m = mod_moldes.criar(mod_moldes.padrao("Canal Demo", duracao_alvo_s=25))
     r = cliente.get("/producao")
-    assert "Vídeo de demonstração" in r.text and "Sem a chave do Claude" in r.text
-    r = cliente.post("/producao/criar", data={"molde_id": str(m.id), "demo": "1"}, follow_redirects=True)
-    assert "1 vídeo na fila" in r.text and "A produção está parada" in r.text
+    assert "Fazer vídeo de demonstração" in r.text and "Copiar" in r.text and "Canal Demo" in r.text
+    r = cliente.post("/producao/criar", data={"molde_id": str(m.id)}, follow_redirects=True)
+    assert "Vídeo na fila" in r.text and "A produção está parada" in r.text
     mod_fila.rodar_ate_esvaziar()
     p = mod_prod.listar()[0]
     pagina_video = cliente.get(f"/producao/{p.id}").text
@@ -300,22 +295,17 @@ def test_producao_demo_pela_tela(cliente, monkeypatch):
     assert "Canal Demo" in cliente.get("/producao/fila").text
 
 
-def test_estimativa_e_temas(cliente):
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
+def test_cancelar_pela_tela(cliente):
     m = mod_moldes.criar(mod_moldes.padrao("Canal"))
-    r = cliente.post("/producao/estimar", data={"molde_id": str(m.id), "temas": "Tema 1\nTema 2\n\n"})
-    assert "2 vídeos" in r.text and "R$" in r.text
-    r = cliente.post("/producao/criar", data={"molde_id": str(m.id), "temas": "Tema 1\nTema 2"}, follow_redirects=True)
-    assert "2 vídeos na fila" in r.text
-    assert [p.tema for p in mod_prod.listar()] == ["Tema 2", "Tema 1"]
-    cliente.post(f"/producao/{mod_prod.listar()[0].id}/cancelar")
-    assert mod_prod.listar()[0].status == "cancelado"
+    p = mod_prod.criar(m.id, demo=True)
+    cliente.post(f"/producao/{p.id}/cancelar")
+    assert mod_prod.obter(p.id).status == "cancelado"
 
 
 def test_dashboard_conta_fila(cliente):
     m = mod_moldes.criar(mod_moldes.padrao("Canal"))
     mod_prod.criar(m.id, demo=True)
-    assert "1 vídeo em processamento" in cliente.get("/").text
+    assert 'Vídeos sendo feitos</div>\n    <div class="valor">1<' in cliente.get("/").text
 
 
 # ---------- Fase 5: Upload ----------
@@ -328,10 +318,28 @@ from tests.test_upload import molde as molde_up  # noqa: E402
 from tests.test_upload import video_pronto  # noqa: E402
 
 
-def test_upload_sem_arquivo_oauth(cliente):
+def test_publicacao_sem_canal(cliente):
     r = cliente.get("/upload")
-    assert r.status_code == 200 and "Nenhum canal conectado" in r.text
-    assert "crie o arquivo OAuth do Google" in r.text and "auditoria" in r.text
+    assert r.status_code == 200 and "vincule primeiro um canal" in r.text and "auditoria" in r.text
+    assert cliente.get("/canais", follow_redirects=False).headers["location"] == "/canais/vincular"
+
+
+def test_assistente_de_vincular_canal(cliente):
+    r = cliente.get("/canais/vincular")
+    assert r.status_code == 200 and r.text.count('<li class="etapa') == 5
+    assert "youtube.googleapis.com" in r.text and "youtubeanalytics.googleapis.com" in r.text
+    assert "Escolher o arquivo baixado" in r.text and "Disponível depois do passo 4" in r.text
+    # arquivo errado: erro claro, nada salvo
+    r = cliente.post("/canais/arquivo", files={"arquivo": ("x.json", b"oi", "application/json")}, follow_redirects=True)
+    assert "não é um JSON" in r.text and not mod_oauth.tem_arquivo_cliente()
+    web = json.dumps({"web": {"client_id": "a", "client_secret": "b"}}).encode()
+    r = cliente.post("/canais/arquivo", files={"arquivo": ("x.json", web, "application/json")}, follow_redirects=True)
+    assert "App para computador" in r.text
+    ok = json.dumps({"installed": {"client_id": "a.apps.googleusercontent.com", "client_secret": "b"}}).encode()
+    r = cliente.post("/canais/arquivo", files={"arquivo": ("client_secret_1.json", ok, "application/json")},
+                     follow_redirects=True)
+    assert "Arquivo recebido e conferido" in r.text and "Conectar canal do YouTube" in r.text
+    assert mod_oauth.tem_arquivo_cliente() and ler_chave("GOOGLE_CLIENT_SECRET_FILE").endswith("client_secret.json")
 
 
 def test_conectar_canal_pela_tela(cliente, monkeypatch, tmp_path):
@@ -349,8 +357,8 @@ def test_conectar_canal_pela_tela(cliente, monkeypatch, tmp_path):
         time.sleep(0.05)
     estado = cliente.get("/canais/conectar/estado")
     assert "Canal conectado" in estado.text and estado.headers.get("HX-Refresh") == "true"
-    pagina_up = cliente.get("/upload").text
-    assert "Fatos Incríveis" in pagina_up and "Desconectar" in pagina_up
+    pagina = cliente.get("/canais").text
+    assert "Fatos Incríveis" in pagina and "Desconectar" in pagina
 
 
 def test_agendar_pela_tela_e_fila(cliente, monkeypatch):
@@ -358,7 +366,7 @@ def test_agendar_pela_tela_e_fila(cliente, monkeypatch):
     monkeypatch.setattr(mod_upload, "PEDACO", 256 * 1024)
     m = molde_up()
     p = video_pronto(m.id)
-    assert "Conecte o canal do YouTube" in cliente.get(f"/producao/{p.id}").text
+    assert "para agendar" in cliente.get(f"/producao/{p.id}").text
     c = novo_canal(m.id)
     pagina_video = cliente.get(f"/producao/{p.id}").text
     assert "Agendar no YouTube" in pagina_video and f'value="{c.id}" selected' in pagina_video
@@ -394,7 +402,7 @@ def test_canal_ligar_molde_e_desconectar(cliente):
 
 # ---------- Fase 6 ----------
 
-def test_analytics_custos_e_receita(cliente):
+def test_resultados_e_receita(cliente):
     from lampworks.db import Canal
     with sessao() as s:
         c = Canal(nome="Fatos", youtube_id="UC1", inscritos=10)
@@ -409,23 +417,20 @@ def test_analytics_custos_e_receita(cliente):
     r = cliente.post("/analytics/receita", data={"canal_id": str(c.id), "tipo": "venda", "valor": "abc"},
                      follow_redirects=True)
     assert "Valor ou data inválidos" in r.text
-    assert "Por vídeo" in cliente.get("/custos").text
+    assert "Custo" not in cliente.get("/analytics").text
     assert cliente.get("/analytics?mes=2026-02").status_code == 200
 
 
-@pytest.mark.usefixtures("modo_api")
-def test_skills_mcp_e_piloto(cliente, tmp_path, monkeypatch):
-    m = mod_moldes.criar(mod_moldes.padrao("Fatos", nicho="curiosidades"))
-    r = cliente.get("/skills")
-    assert r.status_code == 200 and "claude mcp add lampworks" in r.text and "ferramentas do servidor MCP" in r.text
-    r = cliente.post(f"/skills/piloto/{m.id}", data={"hora": "08:30", "videos_por_dia": "2", "nicho": ""},
-                     follow_redirects=True)
-    assert "Piloto salvo" in r.text and 'value="08:30"' in r.text
-    r = cliente.post(f"/skills/piloto/{m.id}", data={"hora": "08:30", "videos_por_dia": "2", "ativo": "1"},
-                     follow_redirects=True)
-    assert "chave do Claude" in r.text  # não liga sem a chave
+def test_pagina_do_hermes(cliente, tmp_path, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "sem-hermes"))
-    assert "Instale o Hermes" in cliente.post("/skills/hermes", data={}, follow_redirects=True).text
+    r = cliente.get("/hermes")
+    assert r.status_code == 200 and "Instale o Hermes primeiro" in r.text
+    assert "claude mcp add lampworks" in r.text and "ferramentas que o agente pode usar" in r.text
+    assert "Instale o Hermes" in cliente.post("/hermes/instalar", data={}, follow_redirects=True).text
+    (tmp_path / "sem-hermes").mkdir()
+    assert "Ligar o Hermes" in cliente.get("/hermes").text
+    r = cliente.post("/hermes/instalar", data={}, follow_redirects=True)
+    assert "O Hermes está ligado" in r.text and "Rotina diária" in r.text
 
 
 def test_fechar_o_app(cliente):
@@ -450,21 +455,15 @@ def test_ffmpeg_embutido(tmp_path, monkeypatch):
     assert midia._binario("ffmpeg") == str(tmp_path / "ffmpeg")
 
 
-# ---------- Modo agente ----------
+# ---------- Roteiro colado ----------
 
-def test_telas_do_modo_agente(cliente):
-    r = cliente.get("/configuracoes")
-    assert "Quem escreve os textos" in r.text and 'value="agente" checked' in r.text
-    assert "Conectar o LampWorks ao Hermes" in cliente.get("/").text
+def test_roteiro_colado(cliente):
     m = mod_moldes.criar(mod_moldes.padrao("Canal X"))
     p = cliente.get("/producao").text
-    assert "Modo agente" in p and "Produzir com um roteiro pronto" in p
+    assert "Avançado: colar um roteiro pronto" in p
     roteiro = json.dumps({"titulo": "Colado", "texto_thumb": "UAU", "cenas": [
         {"narracao": "Frase colada.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3}]})
     r = cliente.post("/producao/roteiro", data={"molde_id": str(m.id), "roteiro_json": roteiro}, follow_redirects=True)
-    assert "1 vídeo na fila" in r.text and mod_prod.listar()[0].titulo == "Colado"
+    assert "Vídeo na fila" in r.text and mod_prod.listar()[0].titulo == "Colado"
     r = cliente.post("/producao/roteiro", data={"molde_id": str(m.id), "roteiro_json": '{"titulo": 1}'}, follow_redirects=True)
     assert "formato inválido" in r.text
-    assert "tarefa agendada do Hermes" in cliente.get("/skills").text
-    cliente.post("/configuracoes/salvar", data={"modo_ia": "api"})
-    assert 'value="api" checked' in cliente.get("/configuracoes").text

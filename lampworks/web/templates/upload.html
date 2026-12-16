@@ -1,45 +1,26 @@
 {% extends "base.html" %}
-{% block titulo %}Upload{% endblock %}
+{% block titulo %}Publicação{% endblock %}
 {% block conteudo %}
 <header class="topo">
-  <div><h1>Upload — Fila de Publicações</h1><p class="sub">Os vídeos sobem como privados, com data de publicação no horário do Molde.</p></div>
-  <div class="cota"><small>Uploads hoje</small><strong>{{ uso.uploads }} / {{ uso.limite_uploads }}</strong></div>
+  <div><h1>Publicação</h1><p class="sub">Os vídeos agendados. Eles sobem como privados e o YouTube publica no horário marcado.</p></div>
+  <div class="cota"><small>Envios hoje</small><strong>{{ uso.uploads }} de {{ uso.limite_uploads }}</strong></div>
 </header>
 {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
 
+{% if not canais %}
+<div class="cartao vazio grande"><p>Para publicar, vincule primeiro um canal do YouTube.</p><a class="botao primario" href="/canais/vincular">Vincular canal</a></div>
+{% else %}
 <section class="cartao">
-  <div class="cab"><h3>Canais conectados</h3></div>
-  {% if canais %}
-  <ul class="lista-canais conectados">
-    {% for c in canais %}
-    <li class="{{ '' if c.ativo else 'inativo' }}">
-      {% if c.thumbnail %}<img class="avatar" src="{{ c.thumbnail }}" alt="" onerror="this.style.visibility='hidden'">{% else %}<span class="avatar">{{ c.nome[:1] }}</span>{% endif %}
-      <div><strong>{{ c.nome }}</strong><small>{{ c.inscritos | compacto }} inscritos{% if c.monetizado %} · monetizado{% endif %}{% if not c.ativo %} · desconectado{% endif %}</small></div>
-      <form method="post" action="/canais/{{ c.id }}/molde" class="ligar">
-        <select name="molde_id" aria-label="Molde do canal"><option value="">sem Molde</option>{% for m in lista_moldes %}<option value="{{ m.id }}" {{ 'selected' if c.molde_id == m.id }}>{{ m.nome }}</option>{% endfor %}</select>
-        <select name="idioma" aria-label="Idioma do canal">{% for cod in ["pt", "en", "es"] %}<option value="{{ cod }}" {{ 'selected' if c.idioma == cod }}>{{ cod }}</option>{% endfor %}</select>
-        <button class="botao pequeno" type="submit">Salvar</button>
-      </form>
-      {% if c.ativo %}<form method="post" action="/canais/{{ c.id }}/desconectar"><button class="botao pequeno perigo" type="submit">Desconectar</button></form>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}<p class="sub">Nenhum canal conectado ainda.</p>{% endif %}
-
-  {% if tem_cliente %}
-  <form class="conectar" hx-post="/canais/conectar" hx-target="#login" hx-swap="innerHTML">
-    <label class="check"><input type="checkbox" name="monetizado" value="1"> O canal é monetizado (permitir ler a receita no Painel)</label>
-    <button class="botao primario" type="submit">+ Conectar canal do YouTube</button>
-  </form>
-  <div id="login">{% if login.status == "aguardando" %}{% include "_login.html" %}{% endif %}</div>
-  {% else %}
-  <div class="aviso alerta">Para conectar um canal, crie o arquivo OAuth do Google e informe o caminho em <a href="/configuracoes">Configurações</a>. O passo a passo está no README ("Conectar o YouTube").</div>
-  {% endif %}
+  <h3>Para agendar, peça ao Hermes</h3>
+  {{ pedido("Agende no YouTube os vídeos prontos nos horários do Molde. Antes, me mostre o título e o horário de cada um.") }}
+  <p class="meta">Ou abra um vídeo pronto em <a href="/producao">Vídeos</a> e use "Agendar".</p>
 </section>
-
-<div class="cartao info">{{ icone('chave') }}<p>O login do Google acontece numa janela do navegador; o LampWorks nunca vê sua senha. <strong>Regra do Google:</strong> projetos do Google Cloud sem a auditoria do YouTube só conseguem enviar vídeos privados. O agendamento funciona, mas o vídeo só fica público depois da auditoria (ou se você publicar pelo YouTube Studio).</p></div>
+{% endif %}
 
 <section id="publicacoes" hx-get="/upload/fila" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "_publicacoes.html" %}
 </section>
+
+<details class="cartao info-dobra"><summary><strong>Por que o vídeo ficou privado?</strong></summary>
+<p class="sub">Regra do Google: projetos do Google Cloud que ainda não passaram pela auditoria do YouTube só enviam vídeos privados. O agendamento funciona, mas o vídeo só fica público depois da auditoria (grátis) ou se você mudar no YouTube Studio.</p></details>
 {% endblock %}

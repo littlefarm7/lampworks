@@ -1,8 +1,9 @@
 """Servidor MCP do LampWorks (`lampworks mcp`): as mesmas funções da CLI, para agentes.
 
 Regras para o agente (também vão nas instruções do servidor):
-- Ações que gastam dinheiro (IA) ou publicam algo pedem confirmado=true.
-  Chame primeiro sem confirmar: a resposta traz o custo estimado ou o que será publicado.
+- O LampWorks não usa IA paga: quem pensa e escreve é o agente (Hermes com Claude).
+- Ações que publicam algo pedem confirmado=true.
+  Chame primeiro sem confirmar: a resposta mostra o que será publicado.
   Mostre isso à pessoa e só chame de novo com confirmado=true depois do "sim" dela.
 - Nunca peça senhas ou chaves no chat. Login do Google é feito pela pessoa, no navegador.
 """
@@ -24,18 +25,17 @@ from lampworks import __version__
 INSTRUCOES = (
     "O LampWorks é a sua ferramenta para canais faceless do YouTube. VOCÊ (o agente) pensa e escreve: escolhe "
     "nichos, cria ângulos, escreve roteiros e títulos. O LampWorks executa de graça: busca no YouTube, voz, imagens, "
-    "edição, render, thumbnail, agendamento e painel. No modo agente (padrão) ele nunca chama IA paga. "
+    "edição, render, thumbnail, agendamento e painel. Ele nunca chama IA paga. "
     "Fluxo: cacar_ideias -> instrucoes_angulos -> (você escreve) salvar_angulos -> guardar_ideia(molde_id) -> "
     "instrucoes_roteiro -> (você escreve o roteiro e os metadados) produzir_com_roteiro -> ver_video até 'pronto' "
     "-> agendar_video. Para criar um Molde a partir de um vídeo: analisar_video_referencia -> (você olha os quadros) "
-    "criar_molde_da_analise. Ações públicas (agendar, reagendar) exigem confirmado=true: mostre à pessoa e só "
+    "criar_molde_da_analise. Para testar um Molde sem roteiro: video_demonstracao. Ações públicas (agendar, reagendar) exigem confirmado=true: mostre à pessoa e só "
     "confirme depois do 'sim' dela. Nunca peça senhas, chaves de API ou códigos do Google no chat."
 )
 
 LEITURA = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 LEITURA_WEB = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=True)
 ESCRITA = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
-PAGO = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=True)
 PUBLICO = ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=True)
 
 
@@ -82,9 +82,8 @@ def criar_servidor() -> MCPServer:
         from lampworks.producao import fila
         from lampworks.provedores.chaves import estado_chaves
 
-        from lampworks.provedores import texto
-
-        return {"versao": __version__, "modo_ia": texto.modo_ia(), "pasta_dados": str(pasta_dados()),
+        return {"versao": __version__, "quem_escreve": "você (o agente); o LampWorks não usa IA paga",
+                "pasta_dados": str(pasta_dados()),
                 "chaves": {c["nome"]: c["configurada"] for c in estado_chaves()},
                 "cota_youtube": cota.uso_hoje(), "fila_producao": fila.resumo(), "fila_upload": upload.resumo()}
 
@@ -103,28 +102,14 @@ def criar_servidor() -> MCPServer:
             return {"erro": str(e)}
         return {**r.para_dict(), "cota": cota.uso_hoje()}
 
-    @srv.tool(description="Cria 5 ideias novas (título, gancho, por que funciona) inspiradas num vídeo viral, "
-                          "sem copiar. CUSTA DINHEIRO (centavos de IA): exige confirmado=true. Se o vídeo já tem "
-                          "ângulos, devolve os salvos sem custo.", annotations=PAGO)
-    async def gerar_angulos(video_id: str, confirmado: bool = False, novos: bool = False) -> dict:
+    @srv.tool(description="Ângulos (ideias novas) já salvos para um vídeo viral.", annotations=LEITURA)
+    def ver_angulos(video_id: str) -> dict:
         from lampworks import ideias
-        from lampworks.provedores import texto
 
-        salvos = ideias.angulos_salvos(video_id)
-        if salvos and not novos:
-            return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque} for a in salvos]}
-        if texto.modo_ia() == "agente":
-            return {"erro": "Modo agente: escreva você os ângulos. Use instrucoes_angulos e depois salvar_angulos."}
-        if not confirmado:
-            return _confirmar("gerar 5 ângulos com IA", custo_estimado_brl=0.01, video_id=video_id)
-        try:
-            await ideias.gerar_angulos(video_id)
-        except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
-            return {"erro": str(e)}
         return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque}
                             for a in ideias.angulos_salvos(video_id)]}
 
-    @srv.tool(description="Modo agente: dados do vídeo viral, regras e formato para VOCÊ escrever ângulos novos "
+    @srv.tool(description="Dados do vídeo viral, regras e formato para VOCÊ escrever ângulos novos "
                           "(sem copiar). Depois envie com salvar_angulos.", annotations=LEITURA)
     def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:
         from lampworks import ideias
@@ -269,56 +254,21 @@ def criar_servidor() -> MCPServer:
 
     # ---------- Produção ----------
 
-    @srv.tool(description="Estima quanto um lote de vídeos deve custar em IA.", annotations=LEITURA)
-    def estimar_custo(videos: int = 1, molde_id: int | None = None) -> dict:
-        from lampworks.producao import fila
-
-        return fila.estimar_custo(max(1, videos), molde_id)
-
-    @srv.tool(description="Põe vídeos na fila de produção: ideias prontas (ideia_ids), temas livres (temas + "
-                          "molde_id) ou um vídeo de demonstração (demo=true, grátis). Vídeos com IA CUSTAM DINHEIRO: "
-                          "exigem confirmado=true. A produção leva minutos; acompanhe com ver_video.", annotations=PAGO)
-    def produzir_videos(molde_id: int | None = None, temas: list[str] | None = None,
-                        ideia_ids: list[int] | None = None, demo: bool = False, confirmado: bool = False) -> dict:
+    @srv.tool(description="Põe na fila um vídeo de demonstração (roteiro de exemplo, grátis) para testar o "
+                          "Molde: voz, estilo, legendas e thumbnail. Para vídeos de verdade, use produzir_com_roteiro.",
+              annotations=ESCRITA)
+    def video_demonstracao(molde_id: int) -> dict:
         from lampworks import producao, trabalhos
-        from lampworks.db import Ideia, sessao
-        from lampworks.producao import fila
 
-        from lampworks.provedores import texto
-
-        temas = [t for t in (temas or []) if t.strip()]
-        ideia_ids = ideia_ids or []
-        pagos = len(temas) + len(ideia_ids)
-        if not demo and pagos == 0:
-            return {"erro": "Informe ideia_ids, temas (com molde_id) ou demo=true."}
-        if pagos and texto.modo_ia() == "agente":
-            return {"erro": "Modo agente: escreva você o roteiro. Use instrucoes_roteiro e depois produzir_com_roteiro "
-                            "(com ideia_id, se vier de uma ideia guardada)."}
-        if pagos and not confirmado:
-            return _confirmar(f"produzir {pagos} vídeo(s) com IA", **fila.estimar_custo(pagos, molde_id))
-        criados = []
         try:
-            for iid in ideia_ids:
-                with sessao() as s:
-                    ideia = s.get(Ideia, iid)
-                if ideia is None or not ideia.molde_id:
-                    return {"erro": f"A ideia {iid} não existe ou não está ligada a um Molde."}
-                criados.append(producao.criar(ideia.molde_id, ideia_id=iid))
-            if temas or demo:
-                if molde_id is None:
-                    return {"erro": "Informe molde_id."}
-                if demo:
-                    criados.append(producao.criar(molde_id, demo=True))
-                for t in temas:
-                    criados.append(producao.criar(molde_id, tema=t))
+            p = producao.criar(molde_id, demo=True)
         except ValueError as e:
             return {"erro": str(e)}
         ligou = trabalhos.iniciar_tudo()
-        return {"videos": [_producao(p) for p in criados],
-                "observacao": "Produzindo neste processo." if ligou else
+        return {"video": _producao(p), "observacao": "Produzindo neste processo." if ligou else
                 "Na fila; o app aberto (ou 'lampworks fila rodar') vai produzir."}
 
-    @srv.tool(description="Modo agente: regras do Molde, tamanho certo (cenas e palavras), checklist de revisão e o "
+    @srv.tool(description="Regras do Molde, tamanho certo (cenas e palavras), checklist de revisão e o "
                           "formato JSON do roteiro e dos metadados, para VOCÊ escrever. Com ideia_id, usa o tema e o "
                           "gancho da ideia guardada.", annotations=LEITURA)
     def instrucoes_roteiro(molde_id: int, tema: str = "", ideia_id: int | None = None) -> dict:
@@ -375,7 +325,7 @@ def criar_servidor() -> MCPServer:
 
         return {"resumo": fila.resumo(), "videos": [_producao(p) for p in producao.listar(limite)]}
 
-    @srv.tool(description="Mostra um vídeo: status, etapa, erro, custo, caminho do arquivo, títulos, descrição "
+    @srv.tool(description="Mostra um vídeo: status, etapa, erro, caminho do arquivo, títulos, descrição "
                           "e resultado da checagem final.", annotations=LEITURA)
     def ver_video(video_id: int) -> dict:
         from lampworks import producao
@@ -468,7 +418,7 @@ def criar_servidor() -> MCPServer:
     # ---------- Painel ----------
 
     @srv.tool(description="Painel do mês (AAAA-MM; vazio = mês atual): receita (AdSense, vendas, parcerias), "
-                          "custo de IA, lucro e números de 30 dias por canal.", annotations=LEITURA)
+                          "custos, lucro e números de 30 dias por canal.", annotations=LEITURA)
     def painel(mes: str | None = None) -> dict:
         from lampworks import painel as mod
 
@@ -497,56 +447,6 @@ def criar_servidor() -> MCPServer:
         except (mod.ErroPainel, ValueError) as e:
             return {"erro": str(e)}
         return {"id": r.id, "canal_id": r.canal_id, "tipo": r.tipo, "valor_brl": r.valor_brl, "dia": r.dia.isoformat()}
-
-    # ---------- Piloto automático ----------
-
-    @srv.tool(description="Lista os pilotos automáticos (um por Molde) e o custo estimado por dia.",
-              annotations=LEITURA)
-    def listar_pilotos() -> list[dict]:
-        from lampworks import moldes, piloto
-
-        saida = []
-        for m in moldes.listar():
-            p = piloto.obter(m.id)
-            saida.append({"molde_id": m.id, "canal": m.nome, "ativo": p.ativo, "hora": p.hora,
-                          "nicho": p.nicho, "videos_por_dia": p.videos_por_dia,
-                          "custo_dia_brl": piloto.custo_por_dia(m.id), "ultimo_resultado": p.ultimo_resultado})
-        return saida
-
-    @srv.tool(description="Configura o piloto automático de um Molde (caçar, produzir e agendar todo dia na hora "
-                          "escolhida, com o app aberto). Ligar (ativo=true) GASTA DINHEIRO todo dia: exige confirmado=true.",
-              annotations=PAGO)
-    def configurar_piloto(molde_id: int, ativo: bool | None = None, hora: str | None = None,
-                          nicho: str | None = None, videos_por_dia: int | None = None,
-                          confirmado: bool = False) -> dict:
-        from lampworks import piloto
-
-        if ativo and not confirmado:
-            atual = piloto.obter(molde_id)
-            n = videos_por_dia or atual.videos_por_dia
-            return _confirmar("ligar o piloto automático", videos_por_dia=n, hora=hora or atual.hora,
-                              custo_dia_estimado_brl=piloto.custo_por_dia(molde_id) * n / max(1, atual.videos_por_dia))
-        try:
-            p = piloto.configurar(molde_id, ativo, hora, nicho, videos_por_dia)
-        except piloto.ErroPiloto as e:
-            return {"erro": str(e)}
-        return {"molde_id": p.molde_id, "ativo": p.ativo, "hora": p.hora, "nicho": p.nicho,
-                "videos_por_dia": p.videos_por_dia}
-
-    @srv.tool(description="Roda o piloto de um Molde agora (caça, cria ângulos, põe vídeos na fila; agenda "
-                          "sozinho quando ficarem prontos). GASTA DINHEIRO e PUBLICA: exige confirmado=true.",
-              annotations=PUBLICO)
-    async def rodar_piloto_agora(molde_id: int, confirmado: bool = False) -> dict:
-        from lampworks import piloto
-
-        if not confirmado:
-            p = piloto.obter(molde_id)
-            return _confirmar("rodar o piloto agora", videos=p.videos_por_dia,
-                              custo_estimado_brl=piloto.custo_por_dia(molde_id))
-        try:
-            return await anyio.to_thread.run_sync(piloto.rodar, molde_id)
-        except Exception as e:
-            return {"erro": str(e)}
 
     return srv
 

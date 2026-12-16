@@ -1,4 +1,4 @@
-"""Modo agente: o Hermes escreve, o LampWorks só executa (nenhuma IA paga é chamada)."""
+"""O Hermes escreve, o LampWorks só executa (o app não tem IA paga)."""
 import asyncio
 import json
 from pathlib import Path
@@ -11,19 +11,13 @@ from lampworks import ideias, moldes, producao, referencia
 from lampworks.config import salvar_chave
 from lampworks.db import CustoIA, sessao
 from lampworks.producao import roteiro
-from lampworks.provedores import texto
 from tests.youtube_falso import YouTubeFalso
 
 
 @pytest.fixture(autouse=True)
-def sem_ia_paga(monkeypatch):
+def rapido(monkeypatch):
     monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
     monkeypatch.setenv("LAMPWORKS_QUALIDADE", "teste")
-
-    async def proibido(*a, **k):
-        raise AssertionError("o modo agente não pode chamar IA paga")
-
-    monkeypatch.setattr(texto, "gerar_estruturado", proibido)
 
 
 def roteiro_do_agente(imagem: str = "", thumb: str = "") -> roteiro.Roteiro:
@@ -33,9 +27,25 @@ def roteiro_do_agente(imagem: str = "", thumb: str = "") -> roteiro.Roteiro:
     return roteiro.Roteiro(titulo="Roteiro do Hermes", texto_thumb="POLVOS INCRÍVEIS", cenas=cenas, imagem_thumb=thumb)
 
 
-def test_modo_agente_e_o_padrao_e_bloqueia_api_mesmo_com_chave():
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
-    assert texto.modo_ia() == "agente" and texto.provedor_disponivel() is None
+def test_app_nao_tem_ia_paga():
+    import importlib.util
+
+    assert importlib.util.find_spec("lampworks.provedores.texto") is None
+    assert importlib.util.find_spec("lampworks.piloto") is None
+    assert not hasattr(roteiro, "gerar") and not hasattr(ideias, "gerar_angulos")
+
+
+def test_sem_roteiro_do_agente_explica_o_que_fazer():
+    m = moldes.criar(moldes.padrao("Canal", duracao_alvo_s=15))
+    p = producao.criar(m.id, tema="Polvos")
+    p = producao.executar(p.id, usar_whisper=False)
+    assert p.status == "erro" and "Hermes" in p.erro
+
+
+def test_molde_antigo_com_voz_paga_vira_edge():
+    d = moldes.MoldeDados.model_validate({**moldes.padrao("C").model_dump(),
+                                          "voz": {"provedor": "elevenlabs", "voz": "abc", "velocidade": 1.1}})
+    assert d.voz.provedor == "edge" and d.voz.velocidade == 1.1
 
 
 def test_instrucoes_para_o_agente():

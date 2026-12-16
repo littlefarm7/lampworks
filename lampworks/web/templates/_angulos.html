@@ -1,6 +1,5 @@
-{% if erro %}
-<div class="aviso erro" role="alert">{{ erro }}</div>
-{% else %}
+{% from "_icones.html" import pedido %}
+{% if angulos %}
 <ol class="lista-angulos">
   {% for a in angulos %}
   <li>
@@ -9,10 +8,13 @@
       <p class="sub"><span class="rot">Por que funciona:</span> {{ a.porque }}</p></div>
     <div id="guardar-{{ a.id }}">
       {% if a.id in guardados %}<span class="res ok enviada">✓ Guardada para os Moldes</span>
-      {% else %}<button type="button" class="botao pequeno primario" hx-post="/ideias/guardar/{{ a.id }}" hx-target="#guardar-{{ a.id }}">Mandar para produção</button>{% endif %}
+      {% else %}<button type="button" class="botao pequeno primario" hx-post="/ideias/guardar/{{ a.id }}" hx-target="#guardar-{{ a.id }}">Guardar para fazer</button>{% endif %}
     </div>
   </li>
   {% endfor %}
 </ol>
-<button type="button" class="botao pequeno" hx-post="/ideias/angulos/{{ video_id }}" hx-vals='{"novos": "1"}' hx-target="#angulos-{{ video_id }}">Gerar mais 5</button>
+<p class="sub">Quer mais? Peça de novo ao Hermes:</p>
+{% else %}
+<p class="sub">Quem cria as ideias é o Hermes. Copie o pedido, cole no Hermes e clique de novo no botão quando ele terminar.</p>
 {% endif %}
+{{ pedido(pedido_pronto) }}

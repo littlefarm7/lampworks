@@ -18,7 +18,7 @@ HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 VOZES_PADRAO = {  # Edge TTS (grátis)
     "pt": "pt-BR-AntonioNeural", "en": "en-US-GuyNeural", "es": "es-MX-JorgeNeural",
 }
-PROVEDORES_VOZ = ("edge", "piper", "elevenlabs", "openai")
+PROVEDORES_VOZ = ("edge", "piper")  # as duas são grátis
 CATEGORIAS = {  # categorias do YouTube (ids oficiais)
     1: "Filmes e animação", 2: "Carros", 10: "Música", 15: "Animais", 17: "Esportes",
     19: "Viagens", 20: "Jogos", 22: "Pessoas e blogs", 23: "Comédia", 24: "Entretenimento",
@@ -34,9 +34,17 @@ class Estrutura(BaseModel):
 
 
 class Voz(BaseModel):
-    provedor: Literal["edge", "piper", "elevenlabs", "openai"] = "edge"
+    provedor: Literal["edge", "piper"] = "edge"
     voz: str = Field("pt-BR-AntonioNeural", max_length=80)
     velocidade: float = Field(1.0, ge=0.5, le=2.0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sem_voz_paga(cls, v):
+        """Moldes antigos com voz paga (ElevenLabs/OpenAI) passam a usar o Edge, que é grátis."""
+        if isinstance(v, dict) and v.get("provedor") not in (None, "edge", "piper"):
+            v = {**v, "provedor": "edge", "voz": ""}
+        return v
 
 
 class LegendaMolde(BaseModel):

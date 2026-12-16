@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% from "_grafico.html" import grafico %}
-{% block titulo %}Dashboard{% endblock %}
+{% block titulo %}Início{% endblock %}
 {% block conteudo %}
 <header class="topo">
   <div>
-    <h1>Dashboard</h1>
-    <p class="sub">Visão geral dos seus canais e projetos</p>
+    <h1>Início</h1>
+    <p class="sub">Como estão os seus canais e o que está sendo feito agora.</p>
   </div>
 </header>
 
 {% if primeira_vez %}
-<section class="cartao boas-vindas">
+{% set falta = passos | rejectattr('feito') | list %}
+<section class="cartao destaque-comecar">
   <div>
-    <h2>Bem-vindo ao LampWorks</h2>
-    <p class="sub">Siga os passos abaixo para começar. Tudo fica salvo só no seu computador.</p>
+    <h2>Falta{{ 'm' if falta|length > 1 }} {{ falta|length }} passo{{ 's' if falta|length > 1 }} para começar</h2>
     <ol class="passos">
-      {% for texto, feito in passos %}
-      <li class="{{ 'feito' if feito }}"><span class="bola">{% if feito %}{{ icone('check') }}{% else %}{{ loop.index }}{% endif %}</span>{{ texto }}</li>
+      {% for p in passos %}
+      <li class="{{ 'feito' if p.feito }}"><span class="bola">{% if p.feito %}{{ icone('check') }}{% else %}{{ loop.index }}{% endif %}</span><a href="{{ p.url }}">{{ p.titulo }}</a></li>
       {% endfor %}
     </ol>
   </div>
-  <a class="botao primario" href="/configuracoes">{{ icone('chave') }} Configurar chaves</a>
+  <a class="botao primario" href="/comecar">Continuar de onde parei</a>
 </section>
 {% endif %}
 
@@ -28,34 +28,34 @@
 
 <section class="metricas">
   <div class="cartao metrica">
-    <div class="rotulo"><span class="chip azul">{{ icone('play') }}</span>Canais Ativos</div>
+    <div class="rotulo"><span class="chip azul">{{ icone('tv') }}</span>Canais vinculados</div>
     <div class="valor">{{ resumo.canais_ativos }}</div>
-    <div class="nota">conectados em Upload</div>
+    <div class="nota"><a href="/canais">Ver canais</a></div>
   </div>
   <div class="cartao metrica">
     <div class="rotulo"><span class="chip azul">{{ icone('olho') }}</span>Visualizações</div>
     <div class="valor">{{ painel.views_30 | compacto }}</div>
-    <div class="nota">{{ variacao(painel.variacao_views) }} últimos 30 dias</div>
+    <div class="nota">{{ variacao(painel.variacao_views) }} nos últimos 30 dias</div>
   </div>
   <div class="cartao metrica">
-    <div class="rotulo"><span class="chip verde">{{ icone('dolar') }}</span>Receita Estimada</div>
+    <div class="rotulo"><span class="chip verde">{{ icone('dolar') }}</span>Receita do mês</div>
     <div class="valor">{{ painel.receita_brl | brl }}</div>
-    <div class="nota">neste mês (AdSense, vendas e parcerias)</div>
+    <div class="nota">AdSense, vendas e parcerias</div>
   </div>
   <div class="cartao metrica">
-    <div class="rotulo"><span class="chip azul">{{ icone('tendencia') }}</span>Custo de IA</div>
-    <div class="valor">{{ painel.custo_ia_brl | brl }}</div>
-    <div class="nota">neste mês · lucro {{ painel.lucro_brl | brl }}</div>
+    <div class="rotulo"><span class="chip azul">{{ icone('play') }}</span>Vídeos sendo feitos</div>
+    <div class="valor">{{ resumo.na_fila }}</div>
+    <div class="nota"><a href="/producao">Ver a fila</a></div>
   </div>
 </section>
 
 <section class="grade">
   <div class="cartao grafico">
-    <div class="cab"><h3>Visualizações</h3><a href="/analytics" class="meta">Ver Analytics →</a></div>
+    <div class="cab"><h3>Visualizações</h3><a href="/analytics" class="meta">Abrir resultados</a></div>
     {{ grafico(g_views, "Visualizações de todos os canais") }}
   </div>
   <div class="cartao canais">
-    <div class="cab"><h3>Seus Canais</h3>{% if canais_top %}<a href="/analytics" class="meta">Ver todos →</a>{% endif %}</div>
+    <div class="cab"><h3>Seus canais</h3>{% if canais_top %}<a href="/canais" class="meta">Ver todos</a>{% endif %}</div>
     {% if canais_top %}
     <ul class="lista-canais">
       {% for c in canais_top %}
@@ -65,25 +65,15 @@
       {% endfor %}
     </ul>
     {% else %}
-    <div class="vazio"><p>Nenhum canal ainda. <a href="/upload">Conectar</a></p></div>
+    <div class="vazio"><p>Nenhum canal vinculado ainda.</p><a class="botao" href="/canais/vincular">Vincular canal</a></div>
     {% endif %}
   </div>
 </section>
 
-<section class="grade baixo">
-  <div class="cartao fila">
-    <span class="chip grande azul">{{ icone('play') }}</span>
-    <div class="fila-texto">
-      <strong>Fila de Produção</strong>
-      <small>{{ resumo.na_fila }} vídeo{{ 's' if resumo.na_fila != 1 }} em processamento</small>
-      <div class="barra"><span style="width: {{ 0 if resumo.na_fila == 0 else 60 }}%"></span></div>
-    </div>
-    <a class="botao" href="/producao">Ver detalhes {{ icone('seta') }}</a>
-  </div>
-  <div class="cartao turbo">
-    <span class="chip grande azul">{{ icone('raio') }}</span>
-    <div><strong>Piloto automático</strong><small>Caça, produz e agenda sozinho todo dia</small></div>
-    <a class="botao" href="/skills">Configurar {{ icone('seta') }}</a>
+<section class="cartao">
+  <div class="cab"><h3>Peça ao Hermes</h3><a class="meta" href="/hermes">Mais pedidos</a></div>
+  <div class="pedidos">
+    {% for x in pedidos_hermes %}{{ pedido(x.texto, x.titulo) }}{% endfor %}
   </div>
 </section>
 {% endblock %}

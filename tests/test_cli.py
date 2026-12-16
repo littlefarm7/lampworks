@@ -15,12 +15,12 @@ def test_versao_json():
 
 
 def test_definir_e_listar():
-    r = runner.invoke(app, ["chaves", "definir", "anthropic_api_key"], input="sk-ant-abc-WXYZ\n")
+    r = runner.invoke(app, ["chaves", "definir", "pexels_api_key"], input="px-abc-WXYZ\n")
     assert r.exit_code == 0
-    assert "sk-ant-abc" not in r.stdout
-    assert ler_chave("ANTHROPIC_API_KEY") == "sk-ant-abc-WXYZ"
+    assert "px-abc" not in r.stdout
+    assert ler_chave("PEXELS_API_KEY") == "px-abc-WXYZ"
     dados = json.loads(runner.invoke(app, ["chaves", "listar", "--json"]).stdout)
-    item = next(c for c in dados if c["nome"] == "ANTHROPIC_API_KEY")
+    item = next(c for c in dados if c["nome"] == "PEXELS_API_KEY")
     assert item == {**item, "configurada": True, "mascara": "••••WXYZ"}
 
 
@@ -36,7 +36,6 @@ def test_testar_sem_chaves():
 # ---------- Fase 2 ----------
 
 from lampworks.config import salvar_chave  # noqa: E402
-from lampworks.provedores import texto  # noqa: E402
 from tests.youtube_falso import YouTubeFalso  # noqa: E402
 
 
@@ -55,7 +54,7 @@ def test_cacar_json(monkeypatch):
 def test_cacar_sem_chave_json():
     r = runner.invoke(app, ["cacar", "gatos", "--json"])
     assert r.exit_code == 1
-    assert "YouTube Data API" in json.loads(r.stdout)["erro"]
+    assert "Vincule um canal" in json.loads(r.stdout)["erro"]
 
 
 def test_angulos_e_ideias(monkeypatch):
@@ -63,12 +62,12 @@ def test_angulos_e_ideias(monkeypatch):
     YouTubeFalso().instalar(monkeypatch)
     runner.invoke(app, ["cacar", "gatos"])
 
-    async def falso(sistema, pedido, formato, nivel="barato", esforco="low"):
-        dados = formato(angulos=[{"titulo": f"Ideia {i}", "gancho": "G", "porque": "P"} for i in range(5)])
-        return texto.RespostaIA(dados, "anthropic", "claude-haiku-5-5", 10, 10, 0.001)
-
-    monkeypatch.setattr(texto, "gerar_estruturado", falso)
-    angs = json.loads(runner.invoke(app, ["angulos", "a_viral", "--json"]).stdout)
+    assert json.loads(runner.invoke(app, ["angulos", "a_viral", "--json"]).stdout) == []
+    assert "formato" in json.loads(runner.invoke(app, ["angulos", "a_viral", "--instrucoes"]).stdout)
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump({"angulos": [{"titulo": f"Ideia {i}", "gancho": "G", "porque": "P"} for i in range(5)]}, f)
+    angs = json.loads(runner.invoke(app, ["angulos", "a_viral", "--arquivo", f.name, "--json"]).stdout)
     assert len(angs) == 5
     r = runner.invoke(app, ["ideias", "guardar", str(angs[0]["id"]), "--json"])
     assert json.loads(r.stdout)["status"] == "aguardando_molde"
@@ -139,13 +138,9 @@ def test_produzir_demo_agora_e_fila(monkeypatch):
     assert v["status"] == "pronto" and v["custo_brl"] == 0
     info = json.loads(runner.invoke(app, ["video", str(v["id"]), "--json"]).stdout)
     assert info["arquivo_video"].endswith("video.mp4") and info["checagem"]["ok"]
-    # Modo agente: tema livre sem roteiro do agente falha com mensagem clara.
-    runner.invoke(app, ["produzir", "--molde", str(m["id"]), "--tema", "Céu azul", "--json"])
-    r = runner.invoke(app, ["fila", "rodar", "--qualidade", "teste", "--json"])
-    assert "modo agente" in json.loads(r.stdout)[0]["erro"]
-    assert json.loads(runner.invoke(app, ["fila", "listar", "--json"]).stdout)["resumo"]["erro"] == 1
-    assert json.loads(runner.invoke(app, ["custo", "--videos", "5", "--json"]).stdout)["estimativa"]["quantidade"] == 5
-    assert runner.invoke(app, ["produzir", "--json"]).exit_code == 2
+    r = runner.invoke(app, ["produzir", "--json"])
+    assert r.exit_code == 2 and "--roteiro" in r.stdout
+    assert runner.invoke(app, ["custo"]).exit_code != 0  # comando removido: o app não tem custo de IA
 
 
 # ---------- Fase 5 ----------
@@ -178,7 +173,7 @@ def test_postar_e_upload(monkeypatch):
 
 # ---------- Fase 6 ----------
 
-def test_painel_custo_piloto_receita():
+def test_painel_e_receita():
     from lampworks.db import Canal, sessao
     with sessao() as s:
         c = Canal(nome="Fatos", youtube_id="UC1")
@@ -188,14 +183,7 @@ def test_painel_custo_piloto_receita():
     assert runner.invoke(app, ["receita", str(c.id), "venda", "99.9", "--descricao", "ebook"]).exit_code == 0
     p = json.loads(runner.invoke(app, ["painel", "--json"]).stdout)
     assert p["vendas_brl"] == 99.9 and p["canais"][0]["nome"] == "Fatos"
-    custo = json.loads(runner.invoke(app, ["custo", "--videos", "3", "--json"]).stdout)
-    assert custo["estimativa"]["quantidade"] == 3 and "por_video" in custo
-    m = json.loads(runner.invoke(app, ["molde", "criar", "--nome", "Fatos", "--nicho", "fatos", "--json"]).stdout)
-    r = runner.invoke(app, ["piloto", "configurar", str(m["id"]), "--hora", "08:15", "--videos", "2"])
-    assert r.exit_code == 0 and "08:15" in r.stdout
-    assert runner.invoke(app, ["piloto", "configurar", str(m["id"]), "--ligar"]).exit_code == 1  # sem chave do Claude
-    lista = json.loads(runner.invoke(app, ["piloto", "listar", "--json"]).stdout)
-    assert lista[0]["videos_por_dia"] == 2 and not lista[0]["ativo"]
+    assert runner.invoke(app, ["piloto", "listar"]).exit_code != 0  # o piloto agora é tarefa do Hermes
 
 
 def test_hermes_instalar_cli(tmp_path, monkeypatch):

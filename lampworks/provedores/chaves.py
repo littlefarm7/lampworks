@@ -27,26 +27,16 @@ class Chave:
 
 
 CHAVES: list[Chave] = [
-    Chave("ANTHROPIC_API_KEY", "Claude (Anthropic)", "Texto e visão",
-          "Padrão do LampWorks. Sozinha já faz o app inteiro funcionar (modo só Claude).",
-          "https://console.anthropic.com/settings/keys", recomendada=True),
-    Chave("GEMINI_API_KEY", "Gemini (Google)", "Texto e visão",
-          "Alternativa com plano grátis.", "https://aistudio.google.com/apikey"),
-    Chave("OPENAI_API_KEY", "OpenAI", "Texto e visão",
-          "Alternativa para texto, visão e voz.", "https://platform.openai.com/api-keys"),
-    Chave("ELEVENLABS_API_KEY", "ElevenLabs", "Voz",
-          "Opcional. Sem ela, o LampWorks usa Edge TTS ou Piper (grátis).",
-          "https://elevenlabs.io/app/settings/api-keys"),
     Chave("PEXELS_API_KEY", "Pexels", "Imagens e vídeos de banco",
-          "Grátis. Fotos e vídeos livres para as cenas.", "https://www.pexels.com/api/"),
+          "Opcional e grátis. Fotos livres para as cenas (sem ela, o app desenha as cenas).", "https://www.pexels.com/api/"),
     Chave("PIXABAY_API_KEY", "Pixabay", "Imagens e vídeos de banco",
-          "Grátis. Banco extra de imagens e vídeos.", "https://pixabay.com/api/docs/"),
+          "Opcional e grátis. Banco extra de imagens.", "https://pixabay.com/api/docs/"),
     Chave("YOUTUBE_API_KEY", "YouTube Data API", "YouTube",
-          "Usada pelo caçador de ideias (Fase 2). Grátis, com cota diária.",
+          "Opcional. Com o canal vinculado, a busca de ideias usa o login do canal e não precisa dela.",
           "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
-          recomendada=True),
+          ),
     Chave("GOOGLE_CLIENT_SECRET_FILE", "Arquivo OAuth do Google", "YouTube",
-          "Caminho do arquivo client_secret.json. Usado para postar (Fase 5).",
+          "O arquivo client_secret.json. Envie pelo assistente em Canais > Vincular canal.",
           "https://console.cloud.google.com/apis/credentials", tipo="arquivo"),
 ]
 
@@ -84,26 +74,6 @@ async def _get(cliente: httpx.AsyncClient, url: str, sucesso: str, **kw) -> Resu
     if resp.status_code == 200:
         return Resultado(True, sucesso)
     return _erro_http(resp)
-
-
-async def _testar_anthropic(c: httpx.AsyncClient, v: str) -> Resultado:
-    return await _get(c, "https://api.anthropic.com/v1/models", "Chave do Claude funcionando.",
-                      headers={"x-api-key": v, "anthropic-version": "2023-06-01"})
-
-
-async def _testar_gemini(c: httpx.AsyncClient, v: str) -> Resultado:
-    return await _get(c, "https://generativelanguage.googleapis.com/v1beta/models",
-                      "Chave do Gemini funcionando.", headers={"x-goog-api-key": v})
-
-
-async def _testar_openai(c: httpx.AsyncClient, v: str) -> Resultado:
-    return await _get(c, "https://api.openai.com/v1/models", "Chave da OpenAI funcionando.",
-                      headers={"Authorization": f"Bearer {v}"})
-
-
-async def _testar_elevenlabs(c: httpx.AsyncClient, v: str) -> Resultado:
-    return await _get(c, "https://api.elevenlabs.io/v1/user", "Chave da ElevenLabs funcionando.",
-                      headers={"xi-api-key": v})
 
 
 async def _testar_pexels(c: httpx.AsyncClient, v: str) -> Resultado:
@@ -151,10 +121,6 @@ async def _testar_client_secret(_c: httpx.AsyncClient, v: str) -> Resultado:
 
 
 TESTES = {
-    "ANTHROPIC_API_KEY": _testar_anthropic,
-    "GEMINI_API_KEY": _testar_gemini,
-    "OPENAI_API_KEY": _testar_openai,
-    "ELEVENLABS_API_KEY": _testar_elevenlabs,
     "PEXELS_API_KEY": _testar_pexels,
     "PIXABAY_API_KEY": _testar_pixabay,
     "YOUTUBE_API_KEY": _testar_youtube,

@@ -6,7 +6,6 @@ Ordem conforme o estilo: IA de imagem (opcional, desligada por padrão) -> banco
 
 from __future__ import annotations
 
-import base64
 import hashlib
 import io
 import math
@@ -20,7 +19,6 @@ from PIL import Image, ImageDraw, ImageFilter
 from lampworks import fontes
 from lampworks.config import ler_chave, pasta_dados
 from lampworks.estilos import EstiloPacote
-from lampworks.provedores.texto import cotacao_dolar
 
 
 @dataclass
@@ -91,27 +89,6 @@ async def _pixabay(busca: str, vertical: bool, usados: set, cliente) -> Visual |
     return None
 
 
-async def _ia(descricao: str, estilo: EstiloPacote, vertical: bool, cliente) -> Visual | None:
-    """IA de imagem (OpenAI). Só roda se LAMPWORKS_IMAGEM_IA=openai, porque custa mais."""
-    if (ler_chave("LAMPWORKS_IMAGEM_IA") or "").lower() != "openai" or not ler_chave("OPENAI_API_KEY"):
-        return None
-    prompt = (f"{descricao}. Estilo visual: {estilo.nome} ({estilo.descricao}). "
-              "Sem texto escrito na imagem.")
-    destino = _cache() / ("ia_" + hashlib.sha1(prompt.encode()).hexdigest()[:20] + ".jpg")
-    if destino.exists():
-        return Visual(destino, "ia", "Imagem gerada por IA")
-    resp = await cliente.post(
-        "https://api.openai.com/v1/images/generations",
-        headers={"Authorization": f"Bearer {ler_chave('OPENAI_API_KEY')}"}, timeout=180,
-        json={"model": ler_chave("LAMPWORKS_MODELO_IMAGEM") or "gpt-image-1", "prompt": prompt, "n": 1,
-              "size": "1024x1536" if vertical else "1536x1024", "quality": "low"})
-    if resp.status_code != 200:
-        return None
-    _salvar_jpeg(base64.b64decode(resp.json()["data"][0]["b64_json"]), destino)
-    usd = float(ler_chave("LAMPWORKS_CUSTO_IMAGEM_USD") or 0.016)
-    return Visual(destino, "ia", "Imagem gerada por IA", usd * cotacao_dolar())
-
-
 def do_agente(origem: Path, destino: Path) -> Visual:
     """Imagem que o agente (Hermes) gerou com a ferramenta dele."""
     _salvar_jpeg(origem.read_bytes(), destino)
@@ -122,14 +99,12 @@ async def obter(cena, estilo: EstiloPacote, largura: int, altura: int, indice: i
                 destino: Path, usados: set, cliente: httpx.AsyncClient,
                 posicao_legenda: str = "centro") -> Visual:
     vertical = altura > largura
-    ordem = {"ia": ["ia", "banco"], "banco": ["banco"], "codigo": []}[estilo.visual]
+    # Estilos "ia": as imagens vêm do agente (Hermes). Sem elas, banco grátis ou cena desenhada.
+    ordem = {"ia": ["banco"], "banco": ["banco"], "codigo": []}[estilo.visual]
     for fonte in ordem:
         try:
-            if fonte == "ia":
-                v = await _ia(cena.visual, estilo, vertical, cliente)
-            else:
-                v = (await _pexels(cena.busca_banco, vertical, usados, cliente)
-                     or await _pixabay(cena.busca_banco, vertical, usados, cliente))
+            v = (await _pexels(cena.busca_banco, vertical, usados, cliente)
+                 or await _pixabay(cena.busca_banco, vertical, usados, cliente))
         except (httpx.HTTPError, OSError, KeyError, ValueError):
             v = None
         if v:

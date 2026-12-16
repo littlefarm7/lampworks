@@ -39,10 +39,10 @@ def iniciar_tudo() -> bool:
     """Liga produção, upload e agendador se este processo for o dono. Devolve se ligou."""
     if os.environ.get("LAMPWORKS_SEM_FILA") or not pegar_trava():
         return False
-    from lampworks import piloto, upload
+    from lampworks import agendador, upload
     from lampworks.producao import fila
 
     fila.iniciar_trabalhadores()
     upload.iniciar_trabalhador()
-    piloto.iniciar()
+    agendador.iniciar()
     return True

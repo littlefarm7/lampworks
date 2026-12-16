@@ -7,7 +7,6 @@ import time
 import pytest
 
 from lampworks import moldes
-from lampworks.config import salvar_chave
 from lampworks.mcp_servidor import criar_servidor
 
 
@@ -21,30 +20,21 @@ def chamar(nome, **args):
 def test_ferramentas_em_portugues():
     tools = asyncio.run(criar_servidor().list_tools())
     nomes = {t.name for t in tools}
-    for n in ["cacar_ideias", "gerar_angulos", "criar_molde", "produzir_videos", "ver_video", "agendar_video",
-              "listar_publicacoes", "painel", "estimar_custo", "configurar_piloto", "status_do_app"]:
+    for n in ["cacar_ideias", "instrucoes_angulos", "salvar_angulos", "ver_angulos", "criar_molde",
+              "instrucoes_roteiro", "produzir_com_roteiro", "video_demonstracao", "ver_video", "agendar_video",
+              "listar_publicacoes", "painel", "status_do_app"]:
         assert n in nomes
+    assert not nomes & {"gerar_angulos", "produzir_videos", "estimar_custo", "configurar_piloto",
+                        "rodar_piloto_agora", "listar_pilotos"}  # nada de IA paga nem piloto
     agendar = next(t for t in tools if t.name == "agendar_video")
     assert "AÇÃO PÚBLICA" in agendar.description and agendar.annotations.destructive_hint
     assert next(t for t in tools if t.name == "painel").annotations.read_only_hint
 
 
-@pytest.mark.usefixtures("modo_api")
-def test_acoes_pagas_pedem_confirmacao():
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
-    m = chamar("criar_molde", nome_canal="Canal", nicho="curiosidades")
-    r = chamar("produzir_videos", molde_id=m["id"], temas=["Polvos"])
-    assert r["precisa_confirmar"] and "total_brl" in r
-    assert chamar("listar_fila_producao")["videos"] == []  # nada foi criado sem confirmar
-    r = chamar("configurar_piloto", molde_id=m["id"], ativo=True)
-    assert r["precisa_confirmar"]
-    assert chamar("gerar_angulos", video_id="x")["precisa_confirmar"]
-
-
 def test_erros_viram_mensagem():
     assert "Vídeo não encontrado" in chamar("ver_video", video_id=999)["erro"]
     assert "estilo" in chamar("criar_molde", nome_canal="X", estilo_edicao="nada")["erro"]
-    assert "chave da YouTube" in chamar("cacar_ideias", nicho="gatos")["erro"]
+    assert "Vincule um canal" in chamar("cacar_ideias", nicho="gatos")["erro"]
 
 
 def test_painel_e_receita_pelo_mcp():
@@ -84,7 +74,7 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
 
                 m = await usar("criar_molde", nome_canal="Fatos Incríveis", nicho="curiosidades", duracao_alvo_s=20)
                 status = await usar("status_do_app")
-                assert status["modo_ia"] == "agente"
+                assert "não usa IA paga" in status["quem_escreve"]
                 inst = await usar("instrucoes_roteiro", molde_id=m["id"], tema="Polvos têm três corações")
                 assert "cenas" in json.dumps(inst["formato_roteiro"])
                 # o agente (Hermes) escreve o roteiro e os metadados
@@ -122,15 +112,13 @@ def test_agente_produz_e_agenda_so_pelo_mcp(tmp_path):
     asyncio.run(roteiro_do_agente())
 
 
-def test_modo_agente_guia_para_as_ferramentas_certas():
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")  # mesmo com chave, não usa
+def test_ferramentas_do_agente():
     m = chamar("criar_molde", nome_canal="Canal", nicho="curiosidades")
-    r = chamar("produzir_videos", molde_id=m["id"], temas=["Polvos"])
-    assert "produzir_com_roteiro" in r["erro"]
-    assert "salvar_angulos" in chamar("gerar_angulos", video_id="x")["erro"]
+    assert chamar("ver_angulos", video_id="x") == {"angulos": []}
+    demo = chamar("video_demonstracao", molde_id=m["id"])
+    assert demo["video"]["status"] == "na_fila"
     r = chamar("atualizar_molde", molde_id=m["id"], campos={"nicho": "espaço", "voz": {"velocidade": 1.1}})
     assert r["nicho"] == "espaço" and r["voz"]["velocidade"] == 1.1
     assert "estilo" in chamar("atualizar_molde", molde_id=m["id"], campos={"estilo_edicao": "x"})["erro"]
     i = chamar("instrucoes_roteiro", molde_id=m["id"], tema="Polvos")
     assert i["plano"]["cenas"] > 0 and "regras" in i
-    assert "tarefa agendada do Hermes" in chamar("configurar_piloto", molde_id=m["id"], ativo=True, confirmado=True)["erro"]

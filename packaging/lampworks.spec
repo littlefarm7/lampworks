@@ -19,7 +19,7 @@ datas = collect_data_files("lampworks", excludes=["**/__pycache__/**"])
 datas += [(os.path.join(RAIZ, "skills"), "skills")]
 for pacote in ("faster_whisper", "piper_tts", "certifi"):
     datas += collect_data_files(pacote)
-for dist in ("anthropic", "mcp", "edge-tts", "google-auth-oauthlib", "APScheduler", "uvicorn", "fastapi",
+for dist in ("mcp", "edge-tts", "google-auth-oauthlib", "APScheduler", "uvicorn", "fastapi",
              "sqlmodel", "pydantic", "typer", "keyring", "httpx", "faster-whisper", "piper-tts", "lampworks"):
     try:
         datas += copy_metadata(dist)

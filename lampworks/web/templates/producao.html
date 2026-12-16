@@ -1,45 +1,35 @@
 {% extends "base.html" %}
-{% block titulo %}Produção{% endblock %}
+{% block titulo %}Vídeos{% endblock %}
 {% block conteudo %}
 <header class="topo">
-  <div><h1>Produção</h1><p class="sub">Roteiro, voz, edição, thumbnail e metadados. Um vídeo por vez, na ordem da fila.</p></div>
+  <div><h1>Vídeos</h1><p class="sub">Os vídeos que o LampWorks está fazendo ou já fez: voz, imagens, edição, legendas e thumbnail. Um por vez, na ordem da fila.</p></div>
 </header>
 {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
-{% if criados %}<div class="aviso ok" role="status">{{ icone('check') }} {{ criados }} vídeo{{ 's' if criados != 1 }} na fila.</div>{% endif %}
+{% if criados %}<div class="aviso ok" role="status">{{ icone('check') }} Vídeo na fila. Ele aparece na lista abaixo.</div>{% endif %}
 {% if not lista_moldes %}
-<div class="cartao vazio grande"><p>Para produzir, crie primeiro um Molde (o perfil do canal).</p><a class="botao primario" href="/moldes/novo">Criar Molde</a></div>
+<div class="cartao vazio grande"><p>Para fazer vídeos, crie primeiro um Molde (o jeito do canal).</p><a class="botao primario" href="/moldes/novo">Criar Molde</a></div>
 {% else %}
-{% if modo_ia() == 'agente' %}
-<div class="cartao info">{{ icone('agente') }}<p><strong>Modo agente:</strong> quem escreve o roteiro é o Hermes. Peça a ele, por exemplo: <em>"produz 2 vídeos do canal {{ lista_moldes[0].nome }}"</em>. Os vídeos aparecem na fila abaixo. Para testar sem o Hermes, use o vídeo de demonstração ou cole um roteiro pronto.</p></div>
-{% elif not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, só dá para fazer o vídeo de demonstração. <a href="/configuracoes">Colar a chave</a></div>{% endif %}
-<form class="cartao form-producao" method="post" action="/producao/criar"
-      hx-post="/producao/estimar" hx-trigger="change, keyup delay:500ms from:textarea" hx-target="#estimativa" hx-swap="innerHTML">
-  <div class="grade-campos">
+<section class="grade dois-iguais">
+  <div class="cartao">
+    <h3>Fazer um vídeo novo</h3>
+    <p class="sub">O Hermes escreve o roteiro e manda para cá. Copie e cole na conversa:</p>
+    {{ pedido(pedido_pronto) }}
+  </div>
+  <form class="cartao form-producao" method="post" action="/producao/criar">
+    <h3>Testar o Molde</h3>
+    <p class="sub">Faz um vídeo curto com um roteiro de exemplo para você ver a voz, o estilo e as legendas. Grátis.</p>
     <label>Molde<select name="molde_id">{% for m in lista_moldes %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}</select></label>
-  </div>
-  {% if prontas %}
-  <fieldset class="lista-prontas"><legend>Ideias prontas (cada uma usa o Molde dela)</legend>
-    {% for i in prontas %}<label class="check"><input type="checkbox" name="ideias" value="{{ i.id }}"> {{ i.titulo }} <small class="meta">· {{ nomes_moldes.get(i.molde_id, '?') }}</small></label>{% endfor %}
-  </fieldset>
-  {% endif %}
-  <label class="largo">Ou escreva temas, um por linha (cada linha vira um vídeo)
-    <textarea name="temas" rows="3" placeholder="Por que o céu é azul?&#10;O animal mais rápido do mundo"></textarea></label>
-  <div id="estimativa" class="estimativa" aria-live="polite"></div>
-  <div class="acoes">
-    <button class="botao" type="submit" name="demo" value="1" title="Usa um roteiro de exemplo, sem gastar nada">Vídeo de demonstração</button>
-    {% if modo_ia() != 'agente' %}<button class="botao primario" type="submit" {% if not tem_ia %}disabled{% endif %}>{{ icone('play') }} Produzir</button>{% endif %}
-  </div>
-</form>
-{% endif %}
-{% if lista_moldes %}
-<details class="cartao">
-  <summary><strong>Produzir com um roteiro pronto (JSON)</strong></summary>
+    <div><button class="botao" type="submit">{{ icone('play') }} Fazer vídeo de demonstração</button></div>
+  </form>
+</section>
+<details class="cartao avancado">
+  <summary><strong>Avançado: colar um roteiro pronto (JSON)</strong></summary>
   <form method="post" action="/producao/roteiro" class="form-producao">
     <p class="sub">O formato é o de <code>lampworks instrucoes</code> (ou da ferramenta MCP <code>instrucoes_roteiro</code>).</p>
-    <div class="grade-campos"><label>Molde<select name="molde_id">{% for m in lista_moldes %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}</select></label></div>
+    <label>Molde<select name="molde_id">{% for m in lista_moldes %}<option value="{{ m.id }}">{{ m.nome }}</option>{% endfor %}</select></label>
     <label>Roteiro<textarea name="roteiro_json" rows="6" required placeholder='{"titulo": "...", "texto_thumb": "...", "cenas": [{"narracao": "...", "visual": "...", "busca_banco": "...", "texto_tela": "", "duracao_s": 3}]}'></textarea></label>
     <label>Metadados (opcional)<textarea name="metadados_json" rows="3" placeholder='{"titulos": ["..."], "descricao": "...", "tags": [], "hashtags": [], "texto_thumb": "..."}'></textarea></label>
-    <div class="acoes"><button class="botao primario" type="submit">Produzir este roteiro</button></div>
+    <div><button class="botao primario" type="submit">Fazer este roteiro</button></div>
   </form>
 </details>
 {% endif %}

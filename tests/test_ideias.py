@@ -6,8 +6,7 @@ from sqlmodel import select
 
 from lampworks import cota, ideias
 from lampworks.config import salvar_chave
-from lampworks.db import Angulo, Busca, CustoIA, VideoYT, sessao
-from lampworks.provedores import texto
+from lampworks.db import Angulo, Busca, Canal, VideoYT, sessao
 from lampworks.youtube import duracao_segundos
 from tests.youtube_falso import YouTubeFalso
 
@@ -118,48 +117,26 @@ def test_chave_recusada(monkeypatch):
         cacar("gatos")
 
 
-def resposta_falsa(n=5):
-    async def falso(sistema, pedido, formato, nivel="barato", esforco="low"):
-        assert "Nunca copie" in sistema
-        assert "Vídeo a_viral" in pedido and "Português" in pedido
-        dados = formato(angulos=[{"titulo": f"Ideia {i}", "gancho": "Você sabia?",
-                                  "porque": "Curiosidade"} for i in range(n)])
-        return texto.RespostaIA(dados, "anthropic", "claude-haiku-5-5", 1000, 800, 0.0028)
-    return falso
+def test_cacar_com_o_login_do_canal_sem_chave(monkeypatch):
+    from lampworks import google_oauth
 
-
-def test_gerar_angulos_grava_custo(yt, monkeypatch):
-    cacar("gatos")
-    monkeypatch.setattr(texto, "gerar_estruturado", resposta_falsa(7))
-    novos = asyncio.run(ideias.gerar_angulos("a_viral"))
-    assert [a.titulo for a in novos] == [f"Ideia {i}" for i in range(5)]
-    assert len(ideias.angulos_salvos("a_viral")) == 5
+    falso = YouTubeFalso().instalar(monkeypatch)
+    assert not ideias.pode_cacar()
     with sessao() as s:
-        custo = s.exec(select(CustoIA)).one()
-    assert custo.tarefa == "texto:angulos" and custo.valor_brl == pytest.approx(0.0028)
+        s.add(Canal(nome="Meu canal", youtube_id="UCmeu"))
+        s.commit()
+    monkeypatch.setattr(google_oauth, "token_de_acesso", lambda yid: "tok-" + yid)
+    assert ideias.pode_cacar()
+    r = cacar("gatos")
+    assert r.videos and falso.autenticacao == "login"
 
 
-def test_angulos_sem_chave_do_claude(yt):
+def test_guardar_ideia_uma_vez_so(yt):
     cacar("gatos")
-    with pytest.raises(texto.SemProvedor):
-        asyncio.run(ideias.gerar_angulos("a_viral"))
-
-
-def test_guardar_ideia_uma_vez_so(yt, monkeypatch):
-    cacar("gatos")
-    monkeypatch.setattr(texto, "gerar_estruturado", resposta_falsa())
-    angulo = asyncio.run(ideias.gerar_angulos("a_viral"))[0]
+    angulo = ideias.salvar_angulos("a_viral", [{"titulo": f"Ideia {i}", "gancho": "Você sabia?",
+                                                "porque": "Curiosidade"} for i in range(3)])[0]
     ideia = ideias.guardar_ideia(angulo.id)
     assert ideias.guardar_ideia(angulo.id).id == ideia.id
     assert ideia.nicho == "gatos" and ideia.status == "aguardando_molde"
     assert ideia.video_origem == "a_viral"
     assert len(ideias.ideias_guardadas()) == 1
-
-
-def test_custo_em_reais():
-    salvar_chave("LAMPWORKS_DOLAR", "5")
-    # Haiku 5.5: US$ 0,10 entrada e US$ 0,50 saída por milhão de tokens.
-    assert texto.custo_brl("claude-haiku-5-5", 1_000_000, 1_000_000) == pytest.approx(3.0)
-    assert texto.modelo("barato") == "claude-haiku-5-5"
-    salvar_chave("LAMPWORKS_MODELO_BARATO", "claude-sonnet-5-5")
-    assert texto.modelo("barato") == "claude-sonnet-5-5"

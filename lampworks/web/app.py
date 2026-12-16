@@ -19,33 +19,39 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import ValidationError
 
 from lampworks import __version__, cota, estilos, google_oauth, ideias, midia, moldes, painel, producao, referencia, upload
-from lampworks import trabalhos
+from lampworks import pedidos, trabalhos
 from lampworks.web import graficos
 from lampworks.db import Ideia as IdeiaDB
 from lampworks.db import sessao as sessao_db
 from lampworks.producao import fila
-from lampworks.provedores import texto
-from lampworks.config import ler_chave, pasta_dados, salvar_chave
+from lampworks.config import pasta_dados, salvar_chave
 from lampworks.db import obter_engine, resumo_painel
 from lampworks.provedores.chaves import POR_NOME, estado_chaves, testar_chave
 
 AQUI = Path(__file__).parent
 
 MENU = [
-    ("dashboard", "Dashboard", "/", "casa"),
-    ("ideias", "Ideias", "/ideias", "lupa"),
+    ("comecar", "Começar", "/comecar", "bandeira"),
+    ("dashboard", "Início", "/", "casa"),
+    ("hermes", "Hermes", "/hermes", "agente"),
+    ("canais", "Canais", "/canais", "tv"),
     ("moldes", "Moldes", "/moldes", "camadas"),
-    ("producao", "Produção", "/producao", "play"),
-    ("upload", "Upload", "/upload", "nuvem"),
-    ("analytics", "Analytics", "/analytics", "barras"),
-    ("custos", "Custos de IA", "/custos", "moeda"),
-    ("configuracoes", "Configurações", "/configuracoes", "engrenagem"),
-    ("skills", "Skills & MCP", "/skills", "agente"),
+    ("ideias", "Ideias", "/ideias", "lupa"),
+    ("producao", "Vídeos", "/producao", "play"),
+    ("upload", "Publicação", "/upload", "nuvem"),
+    ("analytics", "Resultados", "/analytics", "barras"),
+    ("configuracoes", "Ajustes", "/configuracoes", "engrenagem"),
 ]
 
-EM_BREVE = {
+# Links diretos do Google Cloud para o assistente de vincular canal.
+GOOGLE = {
+    "projeto": "https://console.cloud.google.com/projectcreate",
+    "api_dados": "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+    "api_analytics": "https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com",
+    "consentimento": "https://console.cloud.google.com/auth/branding",
+    "publico": "https://console.cloud.google.com/auth/audience",
+    "clientes": "https://console.cloud.google.com/auth/clients/create",
 }
-
 
 def _brl(valor: float) -> str:
     texto = f"{valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
@@ -83,32 +89,47 @@ def create_app() -> FastAPI:
     templates.env.filters["compacto"] = _compacto
     templates.env.filters["data_local"] = _data_local
     templates.env.globals.update(menu=MENU, versao=__version__)
-    templates.env.globals["modo_ia"] = texto.modo_ia
 
     obter_engine()  # cria o banco na primeira vez
 
     def pagina(request: Request, nome: str, ativo: str, **ctx) -> HTMLResponse:
         return templates.TemplateResponse(request, nome, {"ativo": ativo, **ctx})
 
-    @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request):
+    def _passos() -> list[dict]:
         from lampworks import hermes
 
-        chaves = {c["nome"]: c for c in estado_chaves()}
-        primeiro = (("Conectar o LampWorks ao Hermes (Skills & MCP)", hermes.instalado())
-                    if texto.modo_ia() == "agente" else
-                    ("Colar a chave do Claude", chaves["ANTHROPIC_API_KEY"]["configurada"]))
-        passos = [
-            primeiro,
-            ("Colar a chave da YouTube Data API", chaves["YOUTUBE_API_KEY"]["configurada"]),
-            ("Caçar a primeira ideia", ideias.ja_cacou()),
+        canais_ = [c for c in google_oauth.canais() if c.ativo]
+        lista = moldes.listar()
+        return [
+            {"titulo": "Ligar o Hermes", "feito": hermes.instalado(), "url": "/hermes",
+             "texto": "O Hermes (com o Claude) é quem pensa e escreve. Um clique liga ele ao LampWorks."},
+            {"titulo": "Vincular o canal do YouTube", "feito": bool(canais_), "url": "/canais/vincular",
+             "texto": "Um assistente guia você no Google. É grátis e leva uns 10 minutos, uma vez só."},
+            {"titulo": "Criar o Molde do canal", "feito": bool(lista), "url": "/moldes/novo",
+             "texto": "O Molde guarda o jeito do canal: nicho, voz, estilo, legendas e horários."},
         ]
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request):
+        passos = _passos()
         res = painel.resumo()
         canais_top = sorted(res["canais"], key=lambda c: -c["inscritos"])[:4]
+        lista = moldes.listar()
+        d0 = moldes.dados_de(lista[0]) if lista else None
         return pagina(request, "dashboard.html", "dashboard",
                       resumo=resumo_painel(), passos=passos, painel=res, canais_top=canais_top,
                       g_views=graficos.linha(res["serie_total"]),
-                      primeira_vez=not all(feito for _, feito in passos))
+                      pedidos_hermes=pedidos.gerais(d0.nome_canal if d0 else "", d0.nicho if d0 else "")[:3],
+                      primeira_vez=not all(p["feito"] for p in passos))
+
+    @app.get("/comecar", response_class=HTMLResponse)
+    def comecar(request: Request):
+        passos = _passos()
+        proximo = next((i for i, p in enumerate(passos) if not p["feito"]), None)
+        lista = moldes.listar()
+        d0 = moldes.dados_de(lista[0]) if lista else None
+        return pagina(request, "comecar.html", "comecar", passos=passos, proximo=proximo,
+                      pedidos_hermes=pedidos.gerais(d0.nome_canal if d0 else "", d0.nicho if d0 else ""))
 
     @app.get("/configuracoes", response_class=HTMLResponse)
     def configuracoes(request: Request, salvo: int = 0):
@@ -117,13 +138,11 @@ def create_app() -> FastAPI:
         for c in chaves:
             grupos.setdefault(c["grupo"], []).append(c)
         return pagina(request, "configuracoes.html", "configuracoes",
-                      grupos=grupos, salvo=salvo, pasta=str(pasta_dados()), modo_ia=texto.modo_ia())
+                      grupos=grupos, salvo=salvo, pasta=str(pasta_dados()))
 
     @app.post("/configuracoes/salvar")
     async def salvar(request: Request):
         form = await request.form()
-        if form.get("modo_ia") in ("agente", "api"):
-            salvar_chave("LAMPWORKS_MODO_IA", str(form["modo_ia"]))
         for nome in POR_NOME:
             valor = str(form.get(nome, "")).strip()
             if valor:  # campo vazio = manter a chave atual
@@ -153,8 +172,7 @@ def create_app() -> FastAPI:
     @app.get("/ideias", response_class=HTMLResponse)
     def pagina_ideias(request: Request):
         return pagina(request, "ideias.html", "ideias",
-                      tem_chave=bool(ler_chave("YOUTUBE_API_KEY")),
-                      tem_ia=texto.provedor_disponivel() is not None,
+                      pode_cacar=ideias.pode_cacar(),
                       uso=cota.uso_hoje(), recentes=ideias.buscas_recentes(),
                       guardadas=ideias.ideias_guardadas(), idiomas=ideias.IDIOMAS,
                       lista_moldes=moldes.listar())
@@ -168,21 +186,19 @@ def create_app() -> FastAPI:
         except (ideias.SemChave, ideias.CotaEsgotada, ideias.ErroYouTube, ValueError) as e:
             erro = str(e)
         return templates.TemplateResponse(request, "_resultados.html", {
-            "r": resultado, "erro": erro, "uso": cota.uso_hoje(),
-            "tem_ia": texto.provedor_disponivel() is not None})
+            "r": resultado, "erro": erro, "uso": cota.uso_hoje()})
 
     @app.post("/ideias/angulos/{video_id}", response_class=HTMLResponse)
-    async def angulos(request: Request, video_id: str, novos: str = Form("")):
-        erro, lista = None, ideias.angulos_salvos(video_id)
-        if novos or not lista:
-            try:
-                await ideias.gerar_angulos(video_id)
-                lista = ideias.angulos_salvos(video_id)
-            except (texto.SemProvedor, texto.ErroIA, ValueError) as e:
-                erro = str(e)
+    def angulos(request: Request, video_id: str):
+        """Mostra os ângulos que o Hermes já escreveu, ou o pedido pronto para copiar."""
+        from lampworks.db import VideoYT
+
+        with sessao_db() as s:
+            v = s.get(VideoYT, video_id)
         guardados = {i.angulo_id for i in ideias.ideias_guardadas()}
         return templates.TemplateResponse(request, "_angulos.html", {
-            "angulos": lista, "erro": erro, "video_id": video_id, "guardados": guardados})
+            "angulos": ideias.angulos_salvos(video_id), "video_id": video_id, "guardados": guardados,
+            "pedido_pronto": pedidos.angulos(v.titulo if v else video_id)})
 
     @app.post("/ideias/guardar/{angulo_id}", response_class=HTMLResponse)
     def guardar(request: Request, angulo_id: int):
@@ -225,7 +241,7 @@ def create_app() -> FastAPI:
             d = moldes.dados_de(m)
             itens.append({"id": m.id, "d": d, "estilo": estilos.obter(d.estilo_edicao)})
         return pagina(request, "moldes.html", "moldes", itens=itens, salvo=salvo,
-                      analises=referencia.recentes())
+                      analises=referencia.recentes(), pedido_molde=pedidos.criar_molde())
 
     @app.get("/moldes/novo", response_class=HTMLResponse)
     def novo_molde(request: Request, analise: int | None = None):
@@ -287,7 +303,7 @@ def create_app() -> FastAPI:
     @app.get("/aprender", response_class=HTMLResponse)
     def pagina_aprender(request: Request):
         return pagina(request, "aprender.html", "moldes", analises=referencia.recentes(),
-                      tem_ia=texto.provedor_disponivel() is not None)
+                      pedido_pronto=pedidos.molde_de_video())
 
     @app.post("/aprender")
     async def enviar_referencia(arquivo: UploadFile = File(...)):
@@ -307,7 +323,7 @@ def create_app() -> FastAPI:
         if a is None:
             raise HTTPException(404, "Análise não encontrada.")
         return pagina(request, "analise.html", "moldes", a=a, etapas=referencia.ETAPAS,
-                      res=referencia.resultado(analise_id))
+                      res=referencia.resultado(analise_id), pedido_pronto=pedidos.molde_de_video())
 
     @app.get("/aprender/{analise_id}/estado", response_class=HTMLResponse)
     def estado_analise(request: Request, analise_id: int):
@@ -339,10 +355,12 @@ def create_app() -> FastAPI:
 
     @app.get("/producao", response_class=HTMLResponse)
     def pagina_producao(request: Request, criados: int = 0, erro: str = ""):
-        return pagina(request, "producao.html", "producao", lista_moldes=moldes.listar(),
-                      prontas=_ideias_prontas(), nomes_moldes={m.id: m.nome for m in moldes.listar()},
-                      tem_ia=texto.provedor_disponivel() is not None, criados=criados,
-                      itens=producao.listar(), resumo=fila.resumo(), etapas=producao.ETAPAS, erro=erro)
+        lista = moldes.listar()
+        d0 = moldes.dados_de(lista[0]) if lista else None
+        return pagina(request, "producao.html", "producao", lista_moldes=lista,
+                      prontas=_ideias_prontas(), nomes_moldes={m.id: m.nome for m in lista}, criados=criados,
+                      itens=producao.listar(), resumo=fila.resumo(), etapas=producao.ETAPAS, erro=erro,
+                      pedido_pronto=pedidos.gerais(d0.nome_canal if d0 else "", d0.nicho if d0 else "")[1]["texto"])
 
     @app.get("/producao/fila", response_class=HTMLResponse)
     def parcial_fila(request: Request):
@@ -350,39 +368,14 @@ def create_app() -> FastAPI:
             "itens": producao.listar(), "resumo": fila.resumo(),
             "nomes_moldes": {m.id: m.nome for m in moldes.listar()}})
 
-    @app.post("/producao/estimar", response_class=HTMLResponse)
-    async def estimar(request: Request):
-        form = await request.form()
-        n = len(form.getlist("ideias")) + len([t for t in str(form.get("temas", "")).splitlines() if t.strip()])
-        molde_id = int(form["molde_id"]) if form.get("molde_id") else None
-        est = fila.estimar_custo(max(n, 1), molde_id)
-        return templates.TemplateResponse(request, "_estimativa.html", {"e": est, "n": n})
-
     @app.post("/producao/criar")
     async def criar_producao(request: Request):
         form = await request.form()
-        criados = 0
         try:
-            if form.get("demo"):
-                molde_id = int(form["molde_id"])
-                producao.criar(molde_id, demo=True)
-                criados = 1
-            else:
-                for ideia_id in form.getlist("ideias"):
-                    with sessao_db() as s:
-                        ideia = s.get(IdeiaDB, int(ideia_id))
-                    if ideia and ideia.molde_id:
-                        producao.criar(ideia.molde_id, ideia_id=ideia.id)
-                        criados += 1
-                temas = [t.strip() for t in str(form.get("temas", "")).splitlines() if t.strip()]
-                if temas:
-                    if not form.get("molde_id"):
-                        raise ValueError("Escolha o Molde para os temas.")
-                    for t in temas[:50]:
-                        producao.criar(int(form["molde_id"]), tema=t)
-                        criados += 1
-        except ValueError as e:
-            raise HTTPException(400, str(e))
+            producao.criar(int(form["molde_id"]), demo=True)  # vídeo de demonstração (grátis)
+        except (KeyError, ValueError) as e:
+            raise HTTPException(400, str(e) or "Escolha o Molde.")
+        criados = 1
         trabalhos.iniciar_tudo()
         return RedirectResponse(f"/producao?criados={criados}", status_code=303)
 
@@ -500,9 +493,33 @@ def create_app() -> FastAPI:
 
     @app.get("/upload", response_class=HTMLResponse)
     def pagina_upload(request: Request, erro: str = ""):
-        return pagina(request, "upload.html", "upload", canais=google_oauth.canais(), lista_moldes=moldes.listar(),
-                      tem_cliente=bool(ler_chave("GOOGLE_CLIENT_SECRET_FILE")), login=google_oauth.estado_login(),
+        return pagina(request, "upload.html", "upload", canais=[c for c in google_oauth.canais() if c.ativo],
                       erro=erro, **_ctx_fila())
+
+    # ---------- Canais (vincular pelo assistente) ----------
+
+    @app.get("/canais", response_class=HTMLResponse)
+    def pagina_canais(request: Request, erro: str = "", ok: str = ""):
+        canais_ = google_oauth.canais()
+        if not canais_ and not erro and not ok:
+            return RedirectResponse("/canais/vincular", status_code=303)
+        return pagina(request, "canais.html", "canais", canais=canais_, lista_moldes=moldes.listar(),
+                      erro=erro, ok=ok)
+
+    @app.get("/canais/vincular", response_class=HTMLResponse)
+    def vincular(request: Request, erro: str = "", arquivo: int = 0):
+        return pagina(request, "vincular.html", "canais", google=GOOGLE, erro=erro, arquivo_ok=arquivo,
+                      tem_cliente=google_oauth.tem_arquivo_cliente(), login=google_oauth.estado_login(),
+                      canais=[c for c in google_oauth.canais() if c.ativo], lista_moldes=moldes.listar())
+
+    @app.post("/canais/arquivo")
+    async def enviar_arquivo_google(arquivo: UploadFile = File(...)):
+        conteudo = await arquivo.read(200_000)
+        try:
+            google_oauth.salvar_arquivo_cliente(conteudo)
+        except google_oauth.ErroLogin as e:
+            return _volta("/canais/vincular", str(e))
+        return RedirectResponse("/canais/vincular?arquivo=1#passo-5", status_code=303)
 
     @app.get("/upload/fila", response_class=HTMLResponse)
     def parcial_upload(request: Request):
@@ -529,13 +546,13 @@ def create_app() -> FastAPI:
         try:
             google_oauth.ligar_molde(canal_id, int(molde_id) if molde_id else None, idioma or None)
         except ValueError as e:
-            return _volta("/upload", str(e))
-        return _volta("/upload")
+            return _volta("/canais", str(e))
+        return RedirectResponse("/canais?ok=Canal+salvo.", status_code=303)
 
     @app.post("/canais/{canal_id}/desconectar")
     def canal_desconectar(canal_id: int):
         google_oauth.desconectar(canal_id)
-        return _volta("/upload")
+        return RedirectResponse("/canais?ok=Canal+desconectado.", status_code=303)
 
     @app.post("/producao/{pid}/agendar")
     def agendar(pid: int, canal_id: str = Form(""), quando: str = Form("")):
@@ -641,67 +658,53 @@ def create_app() -> FastAPI:
         painel.apagar_receita(receita_id)
         return _volta("/analytics")
 
-    @app.get("/custos", response_class=HTMLResponse)
-    def pagina_custos(request: Request, mes: str = ""):
-        if mes and not re.fullmatch(r"\d{4}-\d{2}", mes):
-            mes = ""
-        res = painel.resumo(mes or None)
-        return pagina(request, "custos.html", "custos", r=res, nomes={c.id: c.nome for c in google_oauth.canais()},
-                      estimativa=fila.estimar_custo(1), modelo_roteiro=texto.modelo_roteiro(),
-                      modelo_barato=texto.modelo("barato"), cotacao=texto.cotacao_dolar())
+    @app.get("/custos")
+    def pagina_custos():
+        return RedirectResponse("/analytics", status_code=303)  # o app não tem mais custo de IA
 
-    # ---------- Skills & MCP (piloto automático e agentes) ----------
+    # ---------- Hermes (o agente) e MCP ----------
 
-    @app.get("/skills", response_class=HTMLResponse)
-    async def pagina_skills(request: Request, erro: str = "", ok: str = ""):
-        from lampworks import hermes, piloto
+    @app.get("/skills")
+    def skills_antigo():
+        return RedirectResponse("/hermes", status_code=303)
+
+    @app.get("/hermes", response_class=HTMLResponse)
+    async def pagina_hermes(request: Request, erro: str = "", ok: str = ""):
+        from lampworks import hermes
         from lampworks.mcp_servidor import criar_servidor
 
-        pilotos = []
-        for m in moldes.listar():
-            p = piloto.obter(m.id)
-            pilotos.append({"m": m, "p": p, "custo": piloto.custo_por_dia(m.id),
-                            "nicho_molde": moldes.dados_de(m).nicho, "fuso": moldes.dados_de(m).postagem.fuso})
         ferramentas = [{"nome": t.name, "descricao": t.description} for t in await criar_servidor().list_tools()]
         comando, args = hermes.comando_mcp()
-        return pagina(request, "skills.html", "skills", pilotos=pilotos, ferramentas=ferramentas,
+        lista = moldes.listar()
+        d0 = moldes.dados_de(lista[0]) if lista else None
+        return pagina(request, "hermes.html", "hermes", ferramentas=ferramentas,
                       comando=" ".join([comando, *args]), skills=hermes.SKILLS, erro=erro, ok=ok,
-                      execucoes={j["id"]: j["quando"] for j in piloto.proximas_execucoes()},
-                      tem_ia=texto.provedor_disponivel() is not None)
+                      instalado=hermes.instalado(), existe=hermes.home_hermes().exists(),
+                      pedidos_hermes=pedidos.gerais(d0.nome_canal if d0 else "", d0.nicho if d0 else ""),
+                      pedido_molde=pedidos.criar_molde())
 
-    @app.post("/skills/piloto/{molde_id}")
-    def salvar_piloto(molde_id: int, hora: str = Form("07:00"), nicho: str = Form(""),
-                      videos_por_dia: int = Form(1), ativo: str = Form("")):
-        from lampworks import piloto
-
-        try:
-            piloto.configurar(molde_id, bool(ativo), hora, nicho, videos_por_dia)
-        except piloto.ErroPiloto as e:
-            return _volta("/skills", str(e))
-        trabalhos.iniciar_tudo()
-        return RedirectResponse("/skills?ok=Piloto+salvo.", status_code=303)
-
-    @app.post("/skills/piloto/{molde_id}/rodar")
-    def rodar_piloto(molde_id: int):
-        import threading
-
-        from lampworks import piloto
-
-        threading.Thread(target=piloto._rodar_seguro, args=(molde_id,), daemon=True).start()
-        return RedirectResponse("/skills?ok=Piloto+rodando.+Os+vídeos+aparecem+em+Produção.", status_code=303)
-
+    @app.post("/hermes/instalar")
     @app.post("/skills/hermes")
     def instalar_hermes(perfil: str = Form("")):
         from lampworks import hermes
 
         try:
-            r = hermes.instalar(perfil.strip() or None)
+            hermes.instalar(perfil.strip() or None)
         except hermes.ErroHermes as e:
-            return _volta("/skills", str(e))
-        from urllib.parse import quote
-
-        return RedirectResponse("/skills?ok=" + quote(f"Hermes configurado em {r['config']}. Abra uma conversa nova."),
+            return _volta("/hermes", str(e))
+        return RedirectResponse("/hermes?ok=" + "Hermes+ligado+ao+LampWorks.+Abra+uma+conversa+nova+no+Hermes.",
                                 status_code=303)
+
+    # ---------- Fontes do próprio app (títulos da interface) ----------
+
+    @app.get("/fontes/{nome}")
+    def fonte_app(nome: str):
+        if nome not in ("Montserrat-ExtraBold.ttf", "Poppins-SemiBold.ttf"):
+            raise HTTPException(404)
+        from lampworks import fontes
+
+        return FileResponse(Path(fontes.__file__).parent / nome, media_type="font/ttf",
+                            headers={"Cache-Control": "max-age=86400"})
 
     # ---------- Fechar o app (versão de desktop) ----------
 
@@ -746,19 +749,6 @@ def create_app() -> FastAPI:
         except midia.ErroMidia as e:
             raise HTTPException(500, str(e))
         return FileResponse(caminho, media_type="video/mp4")
-
-    def _em_breve(chave: str):
-        titulo, fase, texto = EM_BREVE[chave]
-
-        def rota(request: Request):
-            return pagina(request, "em_breve.html", chave,
-                          titulo=titulo, fase=fase, texto=texto)
-
-        return rota
-
-    for chave in EM_BREVE:
-        app.add_api_route(f"/{chave}", _em_breve(chave), response_class=HTMLResponse,
-                          methods=["GET"], name=chave)
 
     return app
 

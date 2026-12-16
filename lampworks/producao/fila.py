@@ -7,11 +7,9 @@ import time
 
 from sqlmodel import col, select
 
-from lampworks import moldes
 from lampworks.config import ler_chave
 from lampworks.db import Producao, agora, sessao
-from lampworks.producao import executar, roteiro
-from lampworks.provedores import texto
+from lampworks.producao import executar
 
 _trava = threading.Lock()
 _trabalhadores: list[threading.Thread] = []
@@ -107,41 +105,3 @@ def resumo() -> dict:
         todos = list(s.exec(select(Producao.status)))
     contagem = {k: todos.count(k) for k in ("na_fila", "produzindo", "pronto", "erro", "cancelado")}
     return {**contagem, "trabalhadores": sum(t.is_alive() for t in _trabalhadores)}
-
-
-# ---------- Estimativa de custo ----------
-
-def estimar_custo(quantidade: int, molde_id: int | None = None) -> dict:
-    """'Este lote de N vídeos deve custar cerca de R$ X'. Usa o custo real dos últimos vídeos."""
-    with sessao() as s:
-        consulta = select(Producao).where(Producao.status == "pronto", Producao.demo == False)  # noqa: E712
-        if molde_id is not None:
-            consulta = consulta.where(Producao.molde_id == molde_id)
-        recentes = list(s.exec(consulta.order_by(col(Producao.id).desc()).limit(10)))
-    if len(recentes) >= 3:
-        por_video = sum(p.custo_brl for p in recentes) / len(recentes)
-        base = f"média real dos últimos {len(recentes)} vídeos"
-    else:
-        por_video = _estimativa_teorica(molde_id)
-        base = "estimativa pelos preços (ainda não há vídeos suficientes para a média real)"
-    return {"quantidade": quantidade, "por_video_brl": round(por_video, 4),
-            "total_brl": round(por_video * quantidade, 2), "base": base,
-            "modo": (ler_chave("LAMPWORKS_MODO") or "completo")}
-
-
-def _estimativa_teorica(molde_id: int | None) -> float:
-    if texto.provedor_disponivel() is None:
-        return 0.0
-    dados = moldes.dados_de(moldes.obter(molde_id)) if molde_id and moldes.obter(molde_id) else moldes.padrao("x")
-    plano = roteiro.plano(dados)
-    saida_roteiro = plano["palavras"] * 1.7 + 2500  # texto + JSON + raciocínio
-    total = texto.custo_brl(texto.modelo_roteiro(), 3000, int(saida_roteiro))
-    total += texto.custo_brl(texto.modelo("barato"), 4000 + plano["palavras"] * 2, int(plano["palavras"] * 1.7 + 800))
-    total += texto.custo_brl(texto.modelo("barato"), 3000, 900)
-    from lampworks.producao.voz import PRECO_USD_1K
-
-    if dados.voz.provedor in PRECO_USD_1K:
-        total += plano["palavras"] * 6 / 1000 * PRECO_USD_1K[dados.voz.provedor] * texto.cotacao_dolar()
-    if (ler_chave("LAMPWORKS_IMAGEM_IA") or "").lower() == "openai":
-        total += plano["cenas"] * float(ler_chave("LAMPWORKS_CUSTO_IMAGEM_USD") or 0.016) * texto.cotacao_dolar()
-    return total

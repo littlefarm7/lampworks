@@ -8,7 +8,7 @@
   </div>
   <a class="botao" href="/moldes">Voltar</a>
 </header>
-{% if not tem_ia %}<div class="aviso alerta">{{ icone('chave') }} Sem a chave do Claude, a análise funciona, mas a parte visual é estimada só pelos números.</div>{% endif %}
+<div class="cartao info">{{ icone('agente') }}<div><p>O LampWorks mede o vídeo (cortes, ritmo, volume, cores e narração). Depois, o Hermes olha os quadros e completa o Molde. Copie este pedido quando a análise terminar:</p>{{ pedido(pedido_pronto) }}</div></div>
 <form class="cartao envio" method="post" action="/aprender" enctype="multipart/form-data">
   {{ icone('nuvem', 'ic grande') }}
   <label for="arquivo"><strong>Escolha o vídeo</strong><br><small>MP4, MOV, MKV, WEBM, AVI ou M4V. O vídeo fica só no seu computador.</small></label>

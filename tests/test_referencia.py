@@ -4,9 +4,6 @@ import subprocess
 import pytest
 
 from lampworks import estilos, moldes, referencia
-from lampworks.config import salvar_chave
-from lampworks.db import CustoIA, sessao
-from lampworks.provedores import texto
 
 
 @pytest.fixture(scope="session")
@@ -46,36 +43,6 @@ def test_analise_sem_ia(video_ref, tmp_path):
     assert len(molde.paleta) >= 3
     estilo = estilos.EstiloPacote.model_validate(r["estilo"])
     assert estilo.duracao_cena[0] == pytest.approx(1.4, abs=0.15) and estilo.personalizado
-
-
-@pytest.mark.usefixtures("modo_api")
-def test_analise_com_ia(video_ref, tmp_path, monkeypatch):
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-teste-123456")
-    pedidos = {}
-
-    async def falso(sistema, pedido, formato, nivel="barato", esforco="low", imagens=None):
-        pedidos.update(imagens=imagens, pedido=pedido)
-        sug = formato(
-            descricao={"tipo_imagem": "Fotos de animais", "movimento_camera": "Zoom lento",
-                       "legendas": "Amarelas no centro", "cores": "Fortes", "transicoes": "Cortes secos",
-                       "narracao": "Rápida e animada"},
-            nome_canal_sugerido="Bichos Curiosos", nicho="curiosidades sobre animais",
-            publico="jovens de 13 a 25 anos", tom_voz="animado", estilo_edicao="neon", blocos=4,
-            final="loop", clima_musica="eletrônica leve", legenda_posicao="centro",
-            legenda_caixa_alta=True, movimento="zoom_in", transicoes=["fade", "explosao"],
-            thumb_elemento="rosto")
-        return texto.RespostaIA(sug, "anthropic", "claude-haiku-5-5", 3000, 600, 0.003)
-
-    monkeypatch.setattr(texto, "gerar_estruturado", falso)
-    r = referencia.analisar(video_ref, tmp_path / "q")
-    assert len(pedidos["imagens"]) == 3 and pedidos["imagens"][0][:2] == b"\xff\xd8"  # JPEG
-    assert "polvos" in pedidos["pedido"] and "neon:" in pedidos["pedido"]
-    assert r["descricao"]["tipo_imagem"] == "Fotos de animais"
-    assert r["molde"]["nome_canal"] == "Bichos Curiosos" and r["molde"]["estilo_edicao"] == "neon"
-    assert r["estilo"]["transicoes"] == ["fade"]  # "explosao" não existe e saiu
-    assert r["estilo"]["movimento"]["tipo"] == "zoom_in"
-    with sessao() as s:
-        assert s.exec(__import__("sqlmodel").select(CustoIA)).one().tarefa == "visao:referencia"
 
 
 def test_tarefa_e_salvar_com_estilo_aprendido(video_ref):

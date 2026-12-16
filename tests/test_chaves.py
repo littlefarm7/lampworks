@@ -22,7 +22,7 @@ def test_toda_chave_tem_teste():
 
 
 def test_chave_nao_configurada():
-    r = rodar("ANTHROPIC_API_KEY", lambda req: httpx.Response(200))
+    r = rodar("PEXELS_API_KEY", lambda req: httpx.Response(200))
     assert not r.ok and "não configurada" in r.mensagem
 
 
@@ -31,10 +31,6 @@ def test_chave_desconhecida():
 
 
 @pytest.mark.parametrize("nome,host", [
-    ("ANTHROPIC_API_KEY", "api.anthropic.com"),
-    ("GEMINI_API_KEY", "generativelanguage.googleapis.com"),
-    ("OPENAI_API_KEY", "api.openai.com"),
-    ("ELEVENLABS_API_KEY", "api.elevenlabs.io"),
     ("PEXELS_API_KEY", "api.pexels.com"),
     ("PIXABAY_API_KEY", "pixabay.com"),
     ("YOUTUBE_API_KEY", "www.googleapis.com"),
@@ -57,12 +53,12 @@ def test_chave_valida_e_recusada(nome, host):
 
 
 def test_sem_internet():
-    salvar_chave("OPENAI_API_KEY", "sk-1234567890")
+    salvar_chave("PEXELS_API_KEY", "px-1234567890")
 
     def falha(req):
         raise httpx.ConnectError("sem rede")
 
-    r = rodar("OPENAI_API_KEY", falha)
+    r = rodar("PEXELS_API_KEY", falha)
     assert not r.ok and "conexão" in r.mensagem
 
 
@@ -79,7 +75,12 @@ def test_client_secret(tmp_path):
 
 
 def test_estado_so_mostra_mascara():
-    salvar_chave("ANTHROPIC_API_KEY", "sk-ant-segredo-total-ABCD")
-    item = next(c for c in estado_chaves() if c["nome"] == "ANTHROPIC_API_KEY")
+    salvar_chave("PEXELS_API_KEY", "px-segredo-total-ABCD")
+    item = next(c for c in estado_chaves() if c["nome"] == "PEXELS_API_KEY")
     assert item["configurada"] and item["mascara"] == "••••ABCD"
     assert "segredo" not in json.dumps(estado_chaves())
+
+
+def test_nenhuma_chave_de_ia_paga():
+    nomes = {c.nome for c in CHAVES}
+    assert not nomes & {"ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "ELEVENLABS_API_KEY"}

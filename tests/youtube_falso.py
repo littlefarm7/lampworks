@@ -38,7 +38,9 @@ class YouTubeFalso:
         recurso = req.url.path.rsplit("/", 1)[-1]
         self.pedidos.append(recurso)
         q = {k: v[0] for k, v in parse_qs(req.url.query.decode()).items()}
-        assert q.get("key"), "toda chamada precisa da chave"
+        assert q.get("key") or req.headers.get("authorization", "").startswith("Bearer "), \
+            "toda chamada precisa da chave ou do login do canal"
+        self.autenticacao = "chave" if q.get("key") else "login"
         if self.erro:
             return httpx.Response(self.erro[0], text=self.erro[1])
         if recurso == "search":

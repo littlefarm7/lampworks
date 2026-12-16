@@ -18,7 +18,6 @@
       <dt>Narração</dt><dd>{{ (m.palavras_por_minuto ~ " palavras/min") if m.palavras_por_minuto else "sem narração detectada" }}{% if m.idioma_detectado %} · idioma: {{ m.idioma_detectado }}{% endif %}</dd>
       <dt>Cores</dt><dd><span class="paleta">{% for c in res.molde.paleta %}<span style="background: {{ c }}" title="{{ c }}"></span>{% endfor %}</span></dd>
     </dl>
-    {% if res.custo_brl %}<p class="sub">Custo da IA nesta análise: {{ res.custo_brl | brl }}</p>{% endif %}
   </div>
   <div class="cartao">
     <h3>{{ "Estimativa (sem IA)" if res.descricao.tipo_imagem == "(estimado sem IA)" else "O que a IA viu" }}</h3>

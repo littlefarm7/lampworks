@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_grafico.html" import grafico %}
-{% block titulo %}Analytics{% endblock %}
+{% block titulo %}Resultados{% endblock %}
 {% block conteudo %}
 {% macro variacao(v) %}{% if v is not none %}<span class="variacao {{ 'sobe' if v >= 0 else 'desce' }}">{{ '↑' if v >= 0 else '↓' }} {{ '%.1f' | format(v | abs) | replace('.', ',') }}%</span>{% endif %}{% endmacro %}
 <header class="topo">
-  <div><h1>Analytics</h1><p class="sub">Receita, views e lucro de cada canal. Atualiza sozinho uma vez por dia com o app aberto.</p></div>
+  <div><h1>Resultados</h1><p class="sub">Receita e views de cada canal. Atualiza sozinho uma vez por dia com o app aberto.</p></div>
   <div class="linha-botoes">
     <form method="get" action="/analytics" class="linha-botoes"><input type="month" name="mes" value="{{ r.mes }}" aria-label="Mês" class="campo-mes"><button class="botao" type="submit">Ver mês</button></form>
     <form method="post" action="/analytics/atualizar"><button class="botao primario" type="submit">Atualizar agora</button></form>
@@ -13,13 +13,11 @@
 {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
 {% if atualizado %}<div class="aviso ok" role="status">{{ icone('check') }} {{ atualizado }} canal(is) atualizado(s).</div>{% endif %}
 
-<section class="metricas">
+<section class="metricas tres">
   <div class="cartao metrica"><div class="rotulo"><span class="chip verde">{{ icone('dolar') }}</span>Receita total do mês</div>
-    <div class="valor">{{ r.receita_brl | brl }}</div><div class="nota">AdSense {{ r.adsense_brl | brl }} · vendas {{ r.vendas_brl | brl }} · parcerias {{ r.parcerias_brl | brl }}</div></div>
-  <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('moeda') }}</span>Custo de IA do mês</div>
-    <div class="valor">{{ r.custo_ia_brl | brl }}</div><div class="nota"><a href="/custos">ver por vídeo</a></div></div>
-  <div class="cartao metrica"><div class="rotulo"><span class="chip verde">{{ icone('tendencia') }}</span>Lucro do mês</div>
-    <div class="valor">{{ r.lucro_brl | brl }}</div><div class="nota">receita − custo de IA</div></div>
+    <div class="valor">{{ r.receita_brl | brl }}</div><div class="nota">AdSense {{ r.adsense_brl | brl }}, vendas {{ r.vendas_brl | brl }}, parcerias {{ r.parcerias_brl | brl }}</div></div>
+  <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('tv') }}</span>Canais</div>
+    <div class="valor">{{ r.canais | length }}</div><div class="nota"><a href="/canais">Ver canais</a></div></div>
   <div class="cartao metrica"><div class="rotulo"><span class="chip azul">{{ icone('olho') }}</span>Views em 30 dias</div>
     <div class="valor">{{ r.views_30 | compacto }}</div><div class="nota">{{ variacao(r.variacao_views) }} contra os 30 dias anteriores</div></div>
 </section>
@@ -38,14 +36,13 @@
       <div><dt>AdSense</dt><dd>{{ c.adsense_brl | brl if c.monetizado else "—" }}</dd></div>
       <div><dt>Vendas</dt><dd>{{ c.vendas_brl | brl }}</dd></div>
       <div><dt>Parcerias</dt><dd>{{ c.parcerias_brl | brl }}</dd></div>
-      <div><dt>Custo IA</dt><dd>{{ c.custo_brl | brl }}</dd></div>
-      <div><dt>Lucro</dt><dd class="{{ 'sobe' if c.lucro_brl >= 0 else 'desce' }}">{{ c.lucro_brl | brl }}</dd></div>
+      <div><dt>Total</dt><dd class="sobe">{{ c.receita_brl | brl }}</dd></div>
     </dl>
   </article>
   {% endfor %}
 </div>
 {% else %}
-<div class="cartao vazio grande"><p>Conecte um canal em <a href="/upload">Upload</a> para ver os números aqui.</p></div>
+<div class="cartao vazio grande"><p>Conecte um canal em <a href="/canais/vincular">Canais</a> para ver os números aqui.</p></div>
 {% endif %}
 
 {% if canais %}

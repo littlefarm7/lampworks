@@ -18,7 +18,6 @@ from lampworks import estilos, moldes
 from lampworks.config import ler_chave, pasta_dados
 from lampworks.db import CustoIA, Ideia, Producao, agora, sessao
 from lampworks.producao import checagem, legendas, montagem, roteiro, thumbnail, visuais, voz
-from lampworks.provedores import texto
 
 ETAPAS = ["Roteiro", "Revisão", "Voz", "Tempos", "Visuais", "Montagem", "Render",
           "Thumbnail", "Metadados", "Checagem"]
@@ -28,13 +27,18 @@ class ErroProducao(Exception):
     pass
 
 
+MENSAGEM_AGENTE = ("Quem escreve o roteiro é o Claude, pelo Hermes. Peça ao Hermes: "
+                   "\"produza um vídeo sobre <tema> no Molde <nome>\" (ele usa a ferramenta produzir_com_roteiro). "
+                   "Para testar sem o Hermes, use o vídeo de demonstração.")
+
+
 # ---------- Criar ----------
 
 def criar(molde_id: int, tema: str = "", ideia_id: int | None = None, demo: bool = False,
           origem_id: int | None = None, idioma: str | None = None, auto_agendar: bool = False,
           roteiro_pronto: "roteiro.Roteiro | None" = None,
           metadados_prontos: "roteiro.Metadados | None" = None) -> Producao:
-    """Põe um vídeo na fila. Com roteiro_pronto (modo agente), nenhuma IA paga é chamada."""
+    """Põe um vídeo na fila. O roteiro vem pronto do agente (Hermes); demo usa o roteiro de exemplo."""
     m = moldes.obter(molde_id)
     if m is None:
         raise ValueError("Molde não encontrado.")
@@ -158,10 +162,6 @@ def _molde_do_video(p: Producao) -> moldes.MoldeDados:
                                     "canais_irmaos": []})
 
 
-def _usar_ia(p: Producao) -> bool:
-    return not p.demo and texto.provedor_disponivel() is not None
-
-
 # ---------- Executar ----------
 
 def executar(pid: int, qualidade: str | None = None, usar_whisper: bool = True) -> Producao:
@@ -176,8 +176,7 @@ def executar(pid: int, qualidade: str | None = None, usar_whisper: bool = True) 
         if obter(pid).auto_agendar:
             _agendar_sozinho(pid)
     except Exception as e:
-        mensagem = str(e) if isinstance(e, (ErroProducao, voz.ErroVoz, texto.ErroIA, texto.SemProvedor,
-                                            ValueError)) else f"{type(e).__name__}: {e}"
+        mensagem = str(e) if isinstance(e, (ErroProducao, voz.ErroVoz, ValueError)) else f"{type(e).__name__}: {e}"
         if "FFmpeg" in mensagem or type(e).__name__ == "ErroMidia":
             mensagem = f"Falha na montagem do vídeo. {mensagem}"
         _atualizar(pid, status="erro", erro=mensagem[:2000])
@@ -192,50 +191,26 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     estilo = estilos.obter(m.estilo_edicao) or estilos.obter("dinamico")
     largura, altura = montagem.resolucao(m.formato, qualidade)
 
-    # 1. Roteiro
+    # 1. Roteiro (escrito pelo agente; o demo usa o roteiro de exemplo)
     bruto = pasta / "roteiro_bruto.json"
     if not bruto.exists():
         _atualizar(pid, etapa=ETAPAS[0])
-        if not p.demo and texto.provedor_disponivel() is None:
-            if texto.modo_ia() == "agente":
-                raise ErroProducao(texto.MENSAGEM_AGENTE)
-            raise ErroProducao("Cole a chave do Claude em Configurações para produzir (ou use o vídeo de demonstração).")
-        if p.origem_id is not None:
-            origem = obter(p.origem_id)
-            orig = _ler(Path(origem.pasta) / "roteiro.json", roteiro.Roteiro)
-            if _usar_ia(p):
-                r = await roteiro.adaptar(orig, p.idioma, m.nome_canal)
-                _custo(pid, r.provedor, "texto:adaptar", r.custo_brl)
-                rot = r.dados
-            else:
-                rot = roteiro.roteiro_demo(m)
-        elif _usar_ia(p):
-            gancho_arq = pasta / "gancho.txt"
-            r = await roteiro.gerar(m, p.tema, gancho_arq.read_text(encoding="utf-8") if gancho_arq.exists() else "")
-            _custo(pid, r.provedor, "texto:roteiro", r.custo_brl)
-            rot = r.dados
-        else:
-            rot = roteiro.roteiro_demo(m)
+        if not p.demo:
+            raise ErroProducao(MENSAGEM_AGENTE)
+        rot = roteiro.roteiro_demo(m)
         _gravar(bruto, rot)
-        if p.origem_id is None and (p.demo or _usar_ia(p)):
-            _criar_irmaos(p, m)  # no modo agente, o agente produz cada idioma com o roteiro dele
+        if p.origem_id is None:
+            _criar_irmaos(p, m)
 
-    # 2. Revisão
+    # 2. Revisão (conferência local; a revisão de conteúdo é feita pelo agente)
     final = pasta / "roteiro.json"
     if not final.exists():
         _atualizar(pid, etapa=ETAPAS[1])
         rot = _ler(bruto, roteiro.Roteiro)
-        problemas: list[str] = []
-        if _usar_ia(p):
-            r = await roteiro.revisar(m, rot)
-            _custo(pid, r.provedor, "texto:revisao", r.custo_brl)
-            problemas = r.dados.problemas
-            if not r.dados.aprovado and r.dados.roteiro.cenas:
-                rot = r.dados.roteiro
         locais = roteiro.checar_local(m, rot)
         if locais:
             raise ErroProducao("O roteiro não passou na revisão: " + "; ".join(locais))
-        _gravar(pasta / "revisao.json", {"problemas_corrigidos": problemas})
+        _gravar(pasta / "revisao.json", {"problemas_corrigidos": []})
         _gravar(final, rot)
         _atualizar(pid, titulo=rot.titulo[:120])
     rot = _ler(final, roteiro.Roteiro)
@@ -347,10 +322,6 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         do_agente = pasta / "metadados_agente.json"
         if do_agente.exists():
             meta = _ler(do_agente, roteiro.Metadados)
-        elif _usar_ia(p):
-            r = await roteiro.metadados(m, rot)
-            _custo(pid, r.provedor, "texto:metadados", r.custo_brl)
-            meta = r.dados
         elif p.demo:
             meta = roteiro.metadados_demo(m, rot)
         else:

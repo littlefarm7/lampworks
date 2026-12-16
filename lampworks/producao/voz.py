@@ -11,10 +11,7 @@ import httpx
 
 from lampworks import midia
 from lampworks.config import ler_chave, pasta_dados
-from lampworks.provedores.texto import cotacao_dolar
 
-# Preço aproximado em dólar por 1.000 caracteres (estimativa; confira o seu plano).
-PRECO_USD_1K = {"elevenlabs": 0.22, "openai": 0.015}
 VOZES_PIPER = {"pt": "pt_BR-faber-medium", "en": "en_US-lessac-medium", "es": "es_MX-claude-high"}
 
 
@@ -75,39 +72,6 @@ def _piper(texto: str, idioma: str, velocidade: float, destino: Path) -> Fala:
     return Fala(wav, midia.sondar_audio(wav), [], "piper")
 
 
-async def _elevenlabs(texto: str, voz: str, velocidade: float, destino: Path,
-                      cliente: httpx.AsyncClient) -> Fala:
-    chave = ler_chave("ELEVENLABS_API_KEY")
-    if not chave:
-        raise ErroVoz("Falta a chave da ElevenLabs.")
-    resp = await cliente.post(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{voz}",
-        headers={"xi-api-key": chave, "accept": "audio/mpeg"},
-        json={"text": texto, "model_id": ler_chave("LAMPWORKS_ELEVENLABS_MODELO") or "eleven_multilingual_v2",
-              "voice_settings": {"speed": max(0.7, min(velocidade, 1.2))}})
-    if resp.status_code != 200:
-        raise ErroVoz(f"A ElevenLabs respondeu com erro {resp.status_code}.")
-    destino.write_bytes(resp.content)
-    custo = len(texto) / 1000 * PRECO_USD_1K["elevenlabs"] * cotacao_dolar()
-    return Fala(destino, midia.sondar_audio(destino), [], "elevenlabs", custo)
-
-
-async def _openai(texto: str, voz: str, velocidade: float, destino: Path,
-                  cliente: httpx.AsyncClient) -> Fala:
-    chave = ler_chave("OPENAI_API_KEY")
-    if not chave:
-        raise ErroVoz("Falta a chave da OpenAI.")
-    resp = await cliente.post(
-        "https://api.openai.com/v1/audio/speech", headers={"Authorization": f"Bearer {chave}"},
-        json={"model": ler_chave("LAMPWORKS_OPENAI_TTS_MODELO") or "gpt-4o-mini-tts",
-              "voice": voz or "alloy", "input": texto, "speed": velocidade, "response_format": "mp3"})
-    if resp.status_code != 200:
-        raise ErroVoz(f"A OpenAI respondeu com erro {resp.status_code}.")
-    destino.write_bytes(resp.content)
-    custo = len(texto) / 1000 * PRECO_USD_1K["openai"] * cotacao_dolar()
-    return Fala(destino, midia.sondar_audio(destino), [], "openai", custo)
-
-
 def _teste(texto: str, velocidade: float, destino: Path) -> Fala:
     """Voz sintética de teste (um tom por palavra). Só para testes e demonstração offline."""
     n = max(1, len(texto.split()))
@@ -120,7 +84,7 @@ def _teste(texto: str, velocidade: float, destino: Path) -> Fala:
 
 async def falar(texto: str, provedor: str, voz: str, idioma: str, velocidade: float,
                 destino: Path, cliente: httpx.AsyncClient | None = None) -> Fala:
-    """Gera a voz de UMA cena. Se o provedor escolhido falhar, tenta o Edge (grátis)."""
+    """Gera a voz de UMA cena (Edge ou Piper, grátis). Se falhar, tenta o Edge."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     proprio = cliente is None
     cliente = cliente or httpx.AsyncClient(timeout=60)
@@ -130,13 +94,9 @@ async def falar(texto: str, provedor: str, voz: str, idioma: str, velocidade: fl
         for p in tentativas:
             try:
                 if p == "edge":
-                    return await _edge(texto, voz if provedor == "edge" else _voz_edge(idioma), velocidade, destino)
+                    return await _edge(texto, voz if provedor == "edge" and voz else _voz_edge(idioma), velocidade, destino)
                 if p == "piper":
                     return _piper(texto, idioma, velocidade, destino)
-                if p == "elevenlabs":
-                    return await _elevenlabs(texto, voz, velocidade, destino, cliente)
-                if p == "openai":
-                    return await _openai(texto, voz, velocidade, destino, cliente)
                 if p == "teste":
                     return _teste(texto, velocidade, destino)
                 raise ErroVoz(f"Provedor de voz desconhecido: {p}")

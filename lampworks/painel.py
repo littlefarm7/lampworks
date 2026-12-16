@@ -1,4 +1,4 @@
-"""Módulo 5 — Painel: views, inscritos, receita, vendas, parcerias, custo de IA e lucro.
+"""Módulo 5 — Painel: views, inscritos, receita (AdSense, vendas, parcerias) e lucro.
 
 Os números dos canais vêm da YouTube Analytics API, uma vez por dia. A receita
 estimada só aparece em canal monetizado (escopo de receita pedido no login).

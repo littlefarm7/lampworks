@@ -1,0 +1,7 @@
+<form class="enviar-arquivo" method="post" action="/canais/arquivo" enctype="multipart/form-data">
+  <label class="soltar">
+    {{ icone('arquivo') }}
+    <span><strong>Escolher o arquivo baixado</strong><small>O nome começa com client_secret e termina em .json</small></span>
+    <input type="file" name="arquivo" accept=".json,application/json" required onchange="this.form.submit()">
+  </label>
+</form>

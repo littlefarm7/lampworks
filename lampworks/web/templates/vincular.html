@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block titulo %}Vincular canal{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Vincular canal do YouTube</h1>
+    <p class="sub">É grátis e você faz uma vez só. O Google pede um "projeto" seu para o LampWorks poder postar no seu canal. Siga os passos na ordem; cada botão abre a página certa do Google numa aba nova.</p>
+  </div>
+  {% if canais %}<a class="botao" href="/canais">Ver meus canais</a>{% endif %}
+</header>
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+
+{% set pronto_google = tem_cliente %}
+<ol class="trilha guia" data-guia>
+  <li class="etapa{{ ' feita' if pronto_google }}" id="passo-1">
+    <span class="etapa-num" aria-hidden="true">1</span>
+    <div class="etapa-corpo">
+      <h2>Crie um projeto no Google Cloud</h2>
+      <p>Entre com a mesma conta Google do canal. Dê um nome qualquer, como "LampWorks", e clique em <em>Criar</em>.</p>
+      <div class="linha-botoes">
+        <a class="botao" href="{{ google.projeto }}" target="_blank" rel="noopener">{{ icone('externo') }} Abrir o Google Cloud</a>
+        <label class="check marcar"><input type="checkbox" data-passo="1" {{ 'checked' if pronto_google }}> Fiz este passo</label>
+      </div>
+    </div>
+  </li>
+  <li class="etapa{{ ' feita' if pronto_google }}" id="passo-2">
+    <span class="etapa-num" aria-hidden="true">2</span>
+    <div class="etapa-corpo">
+      <h2>Ative as duas APIs do YouTube</h2>
+      <p>Em cada botão, confira se o projeto do passo 1 está escolhido no topo e clique em <em>Ativar</em>. A primeira serve para postar e buscar ideias; a segunda, para os números dos Resultados.</p>
+      <div class="linha-botoes">
+        <a class="botao" href="{{ google.api_dados }}" target="_blank" rel="noopener">{{ icone('externo') }} YouTube Data API v3</a>
+        <a class="botao" href="{{ google.api_analytics }}" target="_blank" rel="noopener">{{ icone('externo') }} YouTube Analytics API</a>
+        <label class="check marcar"><input type="checkbox" data-passo="2" {{ 'checked' if pronto_google }}> Fiz este passo</label>
+      </div>
+    </div>
+  </li>
+  <li class="etapa{{ ' feita' if pronto_google }}" id="passo-3">
+    <span class="etapa-num" aria-hidden="true">3</span>
+    <div class="etapa-corpo">
+      <h2>Configure a tela de login</h2>
+      <ol class="mini">
+        <li>Clique em <em>Começar</em>. Nome do app: "LampWorks". E-mail de suporte: o seu.</li>
+        <li>Em <em>Público</em>, escolha <strong>Externo</strong> e conclua.</li>
+        <li>Em <em>Público</em> de novo, adicione o seu e-mail como <strong>usuário de teste</strong>.</li>
+      </ol>
+      <p class="dica">Dica: depois, clique em <em>Publicar app</em> nessa mesma página. Assim o login não vence a cada 7 dias. O Google pode mostrar um aviso de "app não verificado" no login: é o seu próprio app, pode seguir.</p>
+      <div class="linha-botoes">
+        <a class="botao" href="{{ google.consentimento }}" target="_blank" rel="noopener">{{ icone('externo') }} Tela de login</a>
+        <a class="botao" href="{{ google.publico }}" target="_blank" rel="noopener">{{ icone('externo') }} Público</a>
+        <label class="check marcar"><input type="checkbox" data-passo="3" {{ 'checked' if pronto_google }}> Fiz este passo</label>
+      </div>
+    </div>
+  </li>
+  <li class="etapa{{ ' feita' if pronto_google }}{{ ' agora' if not pronto_google }}" id="passo-4">
+    <span class="etapa-num" aria-hidden="true">4</span>
+    <div class="etapa-corpo">
+      <h2>Crie a chave do app e envie aqui</h2>
+      <p>No Google: tipo de aplicativo <strong>App para computador</strong>, clique em <em>Criar</em> e depois em <em>Baixar JSON</em>. Envie esse arquivo abaixo. Ele fica só no seu computador.</p>
+      <div class="linha-botoes">
+        <a class="botao" href="{{ google.clientes }}" target="_blank" rel="noopener">{{ icone('externo') }} Criar a chave do app</a>
+      </div>
+      {% if tem_cliente %}
+      <div class="aviso ok" role="status">{{ icone('check') }} {{ 'Arquivo recebido e conferido.' if arquivo_ok else 'Arquivo do Google já configurado.' }}</div>
+      <details><summary>Trocar o arquivo</summary>{% include "_enviar_arquivo.html" %}</details>
+      {% else %}
+      {% include "_enviar_arquivo.html" %}
+      {% endif %}
+    </div>
+  </li>
+  <li class="etapa{{ ' feita' if canais }}{{ ' agora' if pronto_google and not canais }}" id="passo-5">
+    <span class="etapa-num" aria-hidden="true">5</span>
+    <div class="etapa-corpo">
+      <h2>Conecte o canal</h2>
+      <p>Abre uma janela do Google. Entre na conta, escolha o canal e permita o acesso. O LampWorks nunca vê sua senha.</p>
+      {% if tem_cliente %}
+      <form class="conectar" hx-post="/canais/conectar" hx-target="#login" hx-swap="innerHTML" hx-disabled-elt="find button">
+        <button class="botao primario grande" type="submit">{{ icone('tv') }} Conectar canal do YouTube</button>
+        <label class="check"><input type="checkbox" name="monetizado" value="1"> O canal já é monetizado (mostrar a receita nos Resultados)</label>
+      </form>
+      <div id="login">{% if login.status == "aguardando" %}{% include "_login.html" %}{% endif %}</div>
+      {% else %}
+      <p class="meta">Disponível depois do passo 4.</p>
+      {% endif %}
+      {% for c in canais %}
+      <div class="canal-ok">
+        {% if c.thumbnail %}<img class="avatar" src="{{ c.thumbnail }}" alt="" onerror="this.style.visibility='hidden'">{% else %}<span class="avatar">{{ c.nome[:1] }}</span>{% endif %}
+        <div><strong>{{ c.nome }}</strong><small>{{ 'Ligado ao Molde' if c.molde_id else 'Falta escolher o Molde' }}</small></div>
+        <a class="botao pequeno" href="/canais">{{ 'Ajustar' if c.molde_id else 'Escolher o Molde' }}</a>
+      </div>
+      {% endfor %}
+    </div>
+  </li>
+</ol>
+
+<div class="cartao info">{{ icone('chave') }}<p><strong>Bom saber:</strong> projetos novos do Google Cloud só podem enviar vídeos como <em>privados</em> até passarem pela auditoria do YouTube (é grátis, pelo formulário do YouTube API Services). Até lá, o LampWorks agenda e envia normalmente, e você muda para público no YouTube Studio.</p></div>
+
+<script>
+  // Marca os passos feitos à mão (1 a 3) e lembra no navegador.
+  document.querySelectorAll("[data-guia] input[data-passo]").forEach((caixa) => {
+    const chave = "lw-passo-" + caixa.dataset.passo;
+    if (localStorage.getItem(chave) === "1") caixa.checked = true;
+    const marcar = () => caixa.closest(".etapa").classList.toggle("feita", caixa.checked);
+    marcar();
+    caixa.addEventListener("change", () => { localStorage.setItem(chave, caixa.checked ? "1" : "0"); marcar(); });
+  });
+</script>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Etapas 1, 2 e 9: roteiro, revisão automática e metadados (título, descrição, tags)."""
+"""Roteiro e metadados. Quem escreve é o agente (Hermes com Claude); aqui ficam as regras e as conferências."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from pydantic import BaseModel, Field
 
 from lampworks import estilos
 from lampworks.moldes import MoldeDados
-from lampworks.provedores import texto
 
 PALAVRAS_POR_SEGUNDO = 2.6  # narração em português na velocidade 1.0
 IDIOMAS = {"pt": "português do Brasil", "en": "inglês dos EUA", "es": "espanhol latino"}
@@ -35,12 +34,6 @@ class Roteiro(BaseModel):
     texto_thumb: str = Field(description="Texto da thumbnail, poucas palavras, em caixa alta")
     cenas: list[CenaRoteiro]
     imagem_thumb: str = Field(default="", description="Opcional: caminho de uma imagem local para o fundo da thumbnail")
-
-
-class Revisao(BaseModel):
-    aprovado: bool
-    problemas: list[str]
-    roteiro: Roteiro
 
 
 class Metadados(BaseModel):
@@ -101,33 +94,6 @@ SISTEMA_ROTEIRO = (
 )
 
 
-async def gerar(molde: MoldeDados, tema: str, gancho: str = "") -> texto.RespostaIA:
-    pedido = (f"Tema do vídeo: {tema}\n" + (f"Gancho sugerido: {gancho}\n" if gancho else "")
-              + f"\nRegras do canal:\n{_regras(molde)}")
-    return await texto.gerar_estruturado(SISTEMA_ROTEIRO, pedido, Roteiro, nivel="forte",
-                                         esforco="medium", modelo_nome=texto.modelo_roteiro())
-
-
-SISTEMA_REVISAO = (
-    "Você revisa roteiros de vídeos curtos e longos do YouTube. Confira a lista e reescreva só o que "
-    "falhar, mantendo o resto igual. Se tudo estiver bom, devolva o mesmo roteiro com aprovado=true."
-)
-
-
-async def revisar(molde: MoldeDados, roteiro: Roteiro) -> texto.RespostaIA:
-    lista = [
-        "O gancho prende nos 3 primeiros segundos?" if molde.estrutura.gancho_3s else "",
-        "Tem enrolação, repetição ou frase que não acrescenta nada?",
-        "As frases são curtas (até 20 palavras)?",
-        "O final prende (loop ou chamada para ação, conforme as regras)?",
-        "Tem algum fato duvidoso ou número sem certeza? Se tiver, tire.",
-        f"Aparece alguma palavra proibida ({', '.join(molde.palavras_proibidas)})?" if molde.palavras_proibidas else "",
-    ]
-    pedido = ("Lista de conferência:\n" + "\n".join(f"- {x}" for x in lista if x)
-              + f"\n\nRegras do canal:\n{_regras(molde)}\n\nRoteiro:\n{roteiro.model_dump_json()}")
-    return await texto.gerar_estruturado(SISTEMA_REVISAO, pedido, Revisao, nivel="barato", esforco="low")
-
-
 def checar_local(molde: MoldeDados, roteiro: Roteiro) -> list[str]:
     """Conferências que não precisam de IA."""
     problemas = []
@@ -141,38 +107,6 @@ def checar_local(molde: MoldeDados, roteiro: Roteiro) -> list[str]:
     if vazias:
         problemas.append(f"Cenas sem narração: {vazias}")
     return problemas
-
-
-SISTEMA_METADADOS = (
-    "Você escreve títulos, descrições e tags do YouTube que dão vontade de clicar sem enganar. "
-    "Títulos com até 70 caracteres. Sem promessas falsas."
-)
-
-
-async def metadados(molde: MoldeDados, roteiro: Roteiro) -> texto.RespostaIA:
-    pedido = (
-        f"Idioma: {IDIOMAS.get(molde.idioma, molde.idioma)}. Canal: {molde.nome_canal}. Nicho: {molde.nicho}.\n"
-        f"Formato: {'Short' if molde.formato == 'short' else 'vídeo longo'}.\n"
-        f"A thumbnail tem no máximo {molde.thumbnail.max_palavras} palavras.\n"
-        f"Roteiro: {roteiro.model_dump_json()}\n\n"
-        "Crie 3 títulos diferentes, uma descrição de 2 a 4 parágrafos curtos (sem capítulos; eles são "
-        "colocados depois), 10 a 15 tags e 3 a 5 hashtags" + (" (inclua #shorts)" if molde.formato == "short" else "") + "."
-    )
-    return await texto.gerar_estruturado(SISTEMA_METADADOS, pedido, Metadados, nivel="barato", esforco="low")
-
-
-SISTEMA_ADAPTAR = (
-    "Você adapta roteiros de YouTube para outro idioma e cultura. Não traduza palavra por palavra: "
-    "reescreva para soar natural para quem fala aquele idioma, com exemplos e expressões locais, "
-    "mantendo os fatos, o ritmo e o número de cenas."
-)
-
-
-async def adaptar(roteiro: Roteiro, idioma: str, nome_canal: str) -> texto.RespostaIA:
-    pedido = (f"Adapte para {IDIOMAS.get(idioma, idioma)} (canal {nome_canal}). "
-              f"Mantenha busca_banco em inglês.\n\nRoteiro original:\n{roteiro.model_dump_json()}")
-    return await texto.gerar_estruturado(SISTEMA_ADAPTAR, pedido, Roteiro, nivel="forte",
-                                         esforco="medium", modelo_nome=texto.modelo_roteiro())
 
 
 def ajustar_thumb(texto_thumb: str, maximo: int) -> str:
@@ -193,7 +127,7 @@ def capitulos(cenas: list[CenaRoteiro], inicios: list[float]) -> str:
     return "\n".join(f"{fmt(t)} {nome}" for t, nome in marcas)
 
 
-# ---------- Modo agente: quem escreve é o agente (Hermes) ----------
+# ---------- Quem escreve é o agente (Hermes) ----------
 
 def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
     """Tudo o que o agente precisa para escrever o roteiro e os metadados do jeito certo."""

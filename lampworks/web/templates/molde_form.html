@@ -42,7 +42,7 @@
 
   <fieldset class="cartao"><legend>Voz</legend>
     <div class="grade-campos">
-      <label>Provedor<select name="voz_provedor">{% for pv in provedores_voz %}<option value="{{ pv }}" {{ 'selected' if v.provedor == pv }}>{{ {"edge": "Edge TTS (grátis)", "piper": "Piper (local, grátis)", "elevenlabs": "ElevenLabs", "openai": "OpenAI"}[pv] }}</option>{% endfor %}</select></label>
+      <label>Provedor<select name="voz_provedor">{% for pv in provedores_voz %}<option value="{{ pv }}" {{ 'selected' if v.provedor == pv }}>{{ {"edge": "Edge TTS (grátis, online)", "piper": "Piper (grátis, sem internet)"}[pv] }}</option>{% endfor %}</select></label>
       <label>Voz<input name="voz_voz" value="{{ v.voz }}" maxlength="80"></label>
       <label>Velocidade<input name="voz_velocidade" type="number" step="0.05" min="0.5" max="2" value="{{ v.velocidade }}"></label>
       <label>Clima da música<input name="clima_musica" value="{{ d.clima_musica }}" maxlength="120"></label>

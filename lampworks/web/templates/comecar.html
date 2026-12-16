@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Começar{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Começar</h1>
+    <p class="sub">Três passos e o seu canal está pronto. Depois, é só conversar com o Hermes.</p>
+  </div>
+</header>
+
+<ol class="trilha">
+  {% for p in passos %}
+  <li class="etapa{{ ' feita' if p.feito }}{{ ' agora' if loop.index0 == proximo }}">
+    <span class="etapa-num" aria-hidden="true">{% if p.feito %}{{ icone('check') }}{% else %}{{ loop.index }}{% endif %}</span>
+    <div class="etapa-corpo">
+      <h2>{{ p.titulo }}</h2>
+      <p>{{ p.texto }}</p>
+      {% if p.feito %}<span class="selo ok">Feito</span> <a href="{{ p.url }}">Ver</a>
+      {% else %}<a class="botao {{ 'primario' if loop.index0 == proximo }}" href="{{ p.url }}">{{ 'Fazer agora' if loop.index0 == proximo else 'Abrir' }}</a>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
+
+<section class="cartao">
+  <h2>Depois disso, peça ao Hermes</h2>
+  <p class="sub">Copie um pedido e cole na conversa com o Hermes (no terminal, no Telegram ou onde você usa).</p>
+  <div class="pedidos">
+    {% for x in pedidos_hermes %}{{ pedido(x.texto, x.titulo) }}{% endfor %}
+  </div>
+</section>
+
+<details class="cartao">
+  <summary><strong>Quero testar sem o Hermes</strong></summary>
+  <p class="sub">Crie um Molde e use o botão "Vídeo de demonstração" em Vídeos. Ele usa um roteiro de exemplo e mostra a voz, o estilo, as legendas e a thumbnail do canal.</p>
+</details>
+{% endblock %}

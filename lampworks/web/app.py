@@ -423,8 +423,15 @@ def create_app() -> FastAPI:
         return pagina(request, "producao_ver.html", "producao", p=p, arq=producao.arquivos(p), molde=molde,
                       formato=moldes.dados_de(molde).formato if molde else "longo", etapas=producao.ETAPAS,
                       pub=pub, canais=[c for c in google_oauth.canais() if c.ativo], canal_padrao=padrao,
-                      erro=request.query_params.get("erro", ""),
+                      erro=request.query_params.get("erro", ""), insp=producao.inspecionar(pid),
                       fuso=moldes.dados_de(molde).postagem.fuso if molde else "America/Sao_Paulo")
+
+    @app.get("/producao/{pid}/cena/{k}.jpg")
+    def quadro_cena(pid: int, k: int):
+        caminho = Path(_producao_ou_404(pid).pasta) / "visuais" / f"cena_{k:02d}.jpg"
+        if not caminho.exists():
+            raise HTTPException(404)
+        return FileResponse(caminho, media_type="image/jpeg")
 
     @app.get("/producao/{pid}/arquivo/{nome}")
     def arquivo_producao(pid: int, nome: str):

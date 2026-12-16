@@ -65,6 +65,43 @@
 </section>
 {% endif %}
 
+{% if insp.etapas or insp.cenas %}
+<section class="inspetor" aria-labelledby="t-insp">
+  <div class="cab"><h2 id="t-insp">Inspetor da produção</h2>
+    <span class="estado-producao estado-{{ insp.status }}">{{ insp.estado }}</span></div>
+  <p class="sub">O que aconteceu de fato em cada etapa{% if insp.rodadas %} (rodada {{ insp.rodadas }}{% if insp.correcoes %}, {{ insp.correcoes }} correção(ões) de cena{% endif %}){% endif %}.{% if insp.resolucao %} Render em {{ insp.resolucao[0] }}×{{ insp.resolucao[1] }}, {{ insp.fps }} fps.{% endif %}</p>
+  {% if insp.etapas %}
+  <table class="tabela etapas-tab">
+    <thead><tr><th>Etapa</th><th>Estado</th><th>Ferramenta</th><th>Tempo</th><th>Detalhe</th></tr></thead>
+    <tbody>{% for e in insp.etapas %}<tr><td>{{ e.etapa }}</td><td><span class="status {{ 'pronto' if e.status in ('ok', 'reaproveitada') else 'erro' }}">{{ e.status }}</span></td>
+      <td class="meta">{{ e.ferramenta }}</td><td class="meta">{{ '%.1f' | format(e.segundos) }} s</td><td class="meta">{{ e.detalhe }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% if insp.trilha %}<p class="meta">Trilha: {{ insp.trilha.musica or "sem música" }}. Efeitos: {% for e in insp.trilha.efeitos %}{{ e.efeito }} em {{ e.em_s }} s{{ ", " if not loop.last }}{% else %}nenhum{% endfor %}.</p>{% endif %}
+  <div class="cenas-insp">
+    {% for c in insp.cenas %}
+    <article class="cena-insp {{ 'reprovada' if c.qc and not c.qc.ok }}">
+      {% if c.arquivos.visual %}<img src="/producao/{{ p.id }}/cena/{{ c.cena - 1 }}.jpg" alt="Quadro da cena {{ c.cena }}" loading="lazy">{% else %}<div class="sem-quadro">sem quadro</div>{% endif %}
+      <div class="cena-info">
+        <h3>Cena {{ c.cena }} <small>{{ c.tecnica or "?" }}{% if c.duracao_s %}, {{ c.duracao_s }} s{% endif %}</small></h3>
+        <p>{{ c.narracao }}</p>
+        <dl>
+          <dt>Visual</dt><dd>{{ c.visual_fonte or "—" }}{% if c.camadas %}: {{ c.camadas | length }} camada(s) ({% for k in c.camadas %}{{ k.nome or "sem nome" }} {{ k.entrada }}/{{ k.movimento }}{{ ", " if not loop.last }}{% endfor %}){% endif %}</dd>
+          {% if c.render_3d %}<dt>3D</dt><dd>{% if c.render_3d.erro %}falhou: {{ c.render_3d.erro }}{% else %}Blender, {{ c.render_3d.quadros }} quadros em {{ c.render_3d.segundos }} s{% endif %}</dd>{% endif %}
+          <dt>Câmera</dt><dd>{{ c.camera or "—" }}</dd>
+          <dt>Sons</dt><dd>{% for s in c.sons or [] %}{{ s.efeito }}{{ ", " if not loop.last }}{% else %}—{% endfor %}</dd>
+          <dt>Render</dt><dd>{{ c.render.motor if c.render else "pendente" }}{% if c.render and c.render.segundos %} ({{ c.render.segundos }} s){% endif %}</dd>
+          <dt>Checagem</dt><dd>{% if c.qc %}{{ "ok" if c.qc.ok else c.qc.problemas | join("; ") }}{% else %}—{% endif %}</dd>
+        </dl>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% if insp.erros %}<details><summary>Erros registrados ({{ insp.erros | length }})</summary>
+    <ul class="meta">{% for e in insp.erros[-10:] %}<li>{{ e.etapa }}: {{ e.erro }}</li>{% endfor %}</ul></details>{% endif %}
+</section>
+{% endif %}
+
 {% if arq.roteiro %}
 <details class="cartao"><summary><strong>Roteiro ({{ arq.roteiro.cenas | length }} cenas)</strong></summary>
   <ol class="roteiro">{% for c in arq.roteiro.cenas %}<li><p>{{ c.narracao }}</p><small class="meta">Visual: {{ c.visual }}{% if c.texto_tela %} · Na tela: {{ c.texto_tela }}{% endif %}</small></li>{% endfor %}</ol>

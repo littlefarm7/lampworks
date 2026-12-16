@@ -245,8 +245,45 @@ def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
                       f"{IDIOMAS.get(molde.idioma, molde.idioma)}."),
         "formato_roteiro": Roteiro.model_json_schema(),
         "formato_metadados": Metadados.model_json_schema(),
-        "imagens": ("Opcional: se você gerar imagens com uma ferramenta sua, ponha o caminho do arquivo em "
-                    "cenas[].imagem e roteiro.imagem_thumb. Sem isso, o LampWorks usa fotos grátis ou cenas desenhadas."),
+        "arte": guia_arte(molde),
+        "imagens": ("Opcional: se você tiver imagens próprias (ou geradas por uma ferramenta sua), ponha o caminho "
+                    "em cenas[].imagem e roteiro.imagem_thumb. Cena sem arte e sem imagem reprova na checagem."),
+    }
+
+
+def guia_arte(molde: MoldeDados) -> dict:
+    """Como o agente desenha cada cena para os motores 2D e 3D do LampWorks."""
+    from lampworks.producao import motor3d
+
+    w, h = (1080, 1920) if molde.formato == "short" else (1920, 1080)
+    return {
+        "obrigatorio": "Toda cena precisa de arte (cenas[].arte) ou imagem (cenas[].imagem). A arte mostra o que a "
+                       "narração diz: objetos, lugares, pessoas e dados daquele momento, nunca um fundo genérico.",
+        "viewBox": f"0 0 {w} {h}",
+        "camadas": ("Cada camada é um <svg> completo com esse viewBox. Use 2 a 5 camadas: fundo (profundidade 0, "
+                    "com <rect> cobrindo tudo), elementos do meio (0.4–0.7) e destaque na frente (0.8–1). "
+                    "Desenhe com path, rect, circle, polygon, gradientes e text. Fontes disponíveis: "
+                    "Anton, Montserrat, Poppins, Archivo Black, Abril Fatface, Patrick Hand, Old Standard TT, "
+                    "Press Start 2P, Share Tech Mono, VT323, Rye, Audiowide."),
+        "area_da_legenda": ("A legenda fica no " + molde.legenda.posicao + "; não ponha texto importante ali."),
+        "entradas": list(ENTRADAS), "movimentos": list(MOVIMENTOS), "cameras": list(CAMERAS),
+        "efeitos_sonoros": list(EFEITOS),
+        "estilo": (f"Molde: estilo de edição '{molde.estilo_edicao}', paleta {', '.join(molde.paleta) or 'livre'}. "
+                   "Mantenha o mesmo traço e as mesmas cores em todas as cenas do vídeo."),
+        "3d": {"disponivel": motor3d.disponivel()["disponivel"],
+               "como": ("tecnica '3d' (só 3D) ou 'hibrida' (3D no fundo + camadas SVG por cima) com cena_3d: "
+                        "objetos (cubo, esfera, cilindro, cone, toro, plano, engrenagem, texto) com posição, "
+                        "rotação, escala, cor, metal, girar_eixo/girar_voltas e mover_ate; câmera, órbita e luz. "
+                        "Use em 1 ou 2 cenas: renderizar 3D na CPU leva alguns minutos.")},
+        "exemplo": {"tecnica": "animacao_2d", "camera": "zoom_in", "camadas": [
+            {"nome": "céu", "profundidade": 0,
+             "svg": f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}'><rect width='{w}' height='{h}' fill='#e8dcc2'/></svg>"},
+            {"nome": "locomotiva", "profundidade": 0.6, "entrada": "deslizar_direita", "som": "vapor",
+             "svg": f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}'><rect x='{w * .3:.0f}' "
+                    f"y='{h * .45:.0f}' width='{w * .35:.0f}' height='{h * .18:.0f}' fill='#2b2b2b'/>"
+                    f"<circle cx='{w * .38:.0f}' cy='{h * .66:.0f}' r='{min(w, h) * .06:.0f}' fill='#111'/></svg>"}],
+            "sons": [{"efeito": "sino", "em_s": 1.5}]},
+        "corrigir": "Se uma cena reprovar, mande só ela de novo com corrigir_cena(video_id, cena, {...}).",
     }
 
 

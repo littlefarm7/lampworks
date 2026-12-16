@@ -555,6 +555,89 @@ def refazer(pid: int, desde: str = "montagem") -> None:
     _atualizar(pid, status="na_fila", etapa="", erro="")
 
 
+def corrigir_cena(pid: int, indice: int, cena_nova: "roteiro.CenaRoteiro | dict") -> Producao:
+    """Troca uma cena (arte, imagem, narração...) e refaz só o que depende dela.
+
+    As outras cenas reaproveitam voz, visual e clipe já prontos. O vídeo final é remontado.
+    indice começa em 1 (cena 1 = primeira).
+    """
+    p = obter(pid)
+    if p is None:
+        raise ValueError("Produção não encontrada.")
+    if p.status in ("produzindo",):
+        raise ValueError("O vídeo está sendo produzido agora. Espere terminar para corrigir uma cena.")
+    pasta = Path(p.pasta)
+    arq = pasta / "roteiro.json"
+    if not arq.exists():
+        raise ValueError("Este vídeo ainda não tem roteiro.")
+    rot = _ler(arq, roteiro.Roteiro)
+    k = indice - 1
+    if not 0 <= k < len(rot.cenas):
+        raise ValueError(f"Cena {indice} não existe (o vídeo tem {len(rot.cenas)} cenas).")
+    atual = rot.cenas[k]
+    dados = cena_nova if isinstance(cena_nova, dict) else cena_nova.model_dump()
+    nova = roteiro.CenaRoteiro.model_validate({**atual.model_dump(), **dados})
+    problemas = _checar_imagens(roteiro.Roteiro(titulo=rot.titulo, texto_thumb=rot.texto_thumb, cenas=[nova]))
+    if problemas:
+        raise ValueError("; ".join(problemas))
+    mudou_fala = nova.narracao != atual.narracao
+    rot.cenas[k] = nova
+    _gravar(arq, rot)
+    _gravar(pasta / "roteiro_bruto.json", rot)
+    nome = f"cena_{k:02d}"
+    alvos = [pasta / "visuais" / f"{nome}.jpg", pasta / "cenas" / f"{nome}.mp4", pasta / "3d" / nome]
+    if mudou_fala:  # a duração muda: voz, tempos e todos os clipes seguintes
+        alvos += [pasta / "voz" / f"{nome}.json", pasta / "voz" / f"{nome}.mp3", pasta / "voz" / f"{nome}.wav",
+                  pasta / "tempos" / f"{nome}.json", pasta / "cenas"]
+    alvos += [pasta / n for n in ("video_mudo.mp4", "audio.m4a", "video.mp4", "legendas.ass", "thumb_1.jpg",
+                                   "thumb_2.jpg", "checagem.json", "plano.json")]
+    for alvo in alvos:
+        if alvo.is_dir():
+            shutil.rmtree(alvo)
+        elif alvo.exists():
+            alvo.unlink()
+    creditos = pasta / "visuais" / "creditos.json"
+    if creditos.exists():
+        c = json.loads(creditos.read_text(encoding="utf-8"))
+        c.pop(str(k), None)
+        creditos.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
+    relatorio.limpar_cena(pasta, k)
+    relatorio.geral(pasta, concluido=False, correcoes=relatorio.ler(pasta).get("correcoes", 0) + 1)
+    _atualizar(pid, status="na_fila", etapa="", erro="")
+    return obter(pid)
+
+
+def inspecionar(pid: int) -> dict:
+    """Tudo o que o Production Inspector mostra: plano, relatório e checagem (só o que aconteceu de fato)."""
+    p = obter(pid)
+    if p is None:
+        raise ValueError("Produção não encontrada.")
+    pasta = Path(p.pasta)
+
+    def ler(nome):
+        a = pasta / nome
+        return json.loads(a.read_text(encoding="utf-8")) if a.exists() else None
+
+    rel = relatorio.ler(pasta)
+    cenas = []
+    rot = ler("roteiro.json")
+    for k in range(len(rot["cenas"]) if rot else 0):
+        c = rel["cenas"].get(str(k), {})
+        cenas.append({"cena": k + 1, **c,
+                      "arquivos": {"visual": (pasta / "visuais" / f"cena_{k:02d}.jpg").exists(),
+                                   "clipe": (pasta / "cenas" / f"cena_{k:02d}.mp4").exists(),
+                                   "voz": (pasta / "voz" / f"cena_{k:02d}.json").exists()}})
+    estado = {"na_fila": "planejada", "produzindo": "em andamento", "pronto": "concluída",
+              "erro": "com falhas", "cancelado": "cancelada"}.get(p.status, p.status)
+    if p.status in ("na_fila", "erro") and any(c["arquivos"]["clipe"] for c in cenas):
+        estado = "parcialmente concluída" if p.status == "na_fila" else "com falhas (parcial)"
+    return {"video_id": p.id, "status": p.status, "estado": estado, "etapa": p.etapa, "erro": p.erro,
+            "etapas": rel["etapas"], "erros": rel["erros"], "rodadas": rel.get("rodadas", 0),
+            "correcoes": rel.get("correcoes", 0), "qualidade": rel.get("qualidade"),
+            "resolucao": rel.get("resolucao"), "fps": rel.get("fps"), "plano": ler("plano.json"),
+            "trilha": ler("trilha.json"), "checagem": ler("checagem.json"), "cenas": cenas}
+
+
 def escolher(pid: int, titulo: int | None = None, thumb: int | None = None) -> dict:
     p = obter(pid)
     arq = Path(p.pasta) / "metadados.json"

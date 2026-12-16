@@ -70,7 +70,8 @@ def renderizar(cena_3d, largura: int, altura: int, duracao: float, pasta: Path) 
     escala = max(0.25, min(1.0, _num("LAMPWORKS_3D_ESCALA", 0.5)))
     fps = int(max(8, min(30, _num("LAMPWORKS_3D_FPS", 24))))
     amostras = int(max(4, min(256, _num("LAMPWORKS_3D_AMOSTRAS", 16))))
-    lw, lh = max(64, int(largura * escala) // 2 * 2), max(64, int(altura * escala) // 2 * 2)
+    escala = max(escala, 64 / min(largura, altura))  # nunca menor que 64 px, sem mudar a proporção
+    lw, lh = int(largura * escala) // 2 * 2, int(altura * escala) // 2 * 2
     quadros = max(2, round(duracao * fps))
     pasta.mkdir(parents=True, exist_ok=True)
     for velho in pasta.glob("q_*.png"):

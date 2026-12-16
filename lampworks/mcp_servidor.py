@@ -27,7 +27,8 @@ INSTRUCOES = (
     "nichos, cria ângulos, escreve roteiros e títulos. O LampWorks executa de graça: busca no YouTube, voz, imagens, "
     "edição, render, thumbnail, agendamento e painel. Ele nunca chama IA paga. "
     "Fluxo: cacar_ideias -> instrucoes_angulos -> (você escreve) salvar_angulos -> guardar_ideia(molde_id) -> "
-    "instrucoes_roteiro -> (você escreve o roteiro e os metadados) produzir_com_roteiro -> ver_video até 'pronto' "
+    "instrucoes_roteiro -> (você escreve roteiro, metadados e a ARTE de cada cena em SVG/3D) planejar_video -> "
+    "produzir_com_roteiro -> relatorio_producao até 'concluída' (se uma cena reprovar: corrigir_cena) "
     "-> agendar_video. Para criar um Molde a partir de um vídeo: analisar_video_referencia -> (você olha os quadros) "
     "criar_molde_da_analise. Para testar um Molde sem roteiro: video_demonstracao. Ações públicas (agendar, reagendar) exigem confirmado=true: mostre à pessoa e só "
     "confirme depois do 'sim' dela. Nunca peça senhas, chaves de API ou códigos do Google no chat."
@@ -293,8 +294,9 @@ def criar_servidor() -> MCPServer:
 
     @srv.tool(description="Produz um vídeo com o roteiro (e os metadados) que VOCÊ escreveu, no formato de "
                           "instrucoes_roteiro. O LampWorks faz voz, imagens, edição, legenda, render, thumbnail e "
-                          "checagem. Não chama IA paga. Opcional: cenas[].imagem e roteiro.imagem_thumb com caminhos de "
-                          "imagens que você gerou. idioma: para canal irmão (ex.: en). Acompanhe com ver_video.",
+                          "checagem. Não chama IA paga. Cada cena precisa de arte (camadas SVG animadas e/ou cena_3d no "
+                          "Blender; veja 'arte' em instrucoes_roteiro) ou de cenas[].imagem. Teste antes com "
+                          "planejar_video. idioma: para canal irmão (ex.: en). Acompanhe com ver_video.",
               annotations=ESCRITA)
     def produzir_com_roteiro(molde_id: int, roteiro: dict, metadados: dict | None = None,
                              ideia_id: int | None = None, idioma: str | None = None) -> dict:
@@ -317,6 +319,83 @@ def criar_servidor() -> MCPServer:
         return {"video": _producao(p), "observacao": "Produzindo neste processo." if ligou else
                 "Na fila; o app aberto (ou 'lampworks fila rodar') vai produzir.",
                 "depois": "Acompanhe com ver_video(id) até status 'pronto' e depois agendar_video."}
+
+    @srv.tool(description="Valida um roteiro com arte ANTES de produzir: monta o plano audiovisual (técnica, "
+                          "câmera, transição e sons de cada cena) e aponta SVG quebrado, cena sem visual e 3D sem "
+                          "Blender. Não cria nada.", annotations=LEITURA)
+    def planejar_video(molde_id: int, roteiro: dict) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import moldes
+        from lampworks.config import ler_chave
+        from lampworks.producao import diretor
+        from lampworks.producao import roteiro as mod_roteiro
+
+        m = moldes.obter(molde_id)
+        if m is None:
+            return {"erro": "Molde não encontrado."}
+        try:
+            rot = mod_roteiro.Roteiro.model_validate(roteiro)
+        except ValidationError as e:
+            erros = "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:6])
+            return {"erro": f"Formato inválido ({erros})."}
+        return diretor.planejar(moldes.dados_de(m), rot,
+                                bool(ler_chave("PEXELS_API_KEY") or ler_chave("PIXABAY_API_KEY")))
+
+    @srv.tool(description="Production Inspector: etapas executadas (ferramenta, tempo, status), erros, plano, "
+                          "trilha, checagem e cada cena (técnica, camadas, 3D, sons, arquivos, render, QC). "
+                          "estado: planejada, em andamento, parcialmente concluída, concluída ou com falhas.",
+              annotations=LEITURA)
+    def relatorio_producao(video_id: int) -> dict:
+        from lampworks import producao
+
+        try:
+            return producao.inspecionar(video_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Scene Inspector: os detalhes de uma cena (cena começa em 1).", annotations=LEITURA)
+    def inspecionar_cena(video_id: int, cena: int) -> dict:
+        from lampworks import producao
+
+        try:
+            dados = producao.inspecionar(video_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+        achada = next((c for c in dados["cenas"] if c["cena"] == cena), None)
+        return achada or {"erro": f"Cena {cena} não existe."}
+
+    @srv.tool(description="Corrige UMA cena e refaz só o que depende dela (as outras cenas são reaproveitadas). "
+                          "campos: o que muda na cena (ex.: {'arte': {...}} ou {'imagem': '/caminho.png'} ou "
+                          "{'narracao': '...'}). cena começa em 1. O vídeo volta para a fila.", annotations=ESCRITA)
+    def corrigir_cena(video_id: int, cena: int, campos: dict) -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import producao, trabalhos
+
+        try:
+            p = producao.corrigir_cena(video_id, cena, campos)
+        except ValidationError as e:
+            erros = "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:6])
+            return {"erro": f"Formato inválido ({erros})."}
+        except ValueError as e:
+            return {"erro": str(e)}
+        trabalhos.iniciar_tudo()
+        return {"video": _producao(p), "depois": "Acompanhe com relatorio_producao(video_id)."}
+
+    @srv.tool(description="Motores de produção disponíveis neste computador: SVG (2D), Blender (3D), voz, "
+                          "trilha sintetizada e efeitos sonoros.", annotations=LEITURA)
+    def motores_disponiveis() -> dict:
+        from lampworks.producao import audio, motor3d
+
+        try:
+            import resvg_py  # noqa: F401
+            svg = True
+        except ImportError:
+            svg = False
+        return {"motor_2d_svg": svg, "motor_3d_blender": motor3d.disponivel(),
+                "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS),
+                "vozes": ["edge", "piper"]}
 
     @srv.tool(description="Mostra a fila de produção (os vídeos mais recentes primeiro).", annotations=LEITURA)
     def listar_fila_producao(limite: int = 30) -> dict:

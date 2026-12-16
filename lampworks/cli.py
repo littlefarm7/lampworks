@@ -536,6 +536,76 @@ def video(video_id: int = typer.Argument(...), json_: bool = typer.Option(False,
     _imprimir(dados, json_, f"[{p.id}] {p.titulo} — {p.status}\nVídeo: {dados['arquivo_video']}")
 
 
+@app.command("planejar")
+def planejar(molde: int = typer.Option(..., "--molde"), roteiro_arq: str = typer.Option(..., "--roteiro"),
+             json_: bool = typer.Option(False, "--json")):
+    """Valida o roteiro com arte e mostra o plano de cada cena, sem produzir nada."""
+    from pathlib import Path
+
+    from lampworks import moldes
+    from lampworks.config import ler_chave
+    from lampworks.producao import diretor
+    from lampworks.producao import roteiro as mod_roteiro
+
+    m = moldes.obter(molde)
+    if m is None:
+        _falhar("Molde não encontrado.", json_)
+    try:
+        rot = mod_roteiro.Roteiro.model_validate_json(Path(roteiro_arq).expanduser().read_text(encoding="utf-8"))
+    except Exception as e:
+        _falhar(f"Roteiro inválido: {e}", json_)
+    plano = diretor.planejar(moldes.dados_de(m), rot, bool(ler_chave("PEXELS_API_KEY") or ler_chave("PIXABAY_API_KEY")))
+    linhas = [f"Cena {c['cena']}: {c['tecnica']} ({c['origem']}), câmera {c['camera']}" for c in plano["cenas"]]
+    linhas += [f"! {x}" for x in plano["problemas"] + plano["avisos"]]
+    _imprimir(plano, json_, "\n".join(linhas))
+    if not plano["valido"]:
+        raise typer.Exit(1)
+
+
+@app.command("relatorio")
+def ver_relatorio(video_id: int = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Production Inspector: etapas, ferramentas, tempos, erros e cada cena."""
+    from lampworks import producao
+
+    try:
+        r = producao.inspecionar(video_id)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    linhas = [f"[{video_id}] {r['estado']} — {r['etapa'] or r['status']}"]
+    linhas += [f"  {e['etapa']}: {e['status']} ({e['segundos']} s) {e['ferramenta']} {e['detalhe']}" for e in r["etapas"]]
+    linhas += [f"  Cena {c['cena']}: {c.get('tecnica', '?')} / {c.get('visual_fonte', '?')} / "
+               f"{(c.get('qc') or {}).get('ok', '?')}" for c in r["cenas"]]
+    _imprimir(r, json_, "\n".join(linhas))
+
+
+@app.command("corrigir-cena")
+def corrigir_cena(video_id: int = typer.Argument(...), cena: int = typer.Argument(..., help="Começa em 1."),
+                  arquivo: str = typer.Option(..., "--arquivo", help="JSON com os campos novos da cena."),
+                  json_: bool = typer.Option(False, "--json")):
+    """Troca uma cena e refaz só o que depende dela."""
+    from pathlib import Path
+
+    from lampworks import producao
+
+    try:
+        campos = json.loads(Path(arquivo).expanduser().read_text(encoding="utf-8"))
+        p = producao.corrigir_cena(video_id, cena, campos)
+    except Exception as e:
+        _falhar(f"Não deu para corrigir: {e}", json_)
+    _imprimir(_resumo_producao(p), json_, f"Cena {cena} trocada. O vídeo voltou para a fila.")
+
+
+@app.command("motores")
+def motores(json_: bool = typer.Option(False, "--json")):
+    """Mostra os motores de produção disponíveis (SVG, Blender, áudio)."""
+    from lampworks.producao import audio, motor3d
+
+    dados = {"motor_2d_svg": True, "motor_3d_blender": motor3d.disponivel(),
+             "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS)}
+    b = dados["motor_3d_blender"]
+    _imprimir(dados, json_, f"2D (SVG): ok\n3D (Blender): {b.get('blender') or b.get('motivo')}")
+
+
 @app.command("painel")
 def ver_painel(
     mes: Optional[str] = typer.Option(None, "--mes", help="AAAA-MM (padrão: mês atual)."),

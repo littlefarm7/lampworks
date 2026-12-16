@@ -237,7 +237,10 @@ def movimento_do_plano(cinzas: np.ndarray, ini: int, fim: int, fps: float) -> di
     for k in passos[:-1]:
         a, b = cinzas[k], cinzas[k + 1]
         dx, dy, conf = _deslocamento(a, b)
-        if conf < 6:  # correlação fraca: quadro sem textura suficiente
+        textura = float((_bordas(a) > 40).mean())
+        # correlação fraca, ou quase nada com textura (fundo liso com um objeto): o que se move é o objeto,
+        # não a câmera (com fundo liso não dá para saber; assume câmera parada)
+        if conf < 6 or textura < 0.06:
             dx = dy = 0.0
         dxs.append(dx)
         dys.append(dy)

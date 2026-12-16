@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block titulo %}Viral Learning Lab{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Viral Learning Lab</h1>
+    <p class="sub">Onde o estúdio aprende: estuda referências, descobre como foram feitas, cria capacidades e skills,
+      acompanha tendências e guarda tudo para as próximas vezes.</p></div>
+</header>
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+
+<nav class="lab-abas" aria-label="Seções do Lab">
+  <a href="#estudos">Estudos ({{ estudos|length }})</a><a href="#capacidades">Capacidades ({{ caps|length }})</a>
+  <a href="#skills">Skills ({{ skills|length }})</a><a href="#moldes">Moldes e propostas ({{ moldes_pendentes|length + propostas|length }})</a>
+  <a href="#tendencias">Tendências ({{ tendencias|length }})</a><a href="#conhecimento">Conhecimento</a><a href="#recursos">Recursos</a>
+</nav>
+
+<section id="estudos" aria-labelledby="t-est">
+  <div class="cab"><h2 id="t-est">Estudos de referência</h2></div>
+  <form class="cartao lab-form" method="post" action="/lab/estudo" enctype="multipart/form-data">
+    <label>Vídeo de referência <input type="file" name="arquivo" accept="video/*" required></label>
+    <label>Título <input name="titulo" placeholder="ex.: canal X — episódio 12"></label>
+    <label>De onde veio (link) <input name="origem" placeholder="URL ou descrição"></label>
+    <label>Nicho <input name="nicho" placeholder="terror, história, engenharia..."></label>
+    <button class="botao primario">Estudar</button>
+    <p class="meta">Ou peça ao Hermes: "estude este vídeo e aprenda como foi feito".</p>
+  </form>
+  {% for item in estudos %}{% set e = item.e %}
+  <a class="cartao lab-linha" href="/lab/estudo/{{ e.id }}">
+    <strong>#{{ e.id }} {{ e.titulo }}</strong> <span class="status {{ 'pronto' if e.status == 'pronto' else ('erro' if e.status == 'erro' else 'produzindo') }}">{{ e.status }}</span>
+    <span class="meta">{{ e.nicho }}</span>
+    <ol class="lab-progresso mini" aria-label="Progresso">{% for p in item.progresso %}<li class="{{ 'feito' if p.feito }}" title="{{ p.etapa }}">{{ loop.index }}</li>{% endfor %}</ol>
+  </a>
+  {% else %}<p class="cartao vazio">Nenhum estudo ainda.</p>{% endfor %}
+</section>
+
+<section id="capacidades" aria-labelledby="t-cap">
+  <div class="cab"><h2 id="t-cap">Capacidades</h2><span class="meta">Só capacidade validada entra em produção. Plugins só rodam depois que você aprova o código.</span></div>
+  <table class="tabela"><thead><tr><th>Capacidade</th><th>Tipo</th><th>Categoria</th><th>Status</th><th>Aprovada por você</th></tr></thead><tbody>
+  {% for c in caps %}<tr><td><a href="/lab/capacidade/{{ c.slug }}">{{ c.titulo }}</a> <small class="meta">{{ c.slug }}</small></td>
+    <td>{{ c.tipo }}</td><td>{{ c.categoria }}</td><td><span class="status {{ 'pronto' if c.status == 'validada' else ('erro' if c.status == 'reprovada' else 'produzindo') }}">{{ c.status }}</span></td>
+    <td>{{ 'sim' if c.aprovada_pela_pessoa else 'não' }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section id="skills" aria-labelledby="t-sk">
+  <div class="cab"><h2 id="t-sk">Skills aprendidas</h2></div>
+  {% if skills %}<table class="tabela"><thead><tr><th>Skill</th><th>Status</th><th>Versão</th><th>Capacidades</th><th>Usos</th></tr></thead><tbody>
+  {% for s in skills %}<tr><td>{{ s.nome }}</td><td>{{ s.status }}</td><td>{{ s.versao }}</td><td>{{ s.capacidades|join(', ') }}</td><td>{{ s.usos }}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="cartao vazio">Nenhuma skill aprendida ainda.</p>{% endif %}
+</section>
+
+<section id="moldes" aria-labelledby="t-mo">
+  <div class="cab"><h2 id="t-mo">Moldes novos e propostas</h2><span class="meta">Nada muda num Molde aprovado sem você aprovar.</span></div>
+  {% for m in moldes_pendentes %}
+  <div class="cartao lab-linha"><strong>{{ m.nome }}</strong> <span class="meta">capacidades: {{ m.capacidades|join(', ') or '—' }}{% if m.estudo %} · estudo #{{ m.estudo }}{% endif %}</span>
+    {% if m.limitacoes %}<p class="meta">Limitações: {{ m.limitacoes }}</p>{% endif %}
+    <form method="post" action="/lab/molde/{{ m.id }}/aprovar"><button class="botao">Aprovar Molde</button></form></div>
+  {% endfor %}
+  {% for p in propostas %}
+  <div class="cartao lab-linha"><strong>Molde #{{ p.molde_id }}</strong> <span class="meta">{{ p.motivo }}</span>
+    <pre class="lab-json">{{ p.campos | tojson(indent=1) }}</pre>
+    <div class="linha-botoes"><form method="post" action="/lab/proposta/{{ p.id }}/aprovar"><button class="botao">Aprovar</button></form>
+      <form method="post" action="/lab/proposta/{{ p.id }}/recusar"><button class="botao perigo">Recusar</button></form></div></div>
+  {% endfor %}
+  {% if not moldes_pendentes and not propostas %}<p class="cartao vazio">Nada esperando aprovação.</p>{% endif %}
+</section>
+
+<section id="tendencias" aria-labelledby="t-te">
+  <div class="cab"><h2 id="t-te">Tendências</h2><span class="meta">Um vídeo viral sozinho não é tendência.</span></div>
+  {% if tendencias %}<table class="tabela"><thead><tr><th>Tendência</th><th>Nicho</th><th>Status</th><th>Primeira / última vez</th><th>Evidência</th></tr></thead><tbody>
+  {% for t in tendencias %}<tr><td>{{ t.nome }}<br><small class="meta">{{ t.descricao }}</small></td><td>{{ t.nicho }}</td><td>{{ t.status }}</td>
+    <td>{{ t.primeira_vez }} / {{ t.ultima_vez }}</td><td>{{ t.forca_da_evidencia }} ({{ t.evidencias }} fontes, {{ t.dias_observados }} dias)</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="cartao vazio">Nenhuma tendência registrada. Agende a skill inteligencia-de-tendencias no Hermes.</p>{% endif %}
+</section>
+
+<section id="conhecimento" aria-labelledby="t-co">
+  <div class="cab"><h2 id="t-co">Conhecimento</h2></div>
+  <form class="lab-busca" method="get" action="/lab#conhecimento"><input name="q" value="{{ q }}" placeholder="Buscar técnicas, fatos, ferramentas, nichos..." aria-label="Buscar no conhecimento"><button class="botao">Buscar</button></form>
+  {% for k in achados %}
+  <div class="cartao lab-linha"><strong>{{ k.titulo }}</strong> <span class="meta">{{ k.tipo }} · {{ k.natureza }}{% if k.nicho %} · {{ k.nicho }}{% endif %} · v{{ k.versao }}</span>
+    <p>{{ k.resumo }}</p>
+    {% if k.fontes %}<p class="meta">Fontes: {% for f in k.fontes %}{% if f.url %}<a href="{{ f.url }}" rel="noopener" target="_blank">{{ f.titulo or f.url }}</a> ({{ f.consultado_em }}){% if not loop.last %}, {% endif %}{% endif %}{% endfor %}</p>{% endif %}</div>
+  {% else %}<p class="cartao vazio">Nada encontrado.</p>{% endfor %}
+</section>
+
+<section id="recursos" aria-labelledby="t-re">
+  <div class="cab"><h2 id="t-re">Recursos adquiridos</h2><span class="meta">Assets e ferramentas com licença registrada.</span></div>
+  {% if recursos %}<table class="tabela"><thead><tr><th>Nome</th><th>Tipo</th><th>Licença</th><th>Autor / crédito</th><th>Status</th></tr></thead><tbody>
+  {% for r in recursos %}<tr><td>{% if r.pagina %}<a href="{{ r.pagina }}" rel="noopener" target="_blank">{{ r.nome }}</a>{% else %}{{ r.nome }}{% endif %}</td><td>{{ r.tipo }}</td><td>{{ r.licenca }}</td>
+    <td>{{ r.atribuicao or r.autor }}</td><td>{{ r.status }}{% if r.restricoes %}<br><small class="meta">{{ r.restricoes }}</small>{% endif %}</td></tr>{% endfor %}
+  </tbody></table>{% else %}<p class="cartao vazio">Nenhum recurso ainda.</p>{% endif %}
+</section>
+{% endblock %}

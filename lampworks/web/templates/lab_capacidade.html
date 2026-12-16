@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}{{ c.titulo }} — Lab{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>{{ c.titulo }}</h1><p class="sub">{{ c.slug }} · {{ c.tipo }} · {{ c.categoria }} · {{ c.status }} · versão {{ c.versao }}</p></div>
+  <div class="linha-botoes"><a class="botao" href="/lab#capacidades">Voltar</a></div>
+</header>
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+<p>{{ c.descricao }}</p>
+{% if c.limitacoes %}<p class="meta">Limitações: {{ c.limitacoes }}</p>{% endif %}
+{% if c.fontes %}<p class="meta">Fontes: {% for f in c.fontes %}<a href="{{ f.url }}" rel="noopener" target="_blank">{{ f.titulo or f.url }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+
+{% if c.tipo == 'plugin' %}
+<section aria-labelledby="t-ap">
+  <div class="cab"><h2 id="t-ap">Aprovação</h2></div>
+  {% if c.aprovada_pela_pessoa %}<p>Você aprovou esta versão do código.</p>
+  {% else %}
+  <div class="cartao"><p>Este código foi escrito pelo agente e ainda <strong>não roda</strong>. Ele vai desenhar quadros num
+    processo separado, sem as chaves do app. Leia antes de aprovar. Se o código mudar, ele pede aprovação de novo.</p>
+    <form method="post" action="/lab/capacidade/{{ c.slug }}/aprovar"><button class="botao primario">Aprovar este código</button></form></div>
+  {% endif %}
+</section>
+{% if c.demo %}<section aria-labelledby="t-de"><div class="cab"><h2 id="t-de">Demo do último teste</h2></div>
+  <video class="lab-demo" src="/lab/capacidade/{{ c.slug }}/demo.mp4" controls muted preload="metadata"></video></section>{% endif %}
+<section aria-labelledby="t-co"><div class="cab"><h2 id="t-co">Código</h2></div><pre class="lab-codigo">{{ c.codigo }}</pre></section>
+{% endif %}
+
+<section aria-labelledby="t-te">
+  <div class="cab"><h2 id="t-te">Testes</h2></div>
+  <table class="tabela"><thead><tr><th>Quando</th><th>Resultado</th><th>Detalhe</th></tr></thead><tbody>
+  {% for t in c.testes | reverse %}<tr><td>{{ t.quando[:19].replace('T', ' ') }}</td><td>{{ 'ok' if t.ok else 'falhou' }}</td>
+    <td><small>{% if t.revisao %}Revisão: {{ t.revisao }}{% elif t.erro %}{{ t.erro }}{% elif t.detalhe %}{{ t.detalhe }}{% else %}anima={{ t.anima }}, aparece={{ t.visivel }}, {{ t.segundos_por_quadro }} s/quadro{% endif %}</small></td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}

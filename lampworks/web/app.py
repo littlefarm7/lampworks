@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 import json
+from urllib.parse import quote
 import re
 import shutil
 import uuid
@@ -39,6 +40,7 @@ MENU = [
     ("ideias", "Ideias", "/ideias", "lupa"),
     ("producao", "Vídeos", "/producao", "play"),
     ("estudio", "Estúdio", "/estudio", "camadas"),
+    ("lab", "Lab", "/lab", "frasco"),
     ("upload", "Publicação", "/upload", "nuvem"),
     ("analytics", "Resultados", "/analytics", "barras"),
     ("configuracoes", "Ajustes", "/configuracoes", "engrenagem"),
@@ -442,6 +444,137 @@ def create_app() -> FastAPI:
                       fuso=moldes.dados_de(molde).postagem.fuso if molde else "America/Sao_Paulo")
 
     # ---------- Estúdio: storyboard, timeline, prévia e aprovação ----------
+
+    # ---------- Viral Learning Lab (4.0) ----------
+
+    @app.get("/lab", response_class=HTMLResponse)
+    def lab(request: Request, q: str = "", ok: str = "", erro: str = ""):
+        from lampworks import aprendizado, capacidades, conhecimento, estudos
+
+        lista_estudos = [{"e": e, "progresso": estudos.progresso(e)} for e in estudos.listar(30)]
+        pendentes = []
+        for m in moldes.listar():
+            d = moldes.dados_de(m)
+            if not d.producao.aprovado:
+                pendentes.append({"id": m.id, "nome": m.nome, "capacidades": d.producao.capacidades,
+                                  "estudo": d.producao.referencia_estudo_id, "limitacoes": d.producao.limitacoes})
+        return pagina(request, "lab.html", "lab", estudos=lista_estudos,
+                      caps=[capacidades.para_dict(c) for c in capacidades.listar()],
+                      skills=aprendizado.listar_skills(), moldes_pendentes=pendentes,
+                      propostas=aprendizado.propostas(), tendencias=conhecimento.relatorio_tendencias()["tendencias"],
+                      recursos=aprendizado.listar_recursos()[:30], q=q,
+                      achados=conhecimento.buscar(q, limite=30), ok=ok, erro=erro)
+
+    @app.post("/lab/estudo")
+    async def lab_novo_estudo(arquivo: UploadFile = File(...), titulo: str = Form(""), origem: str = Form(""),
+                              nicho: str = Form("")):
+        from lampworks import estudos
+
+        nome = arquivo.filename or "video.mp4"
+        sufixo = ("." + nome.rsplit(".", 1)[-1].lower()) if "." in nome else ""
+        if sufixo not in estudos.EXTENSOES:
+            raise HTTPException(400, "Formato não suportado. Envie MP4, MOV, MKV, WEBM, AVI ou M4V.")
+        tmp = pasta_dados() / "cache" / f"envio-{uuid.uuid4().hex}{sufixo}"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        with tmp.open("wb") as f:
+            shutil.copyfileobj(arquivo.file, f)
+        try:
+            eid = estudos.iniciar(tmp, titulo or Path(nome).stem, origem, nicho)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return RedirectResponse(f"/lab/estudo/{eid}", status_code=303)
+
+    @app.get("/lab/estudo/{eid}", response_class=HTMLResponse)
+    def lab_estudo(request: Request, eid: int):
+        from lampworks import estudos
+
+        try:
+            d = estudos.detalhes(eid, completo=True)
+        except ValueError:
+            raise HTTPException(404, "Estudo não encontrado.")
+        dur = (d.get("visual") or {}).get("duracao_s") or 1
+        return pagina(request, "lab_estudo.html", "lab", d=d, dur=dur)
+
+    def _arquivo_do_estudo(eid: int, rel: str) -> Path:
+        from lampworks import estudos
+
+        e = estudos.obter(eid)
+        if e is None or not e.pasta:
+            raise HTTPException(404)
+        base = Path(e.pasta).resolve()
+        alvo = (base / rel).resolve()
+        if base not in alvo.parents or not alvo.is_file():
+            raise HTTPException(404)
+        return alvo
+
+    @app.get("/lab/estudo/{eid}/arquivo/{rel:path}")
+    def lab_arquivo(eid: int, rel: str):
+        alvo = _arquivo_do_estudo(eid, rel)
+        tipo = {".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}.get(alvo.suffix.lower())
+        if tipo is None:
+            raise HTTPException(404)
+        return FileResponse(alvo, media_type=tipo)
+
+    @app.get("/lab/estudo/{eid}/comparacao.jpg")
+    def lab_comparacao(eid: int):
+        from lampworks import estudos
+
+        e = estudos.obter(eid)
+        caminho = json.loads(e.comparacao or "{}").get("lado_a_lado") if e else None
+        if not caminho or not Path(caminho).is_file():
+            raise HTTPException(404)
+        return FileResponse(caminho, media_type="image/jpeg")
+
+    @app.get("/lab/capacidade/{slug}", response_class=HTMLResponse)
+    def lab_capacidade(request: Request, slug: str, ok: str = ""):
+        from lampworks import capacidades
+
+        c = capacidades.obter(slug)
+        if c is None:
+            raise HTTPException(404, "Capacidade não encontrada.")
+        return pagina(request, "lab_capacidade.html", "lab", c=capacidades.para_dict(c, codigo=True), ok=ok)
+
+    @app.get("/lab/capacidade/{slug}/demo.mp4")
+    def lab_capacidade_demo(slug: str):
+        from lampworks import capacidades
+
+        c = capacidades.obter(slug)
+        if c is None or not c.demo or not Path(c.demo).is_file():
+            raise HTTPException(404)
+        alvo = Path(c.demo).resolve()
+        if capacidades.pasta_capacidades().resolve() not in alvo.parents:
+            raise HTTPException(404)
+        return FileResponse(alvo, media_type="video/mp4")
+
+    @app.post("/lab/capacidade/{slug}/aprovar")
+    def lab_aprovar_capacidade(slug: str):
+        from lampworks import capacidades
+
+        try:
+            capacidades.aprovar(slug)
+        except ValueError as e:
+            return RedirectResponse(f"/lab?erro={quote(str(e))}", status_code=303)
+        return RedirectResponse(f"/lab/capacidade/{slug}?ok={quote('Código aprovado. Agora o Hermes pode testar.')}",
+                                status_code=303)
+
+    @app.post("/lab/molde/{mid}/aprovar")
+    def lab_aprovar_molde(mid: int):
+        try:
+            moldes.atualizar_campos(mid, {"producao": {"aprovado": True}})
+        except ValueError as e:
+            return RedirectResponse(f"/lab?erro={quote(str(e))}", status_code=303)
+        return RedirectResponse(f"/lab?ok={quote('Molde aprovado.')}#moldes", status_code=303)
+
+    @app.post("/lab/proposta/{pid}/{decisao}")
+    def lab_proposta(pid: int, decisao: str):
+        from lampworks import aprendizado
+
+        try:
+            aprendizado.decidir_proposta(pid, decisao == "aprovar")
+        except ValueError as e:
+            return RedirectResponse(f"/lab?erro={quote(str(e))}", status_code=303)
+        return RedirectResponse(f"/lab?ok={quote('Proposta ' + ('aprovada' if decisao == 'aprovar' else 'recusada') + '.')}#moldes",
+                                status_code=303)
 
     @app.get("/estudio", response_class=HTMLResponse)
     def estudio_lista(request: Request):

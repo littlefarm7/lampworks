@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block titulo %}Estudo #{{ d.id }} — Lab{% endblock %}
+{% block head %}{% if d.status in ('na_fila', 'estudando') %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>{{ d.titulo }}</h1>
+    <p class="sub">Estudo #{{ d.id }} · {{ d.status }}{% if d.etapa and d.status != 'pronto' %} · {{ d.etapa }}{% endif %}{% if d.nicho %} · {{ d.nicho }}{% endif %}{% if d.origem %} · origem: {{ d.origem }}{% endif %}</p></div>
+  <div class="linha-botoes"><a class="botao" href="/lab">Voltar ao Lab</a></div>
+</header>
+{% if d.erro %}<div class="aviso erro" role="alert">{{ d.erro }}</div>{% endif %}
+
+<section aria-labelledby="t-pro">
+  <div class="cab"><h2 id="t-pro">Progresso real</h2><span class="meta">Uma etapa só aparece feita quando existe o registro dela.</span></div>
+  <ol class="lab-progresso">{% for p in d.progresso %}<li class="{{ 'feito' if p.feito }}"><span>{{ loop.index }}</span>{{ p.etapa }}</li>{% endfor %}</ol>
+</section>
+
+{% if d.status == 'pronto' %}
+{% set v = d.visual %}{% set a = d.audio %}
+<section aria-labelledby="t-res">
+  <div class="cab"><h2 id="t-res">O que foi medido</h2></div>
+  <div class="lab-numeros">
+    <div class="cartao"><strong>{{ v.planos }}</strong><span>planos · {{ v.planos_por_minuto }}/min</span></div>
+    <div class="cartao"><strong>{{ v.duracao_media_plano_s }} s</strong><span>duração média do plano</span></div>
+    <div class="cartao"><strong>{{ (v.movimento_interno_medio * 1000) | round(1) }}</strong><span>movimento interno (×1000)</span></div>
+    <div class="cartao"><strong>{{ v.texto_na_tela_pct }}%</strong><span>planos com texto</span></div>
+    <div class="cartao"><strong>{{ a.bpm if a.bpm_confianca and a.bpm_confianca >= 0.3 else '—' }}</strong><span>BPM (confiança {{ a.bpm_confianca }})</span></div>
+    <div class="cartao"><strong>{{ a.volume_medio_db }} dB</strong><span>volume médio · dinâmica {{ a.faixa_dinamica_db }} dB</span></div>
+  </div>
+  <p class="meta">Transições: {% for k, n in v.transicoes.items() %}{{ k }} ({{ n }}){% if not loop.last %}, {% endif %}{% endfor %}.
+    Câmera: {% for k, n in v.camera_por_tempo_s.items() %}{{ k }} {{ n }} s{% if not loop.last %}, {% endif %}{% endfor %}.
+    {% if a.sincronia %}Sincronia: {{ a.sincronia.conclusao }}.{% endif %}
+    {% if a.hipoteses %}Hipóteses do áudio: {{ a.hipoteses | join('; ') }}.{% endif %}</p>
+  <p class="paleta-linha">{% for c in v.paleta_geral %}<span class="amostra-cor" style="background: {{ c }}" title="{{ c }}"></span>{% endfor %}</p>
+</section>
+
+<section aria-labelledby="t-tl">
+  <div class="cab"><h2 id="t-tl">Timeline reconstruída</h2><span class="meta">{{ dur }} s · planos, transições e tensão do áudio</span></div>
+  <div class="timeline" role="img" aria-label="Planos da referência ao longo do tempo">
+    <div class="faixa"><span class="faixa-nome">Planos</span><div class="faixa-trilho">
+      {% for p in d.planos %}<span class="bloco bloco-video lab-plano cam-{{ 'parada' if p.movimento.camera == 'parada' else 'mov' }}" style="left: {{ 100 * p.inicio_s / dur }}%; width: {{ 100 * p.duracao_s / dur }}%" title="{{ p.inicio_s }}–{{ p.fim_s }} s · {{ p.movimento.camera }} · {{ p.hipotese }}"><span>{{ p.plano }}</span></span>{% endfor %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Transições</span><div class="faixa-trilho">
+      {% for t in d.transicoes %}<span class="marco" style="left: {{ 100 * t.t / dur }}%" title="{{ t.tipo }} em {{ t.t }} s"></span>{% endfor %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Tensão</span><div class="faixa-trilho">
+      {% for l in d.timeline_medida %}<span class="bloco bloco-amb" style="left: {{ 100 * l.inicio_s / dur }}%; width: {{ 100 * (l.fim_s - l.inicio_s) / dur }}%; opacity: {{ 0.25 + 0.75 * l.tensao_audio }}" title="tensão {{ l.tensao_audio }}"></span>{% endfor %}
+    </div></div>
+  </div>
+  <img class="lab-espectro" src="/lab/estudo/{{ d.id }}/arquivo/espectrograma.png" alt="Espectrograma do áudio com os cortes marcados em vermelho" loading="lazy">
+</section>
+
+<section aria-labelledby="t-q">
+  <div class="cab"><h2 id="t-q">Quadros escolhidos</h2><span class="meta">Amostragem adaptativa: mais quadros onde há movimento e transição.</span></div>
+  <div class="lab-quadros">{% for q in d.quadros %}<figure><img src="/lab/estudo/{{ d.id }}/arquivo/quadros/{{ q.arquivo.split('/')[-1] }}" alt="Quadro em {{ q.t }} s" loading="lazy"><figcaption>{{ q.t }} s</figcaption></figure>{% endfor %}</div>
+</section>
+
+<section aria-labelledby="t-tm">
+  <div class="cab"><h2 id="t-tm">{{ 'Timeline confirmada pelo agente' if d.timeline_confirmada else 'Timeline medida (aguardando o agente confirmar)' }}</h2></div>
+  <table class="tabela"><thead><tr><th>Tempo</th><th>Elemento</th><th>Técnica</th><th>Evidência</th></tr></thead><tbody>
+  {% if d.timeline_confirmada %}{% for s in d.timeline_confirmada %}<tr><td>{{ s.inicio_s }}–{{ s.fim_s }} s</td><td>{{ s.elemento }}</td><td>{{ s.tecnica }} <small class="meta">({{ s.confianca }})</small></td><td><small>{{ s.evidencia }}</small></td></tr>{% endfor %}
+  {% else %}{% for l in d.timeline_medida[:60] %}<tr><td>{{ l.inicio_s }}–{{ l.fim_s }} s</td><td>{{ l.texto_na_tela | join(' · ') or l.fala[:80] }}</td><td>{{ l.hipotese_tecnica }}</td><td><small>{{ l.entrada }} · {{ l.camera }}</small></td></tr>{% endfor %}{% endif %}
+  </tbody></table>
+</section>
+
+{% if d.metodologia and d.metodologia.tecnicas %}
+<section aria-labelledby="t-me">
+  <div class="cab"><h2 id="t-me">Metodologia reconstruída</h2></div>
+  <p>{{ d.metodologia.resumo }}</p>
+  <table class="tabela"><thead><tr><th>Técnica</th><th>Como executar</th><th>Capacidade</th></tr></thead><tbody>
+  {% for t in d.metodologia.tecnicas %}<tr><td>{{ t.nome }}<br><small class="meta">{{ t.onde }}</small></td><td>{{ t.como_executar }}</td><td>{{ t.capacidade or '—' }} {{ '✓' if t.disponivel else '(falta)' }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if d.metodologia.lacunas %}<p class="meta">Lacunas: {{ d.metodologia.lacunas | join('; ') }}</p>{% endif %}
+</section>
+{% endif %}
+
+{% if d.comparacao and d.comparacao.notas %}
+<section aria-labelledby="t-co">
+  <div class="cab"><h2 id="t-co">Referência × resultado</h2><span class="meta">Fidelidade medida: {{ d.comparacao.fidelidade_medida }} / 100</span></div>
+  <table class="tabela"><tbody>{% for k, n in d.comparacao.notas.items() %}{% if n is not none %}<tr><td>{{ k.replace('_', ' ') }}</td><td>{{ n }}</td></tr>{% endif %}{% endfor %}</tbody></table>
+  <img class="lab-espectro" src="/lab/estudo/{{ d.id }}/comparacao.jpg" alt="Quadros da referência em cima e do resultado embaixo" loading="lazy">
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

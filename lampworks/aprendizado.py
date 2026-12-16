@@ -69,8 +69,10 @@ def criar_skill(dados: dict, origem: str = "") -> dict:
     faltam = [c for c in sk.capacidades if capacidades.obter(c) is None]
     if faltam:
         raise ValueError(f"Capacidades que não existem: {', '.join(faltam)}. Crie com propor_capacidade antes.")
-    anterior = conhecimento.buscar(sk.nome, tipo="skill", limite=1)
-    versao = (anterior[0]["versao"] + 1) if anterior and anterior[0]["titulo"] == sk.nome else 1
+    try:
+        versao = _skill(sk.nome)["versao"] + 1
+    except ValueError:
+        versao = 1
     pasta = pasta_skills_aprendidas() / sk.nome
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "SKILL.md").write_text(_md(sk, versao, "rascunho"), encoding="utf-8")
@@ -83,10 +85,13 @@ def criar_skill(dados: dict, origem: str = "") -> dict:
 
 
 def _skill(nome: str) -> dict:
-    achado = [i for i in conhecimento.buscar(nome, tipo="skill", limite=10) if i["titulo"] == nome]
-    if not achado:
+    from lampworks.db import Conhecimento
+
+    with sessao() as s:
+        c = s.exec(select(Conhecimento).where(Conhecimento.tipo == "skill", Conhecimento.titulo == nome)).first()
+    if c is None:
         raise ValueError("Skill não encontrada.")
-    return conhecimento.obter(achado[0]["id"])
+    return conhecimento.obter(c.id)
 
 
 def testar_skill(nome: str) -> dict:
@@ -210,6 +215,16 @@ def _classificar_licenca(lic: str) -> tuple[str | None, str]:
     return None, "licença desconhecida: confirme a licença antes de usar"
 
 
+def agente_http() -> str:
+    """User-Agent dos downloads. Alguns acervos (ex.: Wikimedia Commons) exigem um contato: a pessoa pode pôr
+    o e-mail ou site dela em LAMPWORKS_CONTATO (arquivo .env). Sem isso, vai só o nome do app."""
+    from lampworks import __version__
+    from lampworks.config import ler_chave
+
+    contato = (ler_chave("LAMPWORKS_CONTATO") or "").strip()
+    return f"LampWorks/{__version__} (estudio de video local{'; ' + contato if contato else ''})"
+
+
 def adquirir_recurso(dados: dict, estudo_id: int | None = None) -> dict:
     p = PedidoRecurso.model_validate(dados)
     if not p.url.startswith("https://"):
@@ -233,8 +248,11 @@ def adquirir_recurso(dados: dict, estudo_id: int | None = None) -> dict:
     h = hashlib.sha256()
     tmp = pasta / f".baixando{ext}"
     total = 0
+    if "wikimedia.org" in p.url and ";" not in agente_http():
+        raise ValueError("O Wikimedia Commons recusa downloads sem contato. Coloque seu e-mail ou site em "
+                         "LAMPWORKS_CONTATO (tela Ajustes ou arquivo .env) e tente de novo.")
     with httpx.stream("GET", p.url, follow_redirects=True, timeout=120,
-                      headers={"User-Agent": "LampWorks (estudio local)"}) as r:
+                      headers={"User-Agent": agente_http()}) as r:
         r.raise_for_status()
         with tmp.open("wb") as f:
             for parte in r.iter_bytes(1 << 16):

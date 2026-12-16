@@ -966,3 +966,15 @@ def hf_renderizar(projeto: str = typer.Argument(...), qualidade: str = typer.Opt
     except hyperframes.ErroHyperFrames as e:
         _falhar(str(e), json_)
     _imprimir(r, json_, r["video"])
+
+
+@hf_app.command("teste")
+def hf_teste(json_: bool = typer.Option(False, "--json")):
+    """Renderiza um vídeo de 2 s para provar que o HyperFrames embutido funciona (sem internet, sem conta)."""
+    from lampworks import hyperframes
+
+    try:
+        r = hyperframes.teste_rapido()
+    except hyperframes.ErroHyperFrames as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"OK: {r['video']} ({r['duracao_s']} s)")

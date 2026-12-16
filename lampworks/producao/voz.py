@@ -60,7 +60,12 @@ def _piper(texto: str, idioma: str, velocidade: float, destino: Path) -> Fala:
     from piper_tts.download_voices import download_voice
 
     nome = ler_chave("LAMPWORKS_PIPER_VOZ") or VOZES_PIPER.get(idioma, VOZES_PIPER["pt"])
+    from lampworks import embutidos
+
     pasta = pasta_dados() / "modelos" / "piper"
+    embutida = embutidos.pasta_piper()
+    if embutida and (embutida / f"{nome}.onnx").exists():
+        pasta = embutida  # voz que já vem no app: não baixa nada
     pasta.mkdir(parents=True, exist_ok=True)
     modelo = pasta / f"{nome}.onnx"
     if not modelo.exists():
@@ -125,10 +130,9 @@ def tempos_whisper(arquivo: Path) -> list[Palavra] | None:
         return None
     try:
         if _whisper["modelo"] is None:
-            from faster_whisper import WhisperModel
+            from lampworks import embutidos
 
-            _whisper["modelo"] = WhisperModel(ler_chave("LAMPWORKS_WHISPER_MODELO") or "base", device="cpu",
-                                              compute_type="int8", download_root=str(pasta_dados() / "modelos"))
+            _whisper["modelo"] = embutidos.whisper(pasta_dados() / "modelos")
         segmentos, _ = _whisper["modelo"].transcribe(midia.audio_16k(arquivo), word_timestamps=True)
         return [Palavra(w.word.strip(), w.start, w.end) for s in segmentos for w in (s.words or [])
                 if w.word.strip()]

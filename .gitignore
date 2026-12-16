@@ -13,3 +13,4 @@ build/
 !.env.example
 client_secret*.json
 tokens/
+packaging/vendor/

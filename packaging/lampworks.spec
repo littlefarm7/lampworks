@@ -19,7 +19,14 @@ datas = collect_data_files("lampworks", excludes=["**/__pycache__/**"])
 datas += [(os.path.join(RAIZ, "skills"), "skills")]
 # o Blender executa este arquivo direto do disco (motor 3D), então ele vai como arquivo, não só compilado
 datas += [(os.path.join(RAIZ, "lampworks", "producao", "blender_cena.py"), os.path.join("lampworks", "producao"))]
-for pacote in ("faster_whisper", "piper_tts", "certifi"):
+# programas e modelos embutidos (Node.js, HyperFrames+GSAP, Chrome headless, Whisper, voz Piper, U²-Net):
+# gerados por packaging/baixar_dependencias.py. Sem eles o app ainda abre, mas baixa/pede na primeira vez.
+VENDOR = os.path.join(RAIZ, "packaging", "vendor")
+if os.path.isdir(VENDOR):
+    datas += [(VENDOR, "vendor")]
+elif os.environ.get("LAMPWORKS_EXIGIR_VENDOR"):
+    raise SystemExit("packaging/vendor não existe: rode packaging/baixar_dependencias.py antes")
+for pacote in ("faster_whisper", "piper_tts", "certifi", "rapidocr_onnxruntime"):
     datas += collect_data_files(pacote)
 for dist in ("mcp", "edge-tts", "google-auth-oauthlib", "APScheduler", "uvicorn", "fastapi",
              "sqlmodel", "pydantic", "typer", "keyring", "httpx", "faster-whisper", "piper-tts", "lampworks"):
@@ -39,9 +46,10 @@ if pasta_ffmpeg:
         binaries.append((arq, "ffmpeg"))
 
 hidden = (collect_submodules("lampworks") + collect_submodules("uvicorn") + collect_submodules("keyring.backends")
-          + collect_submodules("apscheduler") + ["edge_tts", "piper_tts", "faster_whisper", "resvg_py", "numpy"])
-# OpenCV/PySceneDetect ficam de fora (~290 MB): no app empacotado os cortes saem do filtro 'scene' do FFmpeg.
-excluir = ["tkinter", "matplotlib", "pytest", "IPython", "notebook", "torch", "tensorflow", "cv2", "scenedetect"]
+          + collect_submodules("apscheduler") + ["edge_tts", "piper_tts", "faster_whisper", "resvg_py", "numpy",
+                                                  "rapidocr_onnxruntime", "cv2", "onnxruntime"])
+# OpenCV vai junto (OCR de texto na tela e recorte); o PySceneDetect não (os cortes saem do FFmpeg/numpy).
+excluir = ["tkinter", "matplotlib", "pytest", "IPython", "notebook", "torch", "tensorflow", "scenedetect"]
 
 
 def analise(script):

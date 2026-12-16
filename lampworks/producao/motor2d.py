@@ -53,7 +53,7 @@ class CamadaPronta:
         """Retângulo da camada que tem desenho (None = camada vazia)."""
         if self.img is not None:
             return self.caixa
-        if self.tipo == "capacidade":
+        if self.tipo in ("capacidade", "video"):
             img = self.imagem(t, duracao)
             return img.getchannel("A").getbbox()
         from lampworks.producao import primitivas
@@ -68,6 +68,8 @@ class CamadaPronta:
             return self.img
         if self.tipo == "capacidade":
             return self._quadro_capacidade(t, duracao)
+        if self.tipo == "video":
+            return self._quadro_video(t)
         from lampworks.producao import primitivas
 
         chave = round(max(0.0, t) * FPS_PRIMITIVAS)  # animação "em dois" (15 qps), como no desenho animado
@@ -104,10 +106,31 @@ class CamadaPronta:
             self._cache[chave] = proc.quadro(max(0.0, t))
         return self._cache[chave]
 
+    def _quadro_video(self, t: float) -> Image.Image:
+        lw, lh = self.tamanho
+        leitor = self._cache.get("leitor")
+        if leitor is None:
+            arq = Path(self.modelo["arquivo"]).expanduser()
+            if not arq.is_file():
+                raise ErroMotor2D(f"Vídeo da camada não encontrado: {arq}")
+            info = midia.sondar(arq)
+            larg, alt, x, y = _encaixe(self.modelo, lw, lh, int(info.get("largura") or 16), int(info.get("altura") or 9))
+            leitor = LeitorVideo(arq, larg, alt, float(self.modelo.get("inicio_s", 0)))
+            self._cache.update({"leitor": leitor, "pos": (x, y)})
+        q = leitor.quadro(max(0.0, t))
+        tela = Image.new("RGBA", (lw, lh), (0, 0, 0, 0))
+        if q is not None:
+            x, y = self._cache["pos"]
+            tela.alpha_composite(q, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
+        return tela
+
     def fechar(self) -> None:
         proc = self._cache.pop("processo", None)
         if proc is not None:
             proc.fechar()
+        leitor = self._cache.pop("leitor", None)
+        if leitor is not None:
+            leitor.fechar()
 
 
 @dataclass
@@ -138,12 +161,83 @@ def rasterizar(svg: str, largura: int, altura: int) -> Image.Image:
     return img
 
 
+def _encaixe(dados: dict, lw: int, lh: int, w: int, h: int) -> tuple[int, int, int, int]:
+    """Tamanho e posição de uma imagem/vídeo: x, y = centro (0..1), largura = fração da largura do quadro."""
+    larg = max(2, int(lw * float(dados.get("largura", 1.0))))
+    alt = max(2, int(larg * h / max(w, 1)))
+    cx, cy = float(dados.get("x", 0.5)) * lw, float(dados.get("y", 0.5)) * lh
+    return larg, alt, int(cx - larg / 2), int(cy - alt / 2)
+
+
+def _imagem_posicionada(dados: dict, lw: int, lh: int) -> Image.Image:
+    arq = Path(dados["arquivo"]).expanduser()
+    if not arq.is_file():
+        raise ErroMotor2D(f"Imagem da camada não encontrada: {arq}")
+    fonte = Image.open(arq).convert("RGBA")
+    larg, alt, x, y = _encaixe(dados, lw, lh, fonte.width, fonte.height)
+    tela = Image.new("RGBA", (lw, lh), (0, 0, 0, 0))
+    tela.alpha_composite(fonte.resize((larg, alt), Image.LANCZOS), (max(0, x), max(0, y)),
+                         (max(0, -x), max(0, -y)))
+    return tela
+
+
+class LeitorVideo:
+    """Quadros RGBA de um vídeo (com transparência, se tiver), lidos em sequência pelo FFmpeg; busca se pular."""
+
+    def __init__(self, arquivo: Path, largura: int, altura: int, inicio: float = 0.0):
+        self.arquivo, self.w, self.h, self.inicio = Path(arquivo), largura, altura, inicio
+        self.fps = float(midia.sondar(self.arquivo).get("fps") or 30)
+        self.proc, self.pos, self.ultimo = None, -1, None
+
+    def _abrir(self, indice: int):
+        self.fechar()
+        ini = self.inicio + indice / self.fps
+        cmd = [midia._binario("ffmpeg"), "-hide_banner", "-loglevel", "error", "-c:v", "libvpx-vp9", "-ss", f"{ini:.3f}",
+               "-i", str(self.arquivo), "-vf", f"scale={self.w}:{self.h}", "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
+        if self.arquivo.suffix.lower() != ".webm":
+            cmd.remove("-c:v")
+            cmd.remove("libvpx-vp9")
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.pos = indice - 1
+
+    def quadro(self, t: float) -> Image.Image | None:
+        indice = max(0, int(t * self.fps))
+        if self.proc is None or indice < self.pos or indice > self.pos + 30:
+            self._abrir(indice)
+        tam = self.w * self.h * 4
+        while self.pos < indice:
+            bruto = self.proc.stdout.read(tam)
+            if len(bruto) < tam:  # acabou o vídeo: segura o último quadro
+                return self.ultimo
+            self.pos += 1
+            self.ultimo = Image.frombuffer("RGBA", (self.w, self.h), bruto, "raw", "RGBA", 0, 1)
+        return self.ultimo
+
+    def fechar(self):
+        if self.proc is not None:
+            self.proc.kill()
+            self.proc.wait()
+            self.proc = None
+
+
 def preparar(camadas, largura: int, altura: int) -> list[CamadaPronta]:
     lw, lh = round(largura * SOBRA), round(altura * SOBRA)
     prontas = []
     from lampworks.producao import primitivas
 
     for c in sorted(camadas, key=lambda c: c.profundidade):
+        if c.tipo == "imagem":
+            img = _imagem_posicionada(c.dados, lw, lh)
+            caixa = img.getchannel("A").getbbox()
+            centro = ((caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2) if caixa else (lw / 2, lh / 2)
+            prontas.append(CamadaPronta(img, centro, caixa, c.profundidade, c.entrada, c.movimento, c.atraso_s, c.nome,
+                                        na_tela=getattr(c, "na_tela", False)))
+            continue
+        if c.tipo == "video":
+            prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
+                                        c.atraso_s, c.nome, "video", dict(c.dados), (lw, lh),
+                                        na_tela=getattr(c, "na_tela", False)))
+            continue
         if c.tipo == "capacidade":
             prontas.append(CamadaPronta(None, (lw / 2, lh / 2), (0, 0, lw, lh), c.profundidade, c.entrada, c.movimento,
                                         c.atraso_s, c.nome, "capacidade", dict(c.dados), (lw, lh),

@@ -28,7 +28,7 @@ EFEITOS = ("whoosh", "impacto", "clique", "mecanico", "sino", "vapor", "subida",
 
 
 TIPOS_CAMADA = ("svg", "personagem", "grafico_barras", "grafico_linha", "contador", "texto_cinetico", "mapa_rota",
-                "linha_do_tempo", "hud", "particulas", "capacidade")
+                "linha_do_tempo", "hud", "particulas", "capacidade", "imagem", "video")
 
 
 class Camada(BaseModel):
@@ -52,6 +52,14 @@ class Camada(BaseModel):
         if self.tipo == "svg":
             if len(self.svg) < 20 or "<svg" not in self.svg[:2000].lower():
                 raise ValueError("a camada precisa ser um documento SVG (<svg ...>)")
+        elif self.tipo in ("imagem", "video"):
+            arq = self.dados.get("arquivo")
+            if not isinstance(arq, str) or not arq:
+                raise ValueError(f"camada '{self.tipo}' precisa de dados.arquivo (PNG com transparência ou vídeo)")
+            for campo, (lo, hi) in {"x": (-1, 2), "y": (-1, 2), "largura": (0.01, 3)}.items():
+                v = self.dados.get(campo, 0.5 if campo != "largura" else 1.0)
+                if not isinstance(v, (int, float)) or not lo <= v <= hi:
+                    raise ValueError(f"dados.{campo} fora do intervalo ({lo} a {hi})")
         elif self.tipo == "capacidade":
             slug = self.dados.get("capacidade")
             if not isinstance(slug, str) or not slug:

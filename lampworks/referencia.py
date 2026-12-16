@@ -181,11 +181,9 @@ def cores_dos_quadros(quadros: list[Path], quantidade: int = 4) -> tuple[list[st
 def transcrever(caminho: Path) -> dict:
     """Transcreve com faster-whisper. Na 1ª vez baixa o modelo (cerca de 150 MB)."""
     try:
-        from faster_whisper import WhisperModel
+        from lampworks import embutidos
 
-        nome = ler_chave("LAMPWORKS_WHISPER_MODELO") or "base"
-        modelo = WhisperModel(nome, device="cpu", compute_type="int8",
-                              download_root=str(pasta_dados() / "modelos"))
+        modelo = embutidos.whisper(pasta_dados() / "modelos")
         segmentos, info = modelo.transcribe(midia.audio_16k(caminho), vad_filter=True)
         partes = [s.text.strip() for s in segmentos]
         return {"texto": " ".join(p for p in partes if p), "idioma": info.language}

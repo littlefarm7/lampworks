@@ -72,7 +72,9 @@ def pasta_projetos() -> Path:
 
 
 def _node() -> str | None:
-    return shutil.which("node")
+    from lampworks import embutidos
+
+    return embutidos.node() or shutil.which("node")
 
 
 def _versao_node() -> tuple[int, int] | None:
@@ -87,15 +89,24 @@ def _versao_node() -> tuple[int, int] | None:
         return None
 
 
+def _modulos() -> Path:
+    """node_modules com hyperframes e gsap: o que vem no app, senão o instalado na pasta de dados."""
+    from lampworks import embutidos
+
+    return embutidos.node_modules() or pasta_ferramenta() / "node_modules"
+
+
 def _cli() -> Path:
-    return pasta_ferramenta() / "node_modules" / "hyperframes" / "bin" / "hyperframes.mjs"
+    return _modulos() / "hyperframes" / "bin" / "hyperframes.mjs"
 
 
 def chrome() -> str | None:
     """Chrome/Chromium local. Ordem: LAMPWORKS_CHROME, Chrome headless shell do Playwright, Chrome/Chromium instalado."""
     from lampworks.config import ler_chave
 
-    candidatos = [ler_chave("LAMPWORKS_CHROME") or ""]
+    from lampworks import embutidos
+
+    candidatos = [ler_chave("LAMPWORKS_CHROME") or "", embutidos.chrome() or ""]
     candidatos += sorted(str(p) for p in Path("/opt/pw-browsers").glob("chromium_headless_shell-*/*/chrome-headless-shell"))
     for nome in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"):
         candidatos.append(shutil.which(nome) or "")
@@ -143,7 +154,7 @@ def status() -> dict:
     v = _versao_node()
     node_ok = bool(v and v >= NODE_MINIMO)
     instalado = _cli().exists()
-    gsap = (pasta_ferramenta() / "node_modules" / "gsap" / "dist" / "gsap.min.js").exists()
+    gsap = (_modulos() / "gsap" / "dist" / "gsap.min.js").exists()
     try:
         ffmpeg = midia._binario("ffmpeg")
     except midia.ErroMidia:
@@ -227,7 +238,7 @@ def checar_html(conteudo: str) -> str:
 
 
 def _copiar_vendor(pasta: Path) -> None:
-    origem = pasta_ferramenta() / "node_modules" / "gsap" / "dist"
+    origem = _modulos() / "gsap" / "dist"
     destino = pasta / "assets" / "vendor"
     destino.mkdir(parents=True, exist_ok=True)
     for nome in ("gsap.min.js", "CustomEase.min.js", "MotionPathPlugin.min.js", "TextPlugin.min.js",
@@ -488,3 +499,20 @@ GUIA = {
               "hyperframes_quadros (OLHE os quadros)", "hyperframes_preview (opcional, local)",
               "hyperframes_renderizar → MP4"],
 }
+
+
+def teste_rapido() -> dict:
+    """Cria um projeto de 2 s e renderiza: prova que o HyperFrames embutido funciona neste computador."""
+    slug = "teste-lampworks"
+    criar_projeto(slug, 960, 540)
+    escrever_arquivo(slug, "index.html", """<!doctype html><html><head><meta charset="UTF-8">
+<script src="assets/vendor/gsap.min.js"></script><style>
+@font-face{font-family:"Anton";src:url("assets/fonts/Anton-Regular.ttf")}
+html,body{margin:0;width:960px;height:540px;background:#0b0b0c;overflow:hidden}
+#t{position:absolute;top:200px;width:100%;text-align:center;color:#FFD400;font:110px Anton}</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="2" data-width="960" data-height="540">
+<h1 id="t" class="clip" data-start="0" data-duration="2" data-track-index="0">LampWorks OK</h1></div>
+<script>const tl=gsap.timeline({paused:true});
+tl.fromTo("#t",{opacity:0,scale:0.8},{opacity:1,scale:1,duration:0.6,ease:"back.out(1.7)"},0);
+window.__timelines["main"]=tl;</script></body></html>""")
+    return renderizar(slug, qualidade="draft", fps=30, normalizar=False)

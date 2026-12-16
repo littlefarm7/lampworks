@@ -34,12 +34,10 @@ class Batida(BaseModel):
 
 def transcrever_com_tempos(caminho: Path) -> dict:
     """Trechos falados com início e fim (faster-whisper)."""
-    from faster_whisper import WhisperModel
+    from lampworks import embutidos
+    from lampworks.config import pasta_dados
 
-    from lampworks.config import ler_chave, pasta_dados
-
-    modelo = WhisperModel(ler_chave("LAMPWORKS_WHISPER_MODELO") or "base", device="cpu", compute_type="int8",
-                          download_root=str(pasta_dados() / "modelos"))
+    modelo = embutidos.whisper(pasta_dados() / "modelos")
     segmentos, info = modelo.transcribe(midia.audio_16k(caminho), vad_filter=True)
     trechos = [{"ini": round(s.start, 2), "fim": round(s.end, 2), "texto": s.text.strip()} for s in segmentos]
     return {"idioma": info.language, "duracao": round(info.duration, 2), "trechos": trechos}

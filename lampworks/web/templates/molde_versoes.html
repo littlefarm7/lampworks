@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Versões — {{ m.nome }}{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Versões de {{ m.nome }}</h1><p class="sub">Cada mudança no Molde fica guardada. Voltar a uma versão cria uma versão nova; nada se perde.</p></div>
+  <a class="botao" href="/moldes/{{ m.id }}">Editar Molde</a>
+</header>
+<table class="tabela">
+  <thead><tr><th>Versão</th><th>O que mudou</th><th>Quando</th><th></th></tr></thead>
+  <tbody>{% for v in versoes %}<tr><td>{{ v.versao }}</td><td class="meta">{{ v.motivo }}</td><td class="meta">{{ v.criada_em | data_local }}</td>
+    <td>{% if not loop.first %}<form method="post" action="/moldes/{{ m.id }}/versoes/{{ v.versao }}/restaurar"><button class="botao pequeno" type="submit">Voltar para esta</button></form>{% else %}<span class="selo">atual</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table>
+{% if outros %}
+<section class="cartao">
+  <h3>Combinar com outro Molde</h3>
+  <p class="sub">Cria um Molde novo com o conteúdo deste (nicho, idioma, roteiro, postagem) e o estilo do outro (edição, cores, legenda, trilha, acabamento, voz).</p>
+  <form method="post" action="/moldes/{{ m.id }}/combinar" class="linha-botoes form-agendar">
+    <label>Estilo de<select name="estilo_de">{% for o in outros %}<option value="{{ o.id }}">{{ o.nome }}</option>{% endfor %}</select></label>
+    <label>Nome do novo<input name="nome" placeholder="opcional"></label>
+    <button class="botao primario" type="submit">Combinar</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

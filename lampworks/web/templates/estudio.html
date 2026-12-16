@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titulo %}Estúdio — {{ p.titulo }}{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>{{ p.titulo or p.tema }}</h1>
+    <p class="sub">{{ insp.estado }}{% if insp.etapa %} · {{ insp.etapa }}{% endif %}{% if insp.perfil %} · perfil {{ insp.perfil }}{% endif %}{% if insp.resolucao %}, {{ insp.resolucao[0] }}×{{ insp.resolucao[1] }} a {{ insp.fps }} qps{% endif %}</p></div>
+  <div class="linha-botoes"><a class="botao" href="/producao/{{ p.id }}">Vídeo final</a></div>
+</header>
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<section aria-labelledby="t-linha">
+  <div class="cab"><h2 id="t-linha">Linha do tempo</h2><span class="meta">{{ total | round(1) }} s</span></div>
+  <div class="timeline" role="img" aria-label="Linha do tempo com faixas de vídeo, narração, música, ambiências e efeitos">
+    <div class="faixa"><span class="faixa-nome">Vídeo</span><div class="faixa-trilho">
+      {% for f in faixa %}<a class="bloco bloco-video" href="#cena-{{ f.cena }}" style="left: {{ f.ini_pct }}%; width: {{ f.larg_pct }}%"
+         title="Cena {{ f.cena }}"><img src="/producao/{{ p.id }}/cena/{{ f.cena - 1 }}.jpg" alt="" loading="lazy" onerror="this.remove()"><span>{{ f.cena }}</span></a>{% endfor %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Narração</span><div class="faixa-trilho">
+      {% for f in faixa %}{% set c = insp.cenas[loop.index0] %}{% if c.voz_s %}<span class="bloco bloco-voz" style="left: {{ f.ini_pct }}%; width: {{ (100 * c.voz_s / total) }}%"></span>{% endif %}{% endfor %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Música</span><div class="faixa-trilho">
+      {% if insp.trilha and insp.trilha.musica %}<span class="bloco bloco-musica" style="left: 0; width: 100%" title="{{ insp.trilha.musica }}">{{ insp.trilha.musica }}{% if insp.trilha.arco_de_tensao %} · arco de tensão{% endif %}</span>{% endif %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Ambiência</span><div class="faixa-trilho">
+      {% for a in (insp.trilha.ambiencias if insp.trilha else []) %}<span class="bloco bloco-amb" style="left: {{ 100 * a.inicio_s / total }}%; width: {{ 100 * a.duracao_s / total }}%">{{ a.nome }}</span>{% endfor %}
+    </div></div>
+    <div class="faixa"><span class="faixa-nome">Efeitos</span><div class="faixa-trilho">
+      {% for e in (insp.trilha.efeitos if insp.trilha else []) %}<span class="marco" style="left: {{ 100 * e.em_s / total }}%" title="{{ e.efeito }} em {{ e.em_s }} s"></span>{% endfor %}
+    </div></div>
+  </div>
+</section>
+
+<section aria-labelledby="t-sb">
+  <div class="cab"><h2 id="t-sb">Storyboard e cenas</h2><span class="meta">Aprove ou rejeite cada cena. A rejeitada vira pedido para o Hermes.</span></div>
+  <div class="storyboard">
+    {% for c in insp.cenas %}
+    {% set rev = c.revisao or {} %}
+    <article class="sb-cena {{ 'aprovada' if rev.decisao == 'aprovada' }} {{ 'rejeitada' if rev.decisao == 'rejeitada' or (c.qc and not c.qc.ok) }}" id="cena-{{ c.cena }}">
+      {% if c.arquivos.clipe %}
+      <video src="/producao/{{ p.id }}/cena/{{ c.cena - 1 }}.mp4" poster="/producao/{{ p.id }}/cena/{{ c.cena - 1 }}.jpg" controls preload="none" muted></video>
+      {% elif c.arquivos.visual %}<img src="/producao/{{ p.id }}/cena/{{ c.cena - 1 }}.jpg" alt="">{% else %}<div class="sem-quadro">ainda não renderizada</div>{% endif %}
+      <div class="sb-info">
+        <h3>Cena {{ c.cena }} <small>{{ c.tecnica or "?" }}{% if c.duracao_s %}, {{ c.duracao_s }} s{% endif %}{% if c.render and c.render.camadas %}, {{ c.render.camadas | length }} camadas{% endif %}</small></h3>
+        <p>{{ c.narracao }}</p>
+        {% if c.camadas %}<p class="meta">{% for k in c.camadas %}{{ k.nome or k.tipo }}{% if k.tipo and k.tipo != 'svg' %} ({{ k.tipo }}){% endif %}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+        {% if c.qc and not c.qc.ok %}<p class="erro-txt">{{ c.qc.problemas | join("; ") }}</p>{% endif %}
+        {% if rev.decisao %}<p class="meta">{{ "Aprovada" if rev.decisao == "aprovada" else "Rejeitada" }}{% if rev.nota %}: “{{ rev.nota }}”{% endif %}</p>{% endif %}
+        <form method="post" action="/producao/{{ p.id }}/cena/{{ c.cena }}/revisar" class="sb-acoes">
+          <input name="nota" placeholder="O que mudar (opcional)" aria-label="Pedido de mudança da cena {{ c.cena }}">
+          <button class="botao pequeno" name="decisao" value="aprovada" type="submit">Aprovar</button>
+          <button class="botao pequeno perigo" name="decisao" value="rejeitada" type="submit">Pedir mudança</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grade dois-iguais">
+  <div class="cartao">
+    <h3>Render</h3>
+    <dl class="dl-simples">
+      <dt>Perfil</dt><dd>{{ insp.perfil or "padrao" }}{% if insp.perfil %} — {{ perfis[insp.perfil][1] }}{% endif %}</dd>
+      <dt>Acabamento</dt><dd>{{ insp.acabamento or "—" }}</dd>
+      <dt>Codificador</dt><dd>{{ insp.codificador or "—" }}</dd>
+      <dt>Rodadas</dt><dd>{{ insp.rodadas }}{% if insp.correcoes %}, {{ insp.correcoes }} correção(ões) de cena{% endif %}</dd>
+    </dl>
+    {% if molde %}<p class="meta">Perfil, cor e acabamento ficam no Molde <a href="/moldes/{{ molde.id }}">{{ molde.nome }}</a> (<a href="/moldes/{{ molde.id }}/versoes">versões</a>).</p>{% endif %}
+  </div>
+  <div class="cartao">
+    <h3>Avaliação do diretor</h3>
+    {% for a in insp.avaliacoes[-3:] | reverse %}
+      <p><strong>{{ a.nota }}/10</strong> · {{ "aprovado" if a.aprovado else "reprovado" }}</p>
+      {% if a.problemas %}<ul class="meta">{% for x in a.problemas %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    {% else %}
+      <p class="sub">O Hermes ainda não avaliou este vídeo. Ele olha os quadros reais com amostrar_quadros e registra com avaliar_video.</p>
+      {{ pedido("Avalie o vídeo " ~ p.id ~ " do LampWorks: use amostrar_quadros, olhe a folha de contato e registre com avaliar_video. Corrija as cenas fracas com corrigir_cena.") }}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

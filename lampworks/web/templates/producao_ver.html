@@ -5,7 +5,7 @@
 <header class="topo">
   <div><h1>{{ p.titulo or p.tema }}</h1>
     <p class="sub">{{ molde.nome if molde else "" }} · {{ p.idioma }}{% if p.duracao_s %} · {{ p.duracao_s | round(1) }} s{% endif %}</p></div>
-  <a class="botao" href="/producao">Voltar</a>
+  <span class="linha-botoes"><a class="botao" href="/producao/{{ p.id }}/estudio">Abrir no Estúdio</a><a class="botao" href="/producao">Voltar</a></span>
 </header>
 {% if p.status in ("na_fila", "produzindo") %}
 <div class="cartao progresso" hx-get="/producao/{{ p.id }}" hx-trigger="every 3s" hx-select=".conteudo" hx-target=".conteudo" hx-swap="outerHTML">

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Estúdio{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Estúdio</h1><p class="sub">Storyboard, linha do tempo, prévia de cada cena e aprovação. Escolha uma produção.</p></div>
+</header>
+{% if itens %}
+<div class="estudio-grade">
+  {% for p in itens %}
+  <a class="estudio-card" href="/producao/{{ p.id }}/estudio">
+    <img src="/producao/{{ p.id }}/cena/0.jpg" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+    <span class="estudio-card-txt"><strong>{{ p.titulo or p.tema }}</strong>
+      <small><span class="status {{ p.status }}">{{ p.status.replace('_', ' ') }}</span>{% if p.duracao_s %} {{ p.duracao_s | round(1) }} s{% endif %}</small></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao vazio grande"><p>Nenhuma produção com roteiro ainda. Peça um vídeo ao Hermes ou faça o de demonstração em Vídeos.</p><a class="botao primario" href="/producao">Ir para Vídeos</a></div>
+{% endif %}
+{% endblock %}

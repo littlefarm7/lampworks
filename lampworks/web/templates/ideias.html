@@ -40,5 +40,14 @@
 <div id="cacando" class="htmx-indicator carregando-grande">Buscando vídeos virais… leva alguns segundos.</div>
 <section id="resultados" aria-live="polite"></section>
 
+{% if pesquisas_web %}
+<section class="cartao">
+  <h3>Pesquisas do Hermes na web</h3>
+  <p class="sub">O Hermes pesquisa com as ferramentas dele e o LampWorks calcula os outliers. Não usa a API do YouTube.</p>
+  <ul class="lista-simples">{% for b in pesquisas_web %}<li><a href="/ideias/pesquisa?nicho={{ b.nicho | urlencode }}">{{ b.nicho }}</a> <span class="meta">{{ b.fonte }}, {{ b.quando | data_local }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{{ pedido("Pesquise na web vídeos virais do nicho do meu canal e registre no LampWorks com registrar_pesquisa. Depois me mostre o relatorio_viral.", "Pesquisar sem a API do YouTube") }}
+
 {% include "_guardadas.html" %}
 {% endblock %}

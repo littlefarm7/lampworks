@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Pesquisa — {{ r.nicho }}{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div><h1>Pesquisa: {{ r.nicho }}</h1><p class="sub">{{ r.videos_analisados }} vídeos de {{ r.canais }} canais. Fontes: {{ r.fontes | join(", ") or "—" }}.</p></div>
+  <a class="botao" href="/ideias">Voltar</a>
+</header>
+{% if r.outliers %}
+<table class="tabela">
+  <thead><tr><th>Vídeo</th><th>Canal</th><th>Views</th><th>Mediana do canal</th><th>Multiplicador</th><th>Idade</th></tr></thead>
+  <tbody>{% for v in r.outliers %}<tr><td>{% if v.url %}<a href="{{ v.url }}" target="_blank" rel="noopener">{{ v.titulo }}</a>{% else %}{{ v.titulo }}{% endif %}</td>
+    <td class="meta">{{ v.canal }}</td><td>{{ v.views | compacto }}</td><td class="meta">{{ v.mediana_canal | compacto }}</td>
+    <td><strong>{{ v.multiplicador }}x</strong></td><td class="meta">{{ v.idade_dias }} dias</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<div class="cartao vazio grande"><p>Nenhum outlier ainda. O Hermes registra pesquisas com registrar_pesquisa.</p></div>{% endif %}
+<div class="cartao info">{{ icone('chave') }}<div><p><strong>Limites dos dados</strong></p><ul>{% for l in r.limitacoes %}<li>{{ l }}</li>{% endfor %}</ul></div></div>
+{% endblock %}

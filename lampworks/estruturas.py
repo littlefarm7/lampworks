@@ -52,8 +52,9 @@ def sugerir_batidas(trechos: list[dict], duracao: float) -> list[dict]:
     def pct(t):
         return round(100 * t / duracao, 1)
 
-    gancho_fim = next((t["fim"] for t in trechos if t["fim"] >= min(8.0, duracao * 0.12)), trechos[0]["fim"])
-    viradas = [t for t in trechos if VIRADA.search(t["texto"]) and t["ini"] > gancho_fim]
+    limite = max(8.0, duracao * 0.12)
+    gancho_fim = max([t["fim"] for t in trechos if t["fim"] <= limite] or [trechos[0]["fim"]])
+    viradas = [t for t in trechos if VIRADA.search(t["texto"]) and t["ini"] >= gancho_fim]
     revelacoes = [t for t in trechos if REVELA.search(t["texto"])]
     fecho = next((t for t in trechos if FECHO.search(t["texto"]) and t["ini"] > duracao * 0.6), None)
     fim_corpo = fecho["ini"] if fecho else duracao * 0.9
@@ -67,14 +68,17 @@ def sugerir_batidas(trechos: list[dict], duracao: float) -> list[dict]:
         batidas.append({"nome": "contexto", "inicio_pct": pct(ini), "fim_pct": pct(v["ini"]),
                         "objetivo": "dar o cenário e o que está em jogo", "tecnica": "fatos curtos em sequência"})
         ini = v["ini"]
-        batidas.append({"nome": "virada", "inicio_pct": pct(ini), "fim_pct": pct(min(fim_corpo, v["fim"] + duracao * 0.2)),
+        prox_rev = next((r for r in revelacoes if r["ini"] > v["ini"]), None)
+        fim_virada = min(fim_corpo, prox_rev["ini"] if prox_rev else v["fim"] + duracao * 0.2)
+        batidas.append({"nome": "virada", "inicio_pct": pct(ini), "fim_pct": pct(fim_virada),
                         "objetivo": "quebrar a expectativa", "tecnica": "contraste ('mas', 'até que')",
                         "exemplo": v["texto"][:160]})
-        ini = min(fim_corpo, v["fim"] + duracao * 0.2)
+        ini = fim_virada
     rev = next((r for r in revelacoes if r["ini"] >= ini), None)
     if rev:
-        batidas.append({"nome": "desenvolvimento", "inicio_pct": pct(ini), "fim_pct": pct(rev["ini"]),
-                        "objetivo": "aumentar a curiosidade até a resposta", "tecnica": "pistas e perguntas"})
+        if rev["ini"] > ini:
+            batidas.append({"nome": "desenvolvimento", "inicio_pct": pct(ini), "fim_pct": pct(rev["ini"]),
+                            "objetivo": "aumentar a curiosidade até a resposta", "tecnica": "pistas e perguntas"})
         batidas.append({"nome": "revelação", "inicio_pct": pct(rev["ini"]), "fim_pct": pct(fim_corpo),
                         "objetivo": "entregar a resposta prometida no gancho", "tecnica": "resposta clara",
                         "exemplo": rev["texto"][:160]})

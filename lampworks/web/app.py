@@ -38,6 +38,7 @@ MENU = [
     ("moldes", "Moldes", "/moldes", "camadas"),
     ("ideias", "Ideias", "/ideias", "lupa"),
     ("producao", "Vídeos", "/producao", "play"),
+    ("estudio", "Estúdio", "/estudio", "camadas"),
     ("upload", "Publicação", "/upload", "nuvem"),
     ("analytics", "Resultados", "/analytics", "barras"),
     ("configuracoes", "Ajustes", "/configuracoes", "engrenagem"),
@@ -172,10 +173,24 @@ def create_app() -> FastAPI:
     @app.get("/ideias", response_class=HTMLResponse)
     def pagina_ideias(request: Request):
         return pagina(request, "ideias.html", "ideias",
-                      pode_cacar=ideias.pode_cacar(),
+                      pode_cacar=ideias.pode_cacar(), pesquisas_web=_pesquisas_web(),
                       uso=cota.uso_hoje(), recentes=ideias.buscas_recentes(),
                       guardadas=ideias.ideias_guardadas(), idiomas=ideias.IDIOMAS,
                       lista_moldes=moldes.listar())
+
+    def _pesquisas_web() -> list[dict]:
+        from sqlmodel import col, select
+
+        from lampworks.db import Busca
+
+        with sessao_db() as s:
+            buscas = list(s.exec(select(Busca).where(Busca.fonte != "youtube_api").order_by(col(Busca.criada_em).desc())))
+        vistos, saida = set(), []
+        for b in buscas:
+            if b.nicho not in vistos:
+                vistos.add(b.nicho)
+                saida.append({"nicho": b.nicho, "fonte": b.fonte, "quando": b.criada_em})
+        return saida[:12]
 
     @app.post("/ideias/cacar", response_class=HTMLResponse)
     async def cacar(request: Request, nicho: str = Form(""), idioma: str = Form("pt"),
@@ -425,6 +440,77 @@ def create_app() -> FastAPI:
                       pub=pub, canais=[c for c in google_oauth.canais() if c.ativo], canal_padrao=padrao,
                       erro=request.query_params.get("erro", ""), insp=producao.inspecionar(pid),
                       fuso=moldes.dados_de(molde).postagem.fuso if molde else "America/Sao_Paulo")
+
+    # ---------- Estúdio: storyboard, timeline, prévia e aprovação ----------
+
+    @app.get("/estudio", response_class=HTMLResponse)
+    def estudio_lista(request: Request):
+        itens = [p for p in producao.listar(60) if p.pasta and (Path(p.pasta) / "roteiro.json").exists()]
+        return pagina(request, "estudio_lista.html", "estudio", itens=itens)
+
+    @app.get("/producao/{pid}/estudio", response_class=HTMLResponse)
+    def estudio(request: Request, pid: int, ok: str = ""):
+        p = _producao_ou_404(pid)
+        insp = producao.inspecionar(pid)
+        total = sum(c.get("duracao_s") or 0 for c in insp["cenas"]) or 1
+        inicio, faixa = 0.0, []
+        for c in insp["cenas"]:
+            d = c.get("duracao_s") or 0
+            faixa.append({"cena": c["cena"], "ini_pct": 100 * inicio / total, "larg_pct": 100 * d / total})
+            inicio += d
+        molde = moldes.obter(p.molde_id) if p.molde_id else None
+        return pagina(request, "estudio.html", "estudio", p=p, insp=insp, faixa=faixa, total=total, ok=ok,
+                      molde=molde, prod=moldes.dados_de(molde).producao if molde else None,
+                      perfis=__import__("lampworks.producao.montagem", fromlist=["x"]).PERFIS)
+
+    @app.post("/producao/{pid}/cena/{n}/revisar")
+    def revisar(pid: int, n: int, decisao: str = Form(...), nota: str = Form("")):
+        _producao_ou_404(pid)
+        try:
+            producao.revisar_cena(pid, n, decisao, nota)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        from urllib.parse import quote
+
+        msg = f"Cena {n} aprovada." if decisao == "aprovada" else f"Cena {n} rejeitada: o Hermes vê o pedido."
+        return RedirectResponse(f"/producao/{pid}/estudio?ok={quote(msg)}#cena-{n}", status_code=303)
+
+    @app.get("/producao/{pid}/cena/{k}.mp4")
+    def clipe_cena(pid: int, k: int):
+        caminho = Path(_producao_ou_404(pid).pasta) / "cenas" / f"cena_{k:02d}.mp4"
+        if not caminho.exists():
+            raise HTTPException(404)
+        return FileResponse(caminho, media_type="video/mp4")
+
+    @app.get("/moldes/{molde_id}/versoes", response_class=HTMLResponse)
+    def versoes_molde(request: Request, molde_id: int):
+        m = moldes.obter(molde_id)
+        if m is None:
+            raise HTTPException(404, "Molde não encontrado.")
+        return pagina(request, "molde_versoes.html", "moldes", m=m, versoes=moldes.versoes(molde_id),
+                      outros=[x for x in moldes.listar() if x.id != molde_id])
+
+    @app.post("/moldes/{molde_id}/versoes/{versao}/restaurar")
+    def restaurar(molde_id: int, versao: int):
+        try:
+            moldes.restaurar_versao(molde_id, versao)
+        except ValueError as e:
+            raise HTTPException(404, str(e))
+        return RedirectResponse(f"/moldes/{molde_id}/versoes", status_code=303)
+
+    @app.post("/moldes/{molde_id}/combinar")
+    def combinar(molde_id: int, estilo_de: int = Form(...), nome: str = Form("")):
+        try:
+            novo = moldes.combinar(molde_id, estilo_de, nome.strip() or None)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return RedirectResponse(f"/moldes/{novo.id}", status_code=303)
+
+    @app.get("/ideias/pesquisa", response_class=HTMLResponse)
+    def pesquisa_web(request: Request, nicho: str):
+        from lampworks import pesquisa
+
+        return pagina(request, "pesquisa.html", "ideias", r=pesquisa.relatorio_viral(nicho))
 
     @app.get("/producao/{pid}/cena/{k}.jpg")
     def quadro_cena(pid: int, k: int):

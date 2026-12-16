@@ -155,6 +155,13 @@ def test_skill_aprendida_testada_com_capacidade():
     t = aprendizado.testar_skill("barra-animada")
     assert t["status"] == "testada", t
     assert aprendizado.listar_skills()[0]["status"] == "testada"
+    from lampworks.producao import roteiro
+
+    rot = roteiro.Roteiro.model_validate({"titulo": "t", "texto_thumb": "t", "cenas": [
+        {"narracao": "Uma barra.", "visual": "barra", "busca_banco": "", "texto_tela": "", "duracao_s": 3,
+         "arte": {"camadas": [{"tipo": "capacidade", "dados": {"capacidade": "barra_skill", "parametros": {}}}]}}]})
+    assert aprendizado.registrar_usos(rot) == ["barra-animada"]
+    assert aprendizado.listar_skills()[0]["usos"] == 1
     with pytest.raises(ValueError):
         aprendizado.criar_skill({"nome": "sem-cap", "objetivo": "objetivo qualquer", "descricao": "descrição longa",
                                  "capacidades": ["nao_existe"], "instrucoes": "x" * 50})

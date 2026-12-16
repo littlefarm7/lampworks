@@ -345,6 +345,9 @@ def criar_servidor() -> MCPServer:
             return {"erro": f"Formato inválido ({erros}). Veja formato_roteiro em instrucoes_roteiro."}
         try:
             p = producao.criar(molde_id, ideia_id=ideia_id, idioma=idioma, roteiro_pronto=rot, metadados_prontos=meta)
+            from lampworks import aprendizado
+
+            aprendizado.registrar_usos(rot)
         except ValueError as e:
             return {"erro": str(e)}
         ligou = trabalhos.iniciar_tudo()

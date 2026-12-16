@@ -172,6 +172,20 @@ def contar_uso_skill(nome: str) -> None:
                             "natureza": item["natureza"], "tags": item["tags"], "origem": item["origem"]})
 
 
+def registrar_usos(rot) -> list[str]:
+    """Conta uso das skills testadas cujas capacidades aprendidas (plugins) aparecem no roteiro."""
+    usadas = {cam.dados.get("capacidade") for c in rot.cenas if c.arte for cam in c.arte.camadas
+              if cam.tipo == "capacidade"}
+    if not usadas:
+        return []
+    contadas = []
+    for sk in listar_skills():
+        if sk["status"] == "testada" and usadas & set(sk["capacidades"]):
+            contar_uso_skill(sk["nome"])
+            contadas.append(sk["nome"])
+    return contadas
+
+
 def listar_skills() -> list[dict]:
     saida = []
     for i in conhecimento.buscar("", tipo="skill", limite=200):

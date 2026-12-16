@@ -166,5 +166,45 @@ def codec_h264(rapido: bool = False) -> list[str]:
     return ["-c:v", "mpeg4", "-q:v", "2" if rapido else "3", "-pix_fmt", "yuv420p"]
 
 
+@lru_cache(maxsize=1)
+def codificador_gpu() -> list[str] | None:
+    """Codificador H.264 da placa de vídeo, se houver e funcionar (testa com 1 segundo de vídeo).
+
+    LAMPWORKS_GPU=0 desliga. Ordem: NVENC (NVIDIA), AMF (AMD no Windows), VAAPI (AMD/Intel no Linux),
+    VideoToolbox (Mac), QSV (Intel). Sem placa compatível, o app usa a CPU (libx264).
+    """
+    import os
+    import sys
+    import tempfile
+
+    if os.environ.get("LAMPWORKS_GPU", "") == "0":
+        return None
+    cods = codificadores()
+    opcoes = []
+    if "h264_nvenc" in cods:
+        opcoes.append(["-c:v", "h264_nvenc", "-preset", "p5", "-cq", "21", "-pix_fmt", "yuv420p"])
+    if "h264_amf" in cods and sys.platform.startswith("win"):
+        opcoes.append(["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", "20", "-qp_p", "22",
+                       "-pix_fmt", "yuv420p"])
+    if "h264_vaapi" in cods and Path("/dev/dri/renderD128").exists():
+        opcoes.append(["-vaapi_device", "/dev/dri/renderD128", "-vf", "format=nv12,hwupload", "-c:v", "h264_vaapi",
+                       "-qp", "21"])
+    if "h264_videotoolbox" in cods and sys.platform == "darwin":
+        opcoes.append(["-c:v", "h264_videotoolbox", "-q:v", "65", "-pix_fmt", "yuv420p"])
+    if "h264_qsv" in cods:
+        opcoes.append(["-c:v", "h264_qsv", "-global_quality", "21", "-pix_fmt", "nv12"])
+    for args in opcoes:
+        with tempfile.TemporaryDirectory() as d:
+            saida = Path(d) / "t.mp4"
+            try:
+                rodar([_binario("ffmpeg"), "-hide_banner", "-y", "-f", "lavfi", "-i", "testsrc=s=320x240:d=1",
+                       *args, str(saida)], 60)
+            except ErroMidia:
+                continue  # o codificador existe no FFmpeg, mas não há placa/driver para ele
+            if saida.exists() and saida.stat().st_size > 0:
+                return args
+    return None
+
+
 def tem_h264() -> bool:
     return bool({"libx264", "libopenh264"} & codificadores())

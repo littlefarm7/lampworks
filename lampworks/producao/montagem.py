@@ -15,8 +15,18 @@ ENTRADA = 0.1  # a voz começa um pouquinho depois do corte
 EXT_MUSICA = {".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac", ".opus"}
 
 
-def resolucao(formato: str, qualidade: str = "final") -> tuple[int, int]:
+PERFIS = {  # perfil de exportação -> (fps, descrição)
+    "padrao": (30, "1080p, 30 qps, H.264 + AAC"),
+    "cinematico": (24, "1080p, 24 qps, cor tratada, áudio mixado"),
+    "alta": (30, "1440p ou 2160p, 30 qps"),
+}
+
+
+def resolucao(formato: str, qualidade: str = "final", perfil: str = "padrao", alta: int = 1440) -> tuple[int, int]:
     base = (1080, 1920) if formato == "short" else (1920, 1080)
+    if perfil == "alta":
+        lados = {1440: (2560, 1440), 2160: (3840, 2160)}[alta]
+        base = (lados[1], lados[0]) if formato == "short" else lados
     if qualidade == "rapida":
         return base[0] // 2, base[1] // 2
     if qualidade == "teste":
@@ -37,15 +47,51 @@ def linha_do_tempo(duracoes_voz: list[float], td: float) -> tuple[list[float], l
 
 
 def render_cena(imagem: Path, estilo: EstiloPacote, largura: int, altura: int, duracao: float,
-                indice: int, destino: Path) -> Path:
-    cadeia = estilos.cadeia_cena(estilo, largura, altura, duracao, FPS, indice)
-    midia.ffmpeg("-i", str(imagem), "-vf", cadeia, "-frames:v", str(max(1, round(duracao * FPS))),
-                 "-r", str(FPS), *midia.codec_h264(rapido=True), "-an", str(destino), tempo_limite=900)
+                indice: int, destino: Path, fps: int = FPS) -> Path:
+    cadeia = estilos.cadeia_cena(estilo, largura, altura, duracao, fps, indice)
+    midia.ffmpeg("-i", str(imagem), "-vf", cadeia, "-frames:v", str(max(1, round(duracao * fps))),
+                 "-r", str(fps), *midia.codec_h264(rapido=True), "-an", str(destino), tempo_limite=900)
     return destino
 
 
+LOOKS = {
+    "neutro": "",
+    "quente": "colorbalance=rs=.06:gs=.02:bs=-.07,eq=saturation=1.06",
+    "frio": "colorbalance=rs=-.05:gs=.0:bs=.08,eq=saturation=0.95",
+    "preto_e_branco": "hue=s=0,eq=contrast=1.12",
+    "sepia": "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131",
+    "alto_contraste": "eq=contrast=1.22:saturation=1.1",
+    "desbotado": "eq=contrast=0.88:saturation=0.78:brightness=0.03",
+    "noturno": "colorbalance=rs=-.05:bs=.12,eq=brightness=-0.05:saturation=0.8",
+}
+
+
+def cadeia_acabamento(prod, formato: str, largura: int, altura: int) -> str:
+    """Tratamento de cor e acabamento do Molde (look, granulação, vinheta, barras de cinema, marca d'água)."""
+    if prod is None:
+        return ""
+    filtros = [f for f in (LOOKS.get(prod.look, ""),) if f]
+    if prod.perfil == "cinematico" and prod.look == "neutro":
+        filtros.append("eq=contrast=1.06:saturation=0.94,colorbalance=rs=.02:bs=-.02")
+    if prod.vinheta or prod.perfil == "cinematico":
+        filtros.append("vignette=PI/5")
+    if prod.granulacao > 0:
+        filtros.append(f"noise=alls={max(1, int(prod.granulacao * 22))}:allf=t")
+    if prod.barras_cinema and formato == "longo":
+        faixa = int(altura * 0.105)
+        filtros.append(f"drawbox=x=0:y=0:w=iw:h={faixa}:color=black:t=fill,"
+                       f"drawbox=x=0:y=ih-{faixa}:w=iw:h={faixa}:color=black:t=fill")
+    if prod.marca_dagua:
+        fonte = str(fontes.PASTA / "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+        texto = prod.marca_dagua.replace("\\", "").replace("'", "").replace(":", "\\:").replace("%", "")
+        filtros.append(f"drawtext=fontfile='{fonte}':text='{texto}':fontcolor=white@0.55:"
+                       f"fontsize={max(12, altura // 40)}:x=w-tw-{largura // 40}:y={altura // 30}")
+    return ",".join(filtros)
+
+
 def juntar_video(clipes: list[Path], duracoes: list[float], estilo: EstiloPacote, td: float,
-                 legenda_ass: Path | None, destino: Path) -> Path:
+                 legenda_ass: Path | None, destino: Path, fps: int = FPS, acabamento: str = "",
+                 usar_gpu: bool = True) -> Path:
     entradas: list[str] = []
     for c in clipes:
         entradas += ["-i", str(c)]
@@ -57,14 +103,38 @@ def juntar_video(clipes: list[Path], duracoes: list[float], estilo: EstiloPacote
                       f"duration={td}:offset={deslocamento:.3f}{saida}")
         atual = saida
     final = atual
+    if acabamento:
+        partes.append(f"{atual}{acabamento}[acab]")
+        atual = final = "[acab]"
     if legenda_ass is not None:
         pasta_fontes = str(fontes.PASTA).replace("\\", "/").replace(":", "\\:")
         arq = str(legenda_ass).replace("\\", "/").replace(":", "\\:")
         partes.append(f"{atual}ass=filename='{arq}':fontsdir='{pasta_fontes}'[leg]")
         final = "[leg]"
-    partes.append(f"{final}format=yuv420p[v]")
-    midia.ffmpeg(*entradas, "-filter_complex", ";".join(partes), "-map", "[v]", "-r", str(FPS),
-                 *midia.codec_h264(), "-an", str(destino), tempo_limite=7200)
+    gpu = midia.codificador_gpu() if usar_gpu else None
+    codec = midia.codec_h264()
+    pre = []
+    if gpu:  # placa de vídeo: a subida para a GPU (VAAPI) entra no fim do grafo de filtros
+        codec = list(gpu)
+        if "-vf" in codec:
+            i = codec.index("-vf")
+            partes.append(f"{final}format=yuv420p,{codec[i + 1]}[v]")
+            del codec[i:i + 2]
+        else:
+            partes.append(f"{final}format=yuv420p[v]")
+        if "-vaapi_device" in codec:
+            i = codec.index("-vaapi_device")
+            pre = codec[i:i + 2]
+            del codec[i:i + 2]
+    else:
+        partes.append(f"{final}format=yuv420p[v]")
+    try:
+        midia.ffmpeg(*pre, *entradas, "-filter_complex", ";".join(partes), "-map", "[v]", "-r", str(fps),
+                     *codec, "-an", str(destino), tempo_limite=7200)
+    except midia.ErroMidia:
+        if not gpu:
+            raise
+        return juntar_video(clipes, duracoes, estilo, td, legenda_ass, destino, fps, acabamento, usar_gpu=False)
     return destino
 
 
@@ -86,7 +156,9 @@ def escolher_musica(clima: str, semente: str) -> Path | None:
 
 
 def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path | None,
-           eventos_sfx: list[tuple[float, str]], destino: Path) -> Path:
+           eventos_sfx: list[tuple[float, str]], destino: Path,
+           ambiencias: list[tuple[float, float, str]] | None = None,
+           tensao: tuple[Path, str] | None = None) -> Path:
     """Voz + música com ducking (abaixa quando há voz) + efeitos nos eventos da cena. Final em -14 LUFS.
 
     eventos_sfx: [(segundo no vídeo, nome do efeito)]; aceita também só segundos (vira whoosh).
@@ -99,7 +171,10 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
     for k, (v, ini) in enumerate(zip(vozes, inicios)):
         entradas += ["-i", str(v)]
         ms = int((ini + ENTRADA) * 1000)
-        partes.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{k}]")
+        # limpeza leve da narração: corta ronco grave e chiado, comprime um pouco
+        partes.append(f"[{k}:a]aresample=48000,highpass=f=70,afftdn=nf=-28,"
+                      f"acompressor=threshold=0.15:ratio=2.5:attack=8:release=120,"
+                      f"aformat=channel_layouts=stereo,adelay={ms}|{ms}[v{k}]")
     n = len(vozes)
     partes.append("".join(f"[v{k}]" for k in range(n)) + f"amix=inputs={n}:normalize=0:duration=longest,"
                   f"apad=whole_dur={total:.3f},atrim=0:{total:.3f}[voz]")
@@ -116,6 +191,32 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
             idx += 1
         partes.append(f"{atual}{''.join(sfx)}amix=inputs={len(sfx) + 1}:normalize=0:duration=first[comsfx]")
         atual = "[comsfx]"
+    from lampworks.producao import audio as mod_audio
+
+    if ambiencias:
+        amb = []
+        for j, (ini, dur, nome) in enumerate(ambiencias):
+            entradas += ["-i", str(mod_audio.ambiencia(nome, dur))]
+            ms = max(0, int(ini * 1000))
+            partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{dur:.3f},"
+                          f"afade=t=in:d=0.6,afade=t=out:st={max(0.0, dur - 0.8):.3f}:d=0.8,volume=0.32,"
+                          f"adelay={ms}|{ms}[am{j}]")
+            amb.append(f"[am{j}]")
+            idx += 1
+        partes.append(f"{atual}{''.join(amb)}amix=inputs={len(amb) + 1}:normalize=0:duration=first[comamb]")
+        atual = "[comamb]"
+    if musica is not None and tensao is not None:  # trilha base + camada de tensão que segue o arco das cenas
+        entradas += ["-stream_loop", "-1", "-i", str(musica), "-stream_loop", "-1", "-i", str(tensao[0])]
+        partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f}[base]")
+        partes.append(f"[{idx + 1}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},"
+                      f"volume='{tensao[1]}':eval=frame[ten]")
+        partes.append("[base][ten]amix=inputs=2:normalize=0[musmix]")
+        partes.append(f"[musmix]volume=0.22,afade=t=in:d=1,afade=t=out:st={max(0.0, total - 2):.3f}:d=2[mus]")
+        partes.append(f"{atual}asplit[principal][chave]")
+        partes.append("[mus][chave]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[abaixada]")
+        partes.append("[principal][abaixada]amix=inputs=2:normalize=0:duration=first[commusica]")
+        atual = "[commusica]"
+        musica = None
     if musica is not None:
         entradas += ["-stream_loop", "-1", "-i", str(musica)]
         partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{total:.3f},"
@@ -124,7 +225,7 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
         partes.append("[mus][chave]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[abaixada]")
         partes.append("[principal][abaixada]amix=inputs=2:normalize=0:duration=first[commusica]")
         atual = "[commusica]"
-    partes.append(f"{atual}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
+    partes.append(f"{atual}loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.89,aresample=48000,"
                   f"afade=t=out:st={max(0.0, total - 0.4):.3f}:d=0.4[a]")
     midia.ffmpeg(*entradas, "-filter_complex", ";".join(partes), "-map", "[a]",
                  "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", str(destino), tempo_limite=3600)

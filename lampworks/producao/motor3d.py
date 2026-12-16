@@ -61,6 +61,19 @@ def _num(nome: str, padrao: float) -> float:
         return padrao
 
 
+def _limpar_ruido(pasta: Path, fps: int) -> None:
+    from lampworks import midia
+
+    tmp = pasta / "limpo"
+    tmp.mkdir(exist_ok=True)
+    midia.ffmpeg("-framerate", str(fps), "-i", str(pasta / "q_%04d.png"),
+                 "-vf", "median=radius=1,atadenoise=0a=0.08:0b=0.12:1a=0.08:1b=0.12:s=5,hqdn3d=5:4:6:5", str(tmp / "q_%04d.png"),
+                 tempo_limite=1800)
+    for f in sorted(tmp.glob("q_*.png")):
+        f.replace(pasta / f.name)
+    tmp.rmdir()
+
+
 def renderizar(cena_3d, largura: int, altura: int, duracao: float, pasta: Path) -> Resultado3D:
     """Renderiza a cena em PNGs. Resolução reduzida (LAMPWORKS_3D_ESCALA) para caber em CPU comum."""
     exe = blender()
@@ -93,7 +106,12 @@ def renderizar(cena_3d, largura: int, altura: int, duracao: float, pasta: Path) 
     if proc.returncode != 0 or "LAMPWORKS_3D_OK" not in proc.stdout or len(feitos) < quadros:
         fim = (proc.stderr or proc.stdout)[-600:]
         raise ErroMotor3D(f"O Blender não terminou a cena ({len(feitos)}/{quadros} quadros): {fim}")
+    denoise_blender = "LAMPWORKS_3D_DENOISE 1" in proc.stdout
+    if not denoise_blender:
+        _limpar_ruido(pasta, fps)  # Blender sem OpenImageDenoise: tira o granulado do Cycles com o FFmpeg
     (pasta / "render_3d.json").write_text(json.dumps({"blender": exe, "quadros": len(feitos), "fps": fps,
-                                                      "amostras": amostras, "resolucao": [lw, lh]}),
+                                                      "amostras": amostras, "resolucao": [lw, lh],
+                                                      "limpeza_ruido": "OpenImageDenoise (Blender)" if denoise_blender
+                                                      else "FFmpeg (hqdn3d + atadenoise)"}),
                                           encoding="utf-8")
     return Resultado3D(feitos, round(time.monotonic() - inicio, 2), exe, lw, lh, fps, amostras)

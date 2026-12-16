@@ -16,7 +16,7 @@ import httpx
 from PIL import Image
 from sqlmodel import col, select
 
-from lampworks import estilos, moldes
+from lampworks import estilos, midia, moldes
 from lampworks.config import ler_chave, pasta_dados
 from lampworks.db import CustoIA, Ideia, Producao, agora, sessao
 from lampworks.producao import (checagem, diretor, legendas, montagem, motor2d, motor3d, relatorio,
@@ -197,9 +197,11 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     relatorio.nova_rodada(pasta)
     m = _molde_do_video(p)
     estilo = estilos.obter(m.estilo_edicao) or estilos.obter("dinamico")
-    largura, altura = montagem.resolucao(m.formato, qualidade)
-    relatorio.geral(pasta, qualidade=qualidade, resolucao=[largura, altura], fps=montagem.FPS,
-                    estilo_edicao=estilo.slug, formato=m.formato)
+    perfil = m.producao.perfil
+    largura, altura = montagem.resolucao(m.formato, qualidade, perfil, m.producao.resolucao_alta)
+    fps = montagem.PERFIS[perfil][0]
+    relatorio.geral(pasta, qualidade=qualidade, resolucao=[largura, altura], fps=fps, perfil=perfil,
+                    perfil_descricao=montagem.PERFIS[perfil][1], estilo_edicao=estilo.slug, formato=m.formato)
 
     # 1. Roteiro (escrito pelo agente; o demo usa o roteiro de exemplo)
     bruto = pasta / "roteiro_bruto.json"
@@ -382,7 +384,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
             with ProcessPoolExecutor(max_workers=min(paralelas, len(com_arte)), mp_context=ctx) as pool:
                 futuros = {k: pool.submit(motor2d.renderizar_em_processo, rot.cenas[k].arte.model_dump_json(),
                                           largura, altura, durs[k], str(pasta_c / f"cena_{k:02d}.mp4"),
-                                          [str(q) for q in quadros_3d[k]] if k in quadros_3d else None)
+                                          [str(q) for q in quadros_3d[k]] if k in quadros_3d else None, fps)
                            for k in com_arte}
                 for k, fut in futuros.items():
                     r2 = fut.result()
@@ -393,7 +395,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
         def fazer_cena(k: int) -> None:
             clipe = pasta_c / f"cena_{k:02d}.mp4"
             parcial = clipe.with_suffix(".tmp.mp4")
-            montagem.render_cena(imagens[k], estilo, largura, altura, durs[k], k, parcial)
+            montagem.render_cena(imagens[k], estilo, largura, altura, durs[k], k, parcial, fps)
             parcial.rename(clipe)
             relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
                            clipe=str(clipe), duracao_s=round(durs[k], 2), estado="renderizada")
@@ -412,8 +414,12 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     with relatorio.Etapa(pasta, "Render", "FFmpeg (H.264, -14 LUFS)", reaproveitada=video.exists()) as et:
         if not video.exists():
             _etapa(pid, 7)
+            acabamento = montagem.cadeia_acabamento(m.producao, m.formato, largura, altura)
             mudo = montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
-                                         pasta / "video_mudo.mp4")
+                                         pasta / "video_mudo.mp4", fps, acabamento)
+            gpu = midia.codificador_gpu()
+            relatorio.geral(pasta, acabamento=acabamento or "nenhum",
+                            codificador=("GPU: " + gpu[gpu.index("-c:v") + 1]) if gpu else "CPU (libx264)")
             eventos: list[tuple[float, str]] = [(t, "whoosh") for t in inicios[1:]] if estilo.efeitos_sonoros else []
             for k, c in enumerate(rot.cenas):
                 if c.arte:
@@ -426,14 +432,28 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 from lampworks.producao import audio
 
                 musica, desc_musica = audio.trilha_original(m.clima_musica or m.nicho, total, p.tema)
+            from lampworks.producao import audio as mod_audio
+
+            ambs = [(inicios[k], durs[k], c.arte.ambiente) for k, c in enumerate(rot.cenas)
+                    if c.arte and c.arte.ambiente in mod_audio.AMBIENCIAS]
+            tensao = None
+            if musica is not None and any(c.arte for c in rot.cenas):
+                # arco de tensão: cada cena marca o nível (0 calma, 1 clímax) e a camada de tensão segue
+                pontos = [(inicios[k] + durs[k] / 2, (c.arte.intensidade if c.arte else 0.5) ** 1.5 * 1.2)
+                          for k, c in enumerate(rot.cenas)]
+                tensao = (mod_audio.camada_tensao(m.clima_musica or m.nicho, total), mod_audio.envelope(pontos))
             audio_arq = montagem.trilha([f.arquivo for f in falas], inicios, total, musica, eventos,
-                                        pasta / "audio.m4a")
+                                        pasta / "audio.m4a", ambiencias=ambs, tensao=tensao)
             parcial = pasta / "video.tmp.mp4"
             montagem.juntar_audio_video(mudo, audio_arq, parcial)
             parcial.rename(video)
             _gravar(pasta / "trilha.json", {"musica": desc_musica or None,
+                                            "arco_de_tensao": bool(tensao),
+                                            "ambiencias": [{"inicio_s": round(a, 2), "duracao_s": round(b, 2), "nome": c}
+                                                           for a, b, c in ambs],
                                             "efeitos": [{"em_s": round(t, 2), "efeito": e} for t, e in eventos]})
-            et.detalhe = f"trilha: {desc_musica or 'sem música'}; {len(eventos)} efeitos sonoros"
+            et.detalhe = (f"trilha: {desc_musica or 'sem música'}{' com arco de tensão' if tensao else ''}; "
+                          f"{len(eventos)} efeitos; {len(ambs)} ambiências; voz limpa (afftdn) e limitador")
 
     # 9. Thumbnail
     with relatorio.Etapa(pasta, "Thumbnail", "Pillow", reaproveitada=(pasta / "thumb_2.jpg").exists()):
@@ -464,9 +484,10 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     with relatorio.Etapa(pasta, "Checagem", "Quality Control Engine") as et:
         _etapa(pid, 10)
         resultado = checagem.checar(video, m.duracao_alvo_s, m.formato, info_leg["cabe_na_tela"],
-                                    largura=largura, altura=altura, fps=montagem.FPS,
+                                    largura=largura, altura=altura, fps=fps,
                                     cenas=[{"indice": k, "fonte": creditos.get(str(k), {}).get("fonte", "?"),
-                                            "quadro": str(imagens[k])} for k in range(n)])
+                                            "quadro": str(imagens[k])} for k in range(n)],
+                                    clipes=clipes, duracoes=durs)
         _gravar(pasta / "checagem.json", resultado)
         for c in resultado.get("cenas", []):
             relatorio.cena(pasta, c["indice"], qc=c)

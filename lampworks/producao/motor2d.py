@@ -328,10 +328,10 @@ def renderizar(arte, largura: int, altura: int, duracao: float, destino: Path,
 
 
 def renderizar_em_processo(arte_json: str, largura: int, altura: int, duracao: float, destino: str,
-                           fundo_quadros: list[str] | None = None) -> dict:
+                           fundo_quadros: list[str] | None = None, fps: int = FPS) -> dict:
     """Mesma coisa que renderizar(), mas recebendo dados simples: roda em outro processo (usa todos os núcleos)."""
     from lampworks.producao.roteiro import Arte
 
     r = renderizar(Arte.model_validate_json(arte_json), largura, altura, duracao, Path(destino),
-                   [Path(q) for q in fundo_quadros] if fundo_quadros else None)
+                   [Path(q) for q in fundo_quadros] if fundo_quadros else None, fps=fps)
     return {"quadros": r.quadros, "segundos": r.segundos, "camera": r.camera, "camadas": r.camadas}

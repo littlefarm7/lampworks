@@ -64,8 +64,15 @@ class Camada(BaseModel):
         return v
 
 
+class Quadro3D(BaseModel):
+    em_s: float = Field(ge=0, le=600)
+    posicao: list[float] | None = Field(None, min_length=3, max_length=3)
+    rotacao: list[float] | None = Field(None, min_length=3, max_length=3)
+    escala: list[float] | None = Field(None, min_length=3, max_length=3)
+
+
 class Objeto3D(BaseModel):
-    tipo: Literal["cubo", "esfera", "cilindro", "cone", "toro", "plano", "engrenagem", "texto"]
+    tipo: Literal["cubo", "esfera", "cilindro", "cone", "toro", "plano", "engrenagem", "texto", "boneco", "modelo"]
     nome: str = Field("", max_length=60)
     posicao: list[float] = Field(default_factory=lambda: [0, 0, 0], min_length=3, max_length=3)
     rotacao: list[float] = Field(default_factory=lambda: [0, 0, 0], min_length=3, max_length=3, description="graus")
@@ -73,25 +80,74 @@ class Objeto3D(BaseModel):
     cor: str = Field("#BBBBBB", pattern=r"^#[0-9A-Fa-f]{6}$")
     metal: float = Field(0.0, ge=0, le=1)
     rugosidade: float = Field(0.5, ge=0, le=1)
+    emissao: float = Field(0.0, ge=0, le=100, description="brilho próprio (lâmpadas, metal em brasa)")
+    vidro: bool = False
     texto: str = Field("", max_length=60)
     dentes: int = Field(16, ge=6, le=60, description="só engrenagem")
+    arquivo: str = Field("", description="só modelo: caminho de um .glb, .gltf, .obj, .fbx ou .stl no computador")
+    cor_pele: str = Field("#D9A77E", pattern=r"^#[0-9A-Fa-f]{6}$", description="só boneco")
     girar_eixo: Literal["", "x", "y", "z"] = ""
     girar_voltas: float = Field(0.0, ge=-20, le=20, description="voltas durante a cena")
     mover_ate: list[float] | None = Field(None, min_length=3, max_length=3, description="posição no fim da cena")
+    quadros: list[Quadro3D] = Field(default_factory=list, max_length=30, description="quadros-chave livres")
+
+    @model_validator(mode="after")
+    def _modelo(self):
+        if self.tipo == "modelo":
+            from pathlib import Path
+
+            caminho = Path(self.arquivo).expanduser()
+            if caminho.suffix.lower() not in (".glb", ".gltf", ".obj", ".fbx", ".stl") or not caminho.is_file():
+                raise ValueError(f"modelo 3D não encontrado ou formato não aceito: {self.arquivo}")
+            self.arquivo = str(caminho)
+        return self
+
+
+class Luz3D(BaseModel):
+    tipo: Literal["ponto", "area", "spot"] = "ponto"
+    posicao: list[float] = Field(min_length=3, max_length=3)
+    energia: float = Field(500, gt=0, le=100000)
+    cor: str = Field("#FFFFFF", pattern=r"^#[0-9A-Fa-f]{6}$")
+    mirar: list[float] | None = Field(None, min_length=3, max_length=3)
+
+
+class Particulas3D(BaseModel):
+    tipo: Literal["faiscas", "brasas", "poeira", "fumaca"]
+    origem: list[float] = Field(default_factory=lambda: [0, 0, 1], min_length=3, max_length=3)
+    raio: float = Field(1.0, gt=0, le=20)
+    quantidade: int = Field(300, ge=1, le=5000)
 
 
 class Cena3D(BaseModel):
     """Cena 3D declarativa: o LampWorks monta no Blender por script e renderiza."""
-    objetos: list[Objeto3D] = Field(min_length=1, max_length=40)
+    objetos: list[Objeto3D] = Field(default_factory=list, max_length=60)
+    ambiente: Literal["", "fabrica", "laboratorio", "cidade", "deserto", "estudio"] = ""
     fundo: str = Field("#101010", pattern=r"^#[0-9A-Fa-f]{6}$")
     chao: bool = True
     cor_chao: str = Field("#202020", pattern=r"^#[0-9A-Fa-f]{6}$")
+    nevoa: float = Field(0.0, ge=0, le=1, description="névoa volumétrica (deixa o render mais lento)")
+    cor_nevoa: str = Field("#B8B0A0", pattern=r"^#[0-9A-Fa-f]{6}$")
+    particulas: list[Particulas3D] = Field(default_factory=list, max_length=4)
+    luzes: list[Luz3D] = Field(default_factory=list, max_length=8)
     camera_posicao: list[float] = Field(default_factory=lambda: [6, -6, 4], min_length=3, max_length=3)
     camera_alvo: list[float] = Field(default_factory=lambda: [0, 0, 0.5], min_length=3, max_length=3)
+    camera_ate: list[float] | None = Field(None, min_length=3, max_length=3, description="travelling: posição final")
+    camera_alvo_ate: list[float] | None = Field(None, min_length=3, max_length=3)
     camera_orbita_graus: float = Field(0.0, ge=-360, le=360, description="giro da câmera em volta do alvo")
     lente_mm: float = Field(40, ge=12, le=200)
+    desfoque_fundo: bool = False
+    abertura: float = Field(2.0, ge=0.5, le=22, description="f-stop do desfoque (menor = mais desfoque)")
     luz_energia: float = Field(4.0, ge=0.1, le=50)
     luz_angulo: list[float] = Field(default_factory=lambda: [50, 10, 30], min_length=3, max_length=3)
+    cor_luz: str = Field("#FFFFFF", pattern=r"^#[0-9A-Fa-f]{6}$")
+    luz_preenchimento: float = Field(1.0, ge=0, le=5)
+    filmico: bool = True
+
+    @model_validator(mode="after")
+    def _tem_algo(self):
+        if not self.objetos and not self.ambiente:
+            raise ValueError("a cena 3D precisa de objetos ou de um ambiente")
+        return self
 
 
 class SomCena(BaseModel):
@@ -125,7 +181,8 @@ class Arte(BaseModel):
     sons: list[SomCena] = Field(default_factory=list, max_length=12)
     planos: list[Plano] = Field(default_factory=list, max_length=8,
                                 description="vários planos na mesma cena (geral, médio, close...) com corte seco")
-    ambiente: str = Field("", description="ambiência sonora contínua da cena (veja audio.AMBIENCIAS)")
+    ambiente: Literal["", "vento", "chuva", "fabrica", "noite", "oceano", "cidade", "fogo", "caverna"] = Field(
+        "", description="ambiência sonora contínua da cena")
     intensidade: float = Field(0.5, ge=0, le=1, description="tensão da cena: guia a trilha (0 calma, 1 clímax)")
 
     @model_validator(mode="after")

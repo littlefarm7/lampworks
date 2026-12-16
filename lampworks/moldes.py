@@ -87,6 +87,22 @@ class CanalIrmao(BaseModel):
     voz: str = ""
 
 
+class Producao(BaseModel):
+    """Como os vídeos do canal são acabados: perfil de exportação, cor e ritmo. Vale para todos os motores."""
+    perfil: Literal["padrao", "cinematico", "alta"] = "padrao"
+    resolucao_alta: Literal[1440, 2160] = 1440
+    look: Literal["neutro", "quente", "frio", "preto_e_branco", "sepia", "alto_contraste", "desbotado", "noturno"] = "neutro"
+    granulacao: float = Field(0.0, ge=0, le=1)
+    vinheta: bool = False
+    barras_cinema: bool = False
+    marca_dagua: str = Field("", max_length=40, description="texto discreto no canto (ex.: nome do canal)")
+    ritmo_cena_s: float = Field(0.0, ge=0, le=60, description="duração média desejada da cena (0 = livre)")
+    linguagem_visual: str = Field("", max_length=1500, description="direção de arte em texto: traço, cores, "
+                                                                     "luz, câmera, tipografia; o agente segue isso")
+    motores_preferidos: list[str] = Field(default_factory=list, description="ex.: ['personagem', 'grafico_barras', '3d']")
+    estrutura_id: int | None = Field(None, description="estrutura narrativa aprendida que o roteiro segue")
+
+
 class MoldeDados(BaseModel):
     nome_canal: str = Field(min_length=1, max_length=80)
     nicho: str = Field("", max_length=120)
@@ -109,6 +125,7 @@ class MoldeDados(BaseModel):
     feito_para_criancas: bool = False
     categoria_youtube: int = 27  # Educação
     canais_irmaos: list[CanalIrmao] = Field(default_factory=list)
+    producao: Producao = Producao()
 
     @field_validator("paleta")
     @classmethod

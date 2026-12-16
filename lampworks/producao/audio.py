@@ -107,3 +107,73 @@ def trilha_original(clima_texto: str, duracao: float, semente: str = "") -> tupl
                             "afade=t=in:d=1.5,aformat=channel_layouts=stereo,volume=0.8",
                      "-c:a", "aac", "-b:a", "160k", str(destino), tempo_limite=600)
     return destino, f"trilha original sintetizada ({CLIMAS[clima][3]})"
+
+
+# ---------------------------------------------------------------- ambiências (fundo sonoro contínuo da cena)
+
+AMBIENCIAS = {
+    "vento": "anoisesrc=c=brown:r=48000:a=0.5,lowpass=f=500,tremolo=f=0.15:d=0.6,volume=1.4",
+    "chuva": "anoisesrc=c=white:r=48000:a=0.35,highpass=f=1200,lowpass=f=7000,tremolo=f=11:d=0.15",
+    "fabrica": "anoisesrc=c=brown:r=48000:a=0.5,lowpass=f=220,volume=1.6[a];"
+               "aevalsrc='0.25*sin(2*PI*55*t)*(0.5+0.5*sin(2*PI*1.6*t))+0.12*sin(2*PI*1200*t)*exp(-mod(t,0.62)*40)':s=48000[b];"
+               "[a][b]amix=inputs=2:normalize=0",
+    "noite": "aevalsrc='0.05*sin(2*PI*4200*t)*(0.5+0.5*sin(2*PI*14*t))*gt(sin(2*PI*0.7*t),0.3)':s=48000,"
+             "highpass=f=2500[a];anoisesrc=c=pink:r=48000:a=0.06,lowpass=f=900[b];[a][b]amix=inputs=2:normalize=0",
+    "oceano": "anoisesrc=c=pink:r=48000:a=0.5,lowpass=f=1400,tremolo=f=0.12:d=0.85",
+    "cidade": "anoisesrc=c=brown:r=48000:a=0.45,lowpass=f=700,volume=1.2[a];"
+              "aevalsrc='0.04*sin(2*PI*420*t)*gt(sin(2*PI*0.09*t),0.97)':s=48000[b];[a][b]amix=inputs=2:normalize=0",
+    "fogo": "anoisesrc=c=pink:r=48000:a=0.3,bandpass=f=600:w=500,tremolo=f=7:d=0.5",
+    "caverna": "anoisesrc=c=brown:r=48000:a=0.25,lowpass=f=300,aecho=0.8:0.7:400|900:0.4|0.25",
+}
+
+
+def ambiencia(nome: str, duracao: float) -> Path:
+    if nome not in AMBIENCIAS:
+        raise ValueError(f"Ambiência desconhecida: {nome} (use {', '.join(AMBIENCIAS)})")
+    dur = max(2.0, round(duracao + 0.5, 1))
+    destino = pasta_dados() / "cache" / "ambiencias" / f"{nome}-{dur}.wav"
+    if not destino.exists():
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        grafo = AMBIENCIAS[nome]
+        if ";" in grafo:  # grafo com duas fontes
+            primeiro, resto = grafo.split("[a];", 1)
+            grafo = f"{primeiro},atrim=0:{dur}[a];" + resto.replace("[b];", f",atrim=0:{dur}[b];")
+            midia.ffmpeg("-filter_complex", f"{grafo},atrim=0:{dur},aformat=channel_layouts=stereo[s]", "-map", "[s]",
+                         "-ar", "48000", str(destino), tempo_limite=300)
+        else:
+            midia.ffmpeg("-f", "lavfi", "-i", f"{grafo},atrim=0:{dur}", "-af", "aformat=channel_layouts=stereo",
+                         "-ar", "48000", str(destino), tempo_limite=300)
+    return destino
+
+
+# ---------------------------------------------------------------- trilha com arco de tensão
+
+def camada_tensao(clima_texto: str, duracao: float) -> Path:
+    """Percussão e graves que entram quando a cena fica tensa (o volume é controlado pelo arco)."""
+    clima = clima_de(clima_texto)
+    _, _, bpm, _ = CLIMAS[clima]
+    batida = 60 / bpm
+    dur = max(4.0, round(duracao + 1, 1))
+    destino = pasta_dados() / "cache" / "trilhas" / f"tensao-{clima}-{dur}.m4a"
+    if not destino.exists():
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        expr = (f"0.55*sin(2*PI*(48+60*exp(-mod(t,{batida:.4f})*22))*t)*exp(-mod(t,{batida:.4f})*7)"
+                f"+0.18*sin(2*PI*{CLIMAS[clima][0][0]:.2f}*t)*(0.6+0.4*sin(2*PI*t/{batida * 2:.4f}))"
+                f"+0.08*sin(2*PI*{CLIMAS[clima][0][0] * 4:.2f}*t)*exp(-mod(t+{batida / 2:.4f},{batida:.4f})*18)")
+        midia.ffmpeg("-f", "lavfi", "-i", f"aevalsrc='{expr}':s=48000:d={dur}",
+                     "-af", "lowpass=f=2500,aformat=channel_layouts=stereo,volume=0.9",
+                     "-c:a", "aac", "-b:a", "160k", str(destino), tempo_limite=600)
+    return destino
+
+
+def envelope(pontos: list[tuple[float, float]]) -> str:
+    """Expressão de volume do FFmpeg que liga os pontos (tempo, nível) por retas."""
+    pontos = sorted(pontos)
+    if not pontos:
+        return "0"
+    expr = f"{pontos[-1][1]:.3f}"
+    for (t0, v0), (t1, v1) in reversed(list(zip(pontos, pontos[1:]))):
+        if t1 - t0 < 1e-3:
+            continue
+        expr = f"if(lt(t,{t1:.3f}),{v0:.3f}+({v1 - v0:.3f})*(t-{t0:.3f})/{t1 - t0:.3f},{expr})"
+    return f"if(lt(t,{pontos[0][0]:.3f}),{pontos[0][1]:.3f},{expr})"

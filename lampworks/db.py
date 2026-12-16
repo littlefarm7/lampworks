@@ -252,6 +252,131 @@ class EstruturaNarrativa(SQLModel, table=True):
     criada_em: datetime = Field(default_factory=agora)
 
 
+class Estudo(SQLModel, table=True):
+    """Estudo de uma referência (4.0): decomposição, áudio, timeline, metodologia e o que nasceu dele."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    titulo: str = ""
+    arquivo: str  # vídeo estudado (cópia local)
+    origem: str = ""  # URL ou descrição de onde veio (o agente informa)
+    nicho: str = Field(default="", index=True)
+    pasta: str = ""
+    status: str = "na_fila"  # na_fila, estudando, pronto, erro
+    etapa: str = ""
+    erro: str = ""
+    timeline: str = "[]"  # JSON: segmentos confirmados pelo agente
+    metodologia: str = "{}"  # JSON: técnicas → como executar no LampWorks
+    capacidades: str = "[]"  # JSON: slugs de capacidades criadas/usadas por causa deste estudo
+    recursos: str = "[]"  # JSON: ids de recursos adquiridos
+    skills: str = "[]"  # JSON: nomes das skills criadas
+    molde_id: Optional[int] = None
+    producao_id: Optional[int] = None
+    comparacao: str = "{}"  # JSON: referência x resultado
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Capacidade(SQLModel, table=True):
+    """O que o LampWorks sabe fazer. Nativa (motor do app) ou plugin (código aprendido, aprovado pela pessoa)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    slug: str = Field(index=True, unique=True)
+    titulo: str
+    categoria: str = ""  # animação 2D, 3D, motion graphics, áudio, edição, experimental...
+    descricao: str = ""
+    tipo: str = "plugin"  # nativa | plugin
+    status: str = "pesquisando"  # pesquisando, experimental, validada, reprovada
+    parametros: str = "{}"  # JSON: exemplo/esquema dos parâmetros
+    dependencias: str = "[]"
+    limitacoes: str = ""
+    fontes: str = "[]"  # JSON: [{url, titulo, consultado_em}]
+    testes: str = "[]"  # JSON: [{quando, ok, detalhe, arquivo}]
+    demo: str = ""
+    versao: int = 1
+    codigo_hash: str = ""
+    aprovada_hash: str = ""  # hash do código que a pessoa aprovou; código mudou = precisa aprovar de novo
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Recurso(SQLModel, table=True):
+    """Asset ou ferramenta adquirida, com origem e licença registradas."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tipo: str = "asset"  # asset (imagem, modelo 3D, textura, fonte, som, música) | ferramenta (pacote)
+    nome: str
+    arquivo: str = ""
+    url_origem: str = ""
+    pagina_origem: str = ""
+    autor: str = ""
+    licenca: str = ""
+    atribuicao: str = ""
+    restricoes: str = ""
+    sha256: str = ""
+    versao: str = ""
+    status: str = "ok"  # ok, pendente_aprovacao, recusado
+    criado_em: datetime = Field(default_factory=agora)
+
+
+class Conhecimento(SQLModel, table=True):
+    """Conhecimento persistente: referências, técnicas, metodologias, fatos, lições, ferramentas."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    tipo: str = Field(index=True)
+    titulo: str
+    conteudo: str = ""
+    dados: str = "{}"
+    fontes: str = "[]"  # JSON: [{url, titulo, consultado_em, confiabilidade}]
+    natureza: str = "fato"  # fato, hipotese, medido
+    nicho: str = Field(default="", index=True)
+    estilo: str = ""
+    tags: str = ""
+    chave: str = Field(default="", index=True)  # para não duplicar (tipo + título normalizado)
+    versao: int = 1
+    origem: str = ""  # quem registrou (agente, estudo #, pessoa)
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class ConhecimentoVersao(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    conhecimento_id: int = Field(index=True)
+    versao: int
+    conteudo: str
+    dados: str = "{}"
+    fontes: str = "[]"
+    criada_em: datetime = Field(default_factory=agora)
+
+
+class Tendencia(SQLModel, table=True):
+    """Tendência acompanhada no tempo, com evidências em cada observação."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nome: str
+    chave: str = Field(index=True)
+    descricao: str = ""
+    nicho: str = ""
+    status: str = "observada"  # observada, em_teste, validada, descartada
+    observacoes: str = "[]"  # JSON: [{data, evidencias: [url], nota, metricas}]
+    capacidade: str = ""
+    molde_id: Optional[int] = None
+    demo: str = ""
+    primeira_vez: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class PropostaMolde(SQLModel, table=True):
+    """Mudança sugerida num Molde aprovado. Só vale depois que a pessoa aprova (nada muda em silêncio)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    molde_id: int = Field(index=True)
+    campos: str  # JSON
+    motivo: str = ""
+    evidencias: str = "[]"
+    status: str = "pendente"  # pendente, aprovada, recusada
+    criada_em: datetime = Field(default_factory=agora)
+
+
 def como_utc(dt: datetime) -> datetime:
     """O SQLite devolve datas sem fuso; todas são gravadas em UTC."""
     return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt

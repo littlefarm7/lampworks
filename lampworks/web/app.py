@@ -452,10 +452,13 @@ def create_app() -> FastAPI:
     def estudio(request: Request, pid: int, ok: str = ""):
         p = _producao_ou_404(pid)
         insp = producao.inspecionar(pid)
-        total = sum(c.get("duracao_s") or 0 for c in insp["cenas"]) or 1
+        soma = sum(c.get("duracao_s") or 0 for c in insp["cenas"]) or 1
+        # as transições sobrepõem as cenas: a linha do tempo segue a duração real do vídeo final
+        total = p.duracao_s or soma
+        escala = total / soma
         inicio, faixa = 0.0, []
         for c in insp["cenas"]:
-            d = c.get("duracao_s") or 0
+            d = (c.get("duracao_s") or 0) * escala
             faixa.append({"cena": c["cena"], "ini_pct": 100 * inicio / total, "larg_pct": 100 * d / total})
             inicio += d
         molde = moldes.obter(p.molde_id) if p.molde_id else None

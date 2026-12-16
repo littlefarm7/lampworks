@@ -3,7 +3,7 @@
 {% block conteudo %}
 <header class="topo">
   <div><h1>{{ p.titulo or p.tema }}</h1>
-    <p class="sub">{{ insp.estado }}{% if insp.etapa %} · {{ insp.etapa }}{% endif %}{% if insp.perfil %} · perfil {{ insp.perfil }}{% endif %}{% if insp.resolucao %}, {{ insp.resolucao[0] }}×{{ insp.resolucao[1] }} a {{ insp.fps }} qps{% endif %}</p></div>
+    <p class="sub">{{ insp.estado }}{% if insp.etapa %} · {{ insp.etapa }}{% endif %}{% if insp.perfil %} · perfil {{ {"padrao": "padrão", "cinematico": "cinematográfico", "alta": "alta resolução"}.get(insp.perfil, insp.perfil) }}{% endif %}{% if insp.resolucao %}, {{ insp.resolucao[0] }}×{{ insp.resolucao[1] }} a {{ insp.fps }} qps{% endif %}</p></div>
   <div class="linha-botoes"><a class="botao" href="/producao/{{ p.id }}">Vídeo final</a></div>
 </header>
 {% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}

@@ -463,7 +463,15 @@ def create_app() -> FastAPI:
                       skills=aprendizado.listar_skills(), moldes_pendentes=pendentes,
                       propostas=aprendizado.propostas(), tendencias=conhecimento.relatorio_tendencias()["tendencias"],
                       recursos=aprendizado.listar_recursos()[:30], q=q,
-                      achados=conhecimento.buscar(q, limite=30), ok=ok, erro=erro)
+                      achados=conhecimento.buscar(q, limite=30), ok=ok, erro=erro, hf=_hf_status())
+
+    def _hf_status() -> dict:
+        from lampworks import hyperframes
+
+        st = hyperframes.status()
+        pasta = hyperframes.pasta_projetos()
+        st["projetos"] = sorted(p.name for p in pasta.iterdir() if (p / "index.html").exists()) if pasta.exists() else []
+        return st
 
     @app.post("/lab/estudo")
     async def lab_novo_estudo(arquivo: UploadFile = File(...), titulo: str = Form(""), origem: str = Form(""),

@@ -1056,6 +1056,93 @@ def criar_servidor() -> MCPServer:
         except ValueError as e:
             return _erro(e)
 
+    # ================= HyperFrames 100% local (sem login) =================
+
+    def _hf(fn):
+        from lampworks import hyperframes
+
+        try:
+            return fn(hyperframes)
+        except hyperframes.ErroHyperFrames as e:
+            return {"erro": str(e)}
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="HyperFrames LOCAL (HTML → MP4, sem conta da HeyGen): o que está instalado (Node, HyperFrames, "
+                          "GSAP local, Chrome, FFmpeg), o que falta e os comandos bloqueados (login, nuvem, telemetria).",
+              annotations=LEITURA)
+    def hyperframes_status() -> dict:
+        return _hf(lambda h: h.status())
+
+    @srv.tool(description="Guia para escrever composições HyperFrames no modo local: contrato do HTML, regras sem internet "
+                          "e o fluxo. Leia antes de escrever o primeiro projeto.", annotations=LEITURA)
+    def hyperframes_guia() -> dict:
+        return _hf(lambda h: h.GUIA)
+
+    @srv.tool(description="Instala o HyperFrames e o GSAP (versões fixas, do npm, sem conta) numa pasta do LampWorks. "
+                          "Baixa da internet e muda o computador: sem confirmado=true devolve o pedido para a pessoa aprovar.",
+              annotations=ESCRITA)
+    async def hyperframes_instalar(confirmado: bool = False) -> dict:
+        from lampworks import hyperframes
+
+        if not confirmado:
+            return _confirmar("instalar HyperFrames local", pacotes=[f"hyperframes@{hyperframes.VERSAO_HYPERFRAMES} (Apache-2.0)",
+                                                                       f"gsap@{hyperframes.VERSAO_GSAP} (licença gratuita da GSAP)"],
+                              origem="registro do npm", conta="nenhuma", pasta=str(hyperframes.pasta_ferramenta()))
+        return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.instalar()))
+
+    @srv.tool(description="Cria um projeto HyperFrames local (pasta com GSAP e fontes locais). nome: letras minúsculas, "
+                          "números e hífen. largura/altura: 1920x1080 (horizontal) ou 1080x1920 (vertical).", annotations=ESCRITA)
+    def hyperframes_criar_projeto(projeto: str, largura: int = 1920, altura: int = 1080) -> dict:
+        return _hf(lambda h: h.criar_projeto(projeto, largura, altura))
+
+    @srv.tool(description="Escreve um arquivo do projeto: index.html, compositions/<cena>.html ou assets/<arquivo> (texto). "
+                          "O LampWorks troca o GSAP de CDN pelo local e recusa qualquer coisa que buscaria a internet.",
+              annotations=ESCRITA)
+    def hyperframes_escrever_arquivo(projeto: str, caminho: str, conteudo: str) -> dict:
+        return _hf(lambda h: h.escrever_arquivo(projeto, caminho, conteudo))
+
+    @srv.tool(description="Copia um arquivo local (imagem, vídeo, áudio, fonte) para assets/ do projeto.", annotations=ESCRITA)
+    def hyperframes_copiar_midia(projeto: str, origem: str, nome: str) -> dict:
+        return _hf(lambda h: h.copiar_midia(projeto, origem, nome))
+
+    @srv.tool(description="Narração grátis feita pelo LampWorks (Piper offline ou Edge) em assets/audio/<nome>.wav, com "
+                          "duração e o tempo de cada palavra (para legendas sincronizadas).", annotations=ESCRITA)
+    async def hyperframes_narracao(projeto: str, nome: str, texto: str, provedor: str = "piper",
+                                   velocidade: float = 1.0, idioma: str = "pt") -> dict:
+        return await anyio.to_thread.run_sync(
+            lambda: _hf(lambda h: h.narracao(projeto, nome, texto, provedor, velocidade, idioma)))
+
+    @srv.tool(description="Trilha original sintetizada pelo LampWorks (sem direitos autorais) em assets/audio/. clima: "
+                          "épica, tensa, misteriosa, animada, calma (ou uma frase).", annotations=ESCRITA)
+    async def hyperframes_trilha(projeto: str, nome: str, clima: str, duracao_s: float) -> dict:
+        return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.trilha(projeto, nome, clima, duracao_s)))
+
+    @srv.tool(description="Efeito sonoro sintetizado (whoosh, impacto, clique, mecanico, sino, vapor, subida, brilho) em "
+                          "assets/audio/sfx-<nome>.", annotations=ESCRITA)
+    def hyperframes_efeito(projeto: str, nome: str) -> dict:
+        return _hf(lambda h: h.efeito_sonoro(projeto, nome))
+
+    @srv.tool(description="Confere o projeto (lint + checagem no Chrome local: layout, contraste, trechos parados). "
+                          "Corrija os erros antes de renderizar.", annotations=ESCRITA)
+    async def hyperframes_verificar(projeto: str) -> dict:
+        return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.verificar(projeto)))
+
+    @srv.tool(description="Tira fotos de quadros do vídeo (tempos em segundos, ou N quadros espalhados) e uma folha "
+                          "de contato. OLHE antes de renderizar.", annotations=ESCRITA)
+    async def hyperframes_quadros(projeto: str, tempos: list[float] | None = None, quantidade: int = 6) -> dict:
+        return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.quadros(projeto, tempos, quantidade)))
+
+    @srv.tool(description="Liga (ou para, com parar=true) a prévia local do HyperFrames em http://127.0.0.1:<porta>, "
+                          "sem abrir navegador e sem conta.", annotations=ESCRITA)
+    def hyperframes_preview(projeto: str, porta: int = 3002, parar: bool = False) -> dict:
+        return _hf(lambda h: h.preview(projeto, porta, parar))
+
+    @srv.tool(description="Renderiza o projeto em MP4 neste computador (Chrome sem tela + FFmpeg). Sem nuvem, sem conta, "
+                          "sem créditos. qualidade: draft, standard, high. fps: 24, 25, 30, 60.", annotations=ESCRITA)
+    async def hyperframes_renderizar(projeto: str, qualidade: str = "standard", fps: int = 30) -> dict:
+        return await anyio.to_thread.run_sync(lambda: _hf(lambda h: h.renderizar(projeto, qualidade, fps)))
+
     return srv
 
 

@@ -53,6 +53,8 @@ NATIVAS = [
     ("ambiencias", "Ambiências", "áudio", "Vento, chuva, fábrica, noite, oceano, cidade, fogo, caverna."),
     ("trilha_original", "Trilha original sintetizada", "áudio", "Música por clima com camada de tensão."),
     ("efeitos_sonoros", "Efeitos sonoros sintetizados", "áudio", "Whoosh, impacto, clique, mecânico, sino, vapor..."),
+    ("hyperframes_html", "HyperFrames local (HTML → MP4)", "motion graphics", "Composições HTML animadas com GSAP "
+     "renderizadas no Chrome local + FFmpeg, sem conta da HeyGen. Precisa de Node.js 22.19+ (hyperframes_status)."),
     ("acabamento_cor", "Looks e acabamento", "pós-produção", "Looks de cor, granulação, vinheta, barras, marca d'água."),
 ]
 

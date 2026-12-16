@@ -22,7 +22,9 @@ SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", 
           "diretor-de-audio", "editor-de-video", "controle-de-qualidade",
           # inteligência audiovisual universal (4.0)
           "engenharia-reversa", "pesquisa-de-producao", "aquisicao-de-recursos", "desenvolvedor-de-capacidades",
-          "analista-de-nicho", "inteligencia-de-tendencias")
+          "analista-de-nicho", "inteligencia-de-tendencias",
+          # motor HyperFrames local, sem login
+          "hyperframes-local")
 
 
 class ErroHermes(Exception):

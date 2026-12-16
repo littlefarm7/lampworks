@@ -926,3 +926,43 @@ def estudo_ver(estudo_id: int = typer.Argument(...), json_: bool = typer.Option(
         _imprimir(estudos.detalhes(estudo_id), json_, "")
     except ValueError as e:
         _falhar(str(e), json_)
+
+
+hf_app = typer.Typer(help="HyperFrames local (HTML → MP4), sem conta da HeyGen.", no_args_is_help=True)
+app.add_typer(hf_app, name="hyperframes")
+
+
+@hf_app.command("status")
+def hf_status(json_: bool = typer.Option(False, "--json")):
+    """Mostra se Node.js, HyperFrames, Chrome e FFmpeg estão prontos (nada de login)."""
+    from lampworks import hyperframes
+
+    st = hyperframes.status()
+    _imprimir(st, json_, "Pronto" if st["pronto"] else "Falta: " + "; ".join(st["faltando"]))
+
+
+@hf_app.command("instalar")
+def hf_instalar(sim: bool = typer.Option(False, "--sim", help="Confirma sem perguntar.")):
+    """Instala HyperFrames e GSAP (versões fixas, do npm) numa pasta do LampWorks."""
+    from lampworks import hyperframes
+
+    if not sim and not typer.confirm("Baixar HyperFrames e GSAP do npm para a pasta do LampWorks?"):
+        raise typer.Exit(1)
+    try:
+        st = hyperframes.instalar()
+    except hyperframes.ErroHyperFrames as e:
+        _falhar(str(e), False)
+    typer.echo("Pronto" if st["pronto"] else "Falta: " + "; ".join(st["faltando"]))
+
+
+@hf_app.command("renderizar")
+def hf_renderizar(projeto: str = typer.Argument(...), qualidade: str = typer.Option("standard"),
+                  fps: int = typer.Option(30), json_: bool = typer.Option(False, "--json")):
+    """Renderiza um projeto HyperFrames do LampWorks em MP4, localmente."""
+    from lampworks import hyperframes
+
+    try:
+        r = hyperframes.renderizar(projeto, qualidade, fps)
+    except hyperframes.ErroHyperFrames as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, r["video"])

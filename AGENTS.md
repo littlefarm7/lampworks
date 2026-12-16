@@ -48,6 +48,8 @@ render, thumbnail, agenda e mostra os resultados.
 3. **Pergunte antes** de qualquer ação que publique algo (agendar no YouTube).
 4. **Sem cópia:** vídeos virais servem só de inspiração de tema e ângulo.
 5. **Código de plugin só roda com aprovação da pessoa.** Não aprove o seu próprio código.
+6. **HyperFrames só local:** use as ferramentas `hyperframes_*`; nunca `auth login`, nuvem, share ou chaves da HeyGen
+   (docs/hyperframes-local.md).
 
 ## Passo a passo
 

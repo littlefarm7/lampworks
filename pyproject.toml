@@ -1,6 +1,6 @@
 [project]
 name = "lampworks"
-version = "4.0.0"
+version = "4.1.0"
 description = "Descubra. Produza. Publique. Automaticamente. App local para canais faceless do YouTube."
 readme = "README.md"
 requires-python = ">=3.12"

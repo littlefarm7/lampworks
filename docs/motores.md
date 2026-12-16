@@ -16,6 +16,7 @@ Os motores ficam atrás de adaptadores (`lampworks/producao/motor2d.py`, `motor3
 | Tempo de palavra | **faster-whisper** | MIT | Offline |
 | Música, ambiência, efeitos | Síntese própria no FFmpeg (`aevalsrc`, `anoisesrc`) | — | Sem risco de direitos autorais |
 | Análise de referências (4.0) | numpy + FFmpeg (cortes, câmera, áudio); OCR **rapidocr** opcional | MIT / Apache | Roda offline; OCR é extra (`lampworks[analise]`) |
+| HTML animado (4.1) | **HyperFrames** local (Chrome sem tela + FFmpeg), GSAP local | Apache-2.0 / licença gratuita GSAP | Motion graphics em HTML; só o modo local, sem conta (docs/hyperframes-local.md) |
 | Técnicas aprendidas (4.0) | Plugins de quadros (`capacidade.py`) em processo separado | — | O estúdio cresce sem mexer no código do app; só roda com aprovação |
 
 ## O que foi avaliado e não entrou (por enquanto)

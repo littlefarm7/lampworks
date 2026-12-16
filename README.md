@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 4.0
+# LampWorks 4.1
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -21,6 +21,10 @@ de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logi
 ele foi feito, pesquisa ferramentas e assets com licença, cria capacidades novas (que só rodam depois que você
 aprova o código), gera skills testadas para o Hermes, acompanha tendências e guarda tudo. Veja a tela **Lab** e
 [docs/inteligencia-universal.md](docs/inteligencia-universal.md).
+
+**Novo na 4.1 — HyperFrames 100% local:** vídeos em HTML animado (motion graphics, tipografia, infográficos, verticais)
+renderizados no seu computador, sem conta da HeyGen, sem nuvem e sem telemetria. Veja
+[docs/hyperframes-local.md](docs/hyperframes-local.md).
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -272,6 +276,7 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **4.1.0:** HyperFrames local (HTML → MP4) sem login, controlado pelo Hermes, com narração, trilha e volume do LampWorks.
 - **4.0.0:** inteligência audiovisual universal: decomposição quadro a quadro e de áudio, engenharia reversa,
   capacidades aprendidas com aprovação, skills testadas, assets e ferramentas com licença, conhecimento com fontes,
   tendências, reference-lock com comparação medida, QA por dimensão e o Viral Learning Lab.

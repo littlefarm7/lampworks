@@ -12,7 +12,7 @@
 <nav class="lab-abas" aria-label="Seções do Lab">
   <a href="#estudos">Estudos ({{ estudos|length }})</a><a href="#capacidades">Capacidades ({{ caps|length }})</a>
   <a href="#skills">Skills ({{ skills|length }})</a><a href="#moldes">Moldes e propostas ({{ moldes_pendentes|length + propostas|length }})</a>
-  <a href="#tendencias">Tendências ({{ tendencias|length }})</a><a href="#conhecimento">Conhecimento</a><a href="#recursos">Recursos</a>
+  <a href="#hyperframes">HyperFrames local</a><a href="#tendencias">Tendências ({{ tendencias|length }})</a><a href="#conhecimento">Conhecimento</a><a href="#recursos">Recursos</a>
 </nav>
 
 <section id="estudos" aria-labelledby="t-est">
@@ -64,6 +64,17 @@
       <form method="post" action="/lab/proposta/{{ p.id }}/recusar"><button class="botao perigo">Recusar</button></form></div></div>
   {% endfor %}
   {% if not moldes_pendentes and not propostas %}<p class="cartao vazio">Nada esperando aprovação.</p>{% endif %}
+</section>
+
+<section id="hyperframes" aria-labelledby="t-hf">
+  <div class="cab"><h2 id="t-hf">HyperFrames local</h2><span class="meta">HTML animado → MP4 no seu computador. Sem conta da HeyGen, sem nuvem, sem telemetria.</span></div>
+  <div class="cartao">
+    <p><strong>{{ 'Pronto' if hf.pronto else 'Falta instalar' }}</strong>
+      · Node {{ hf.node or '—' }} · HyperFrames {{ hf.hyperframes or '—' }} · Chrome {{ 'ok' if hf.chrome else 'não encontrado' }} · FFmpeg {{ 'ok' if hf.ffmpeg else 'não encontrado' }}</p>
+    {% if hf.faltando %}<p class="meta">Falta: {{ hf.faltando | join('; ') }}. Peça ao Hermes: "instale o HyperFrames local" (ou <code>lampworks hyperframes instalar</code>).</p>{% endif %}
+    <p class="meta">Login necessário: não. Bloqueados no LampWorks: {{ hf.comandos_bloqueados | join(', ') }}.</p>
+    {% if hf.projetos %}<p class="meta">Projetos: {{ hf.projetos | join(', ') }}</p>{% endif %}
+  </div>
 </section>
 
 <section id="tendencias" aria-labelledby="t-te">

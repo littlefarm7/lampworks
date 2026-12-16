@@ -44,7 +44,7 @@ def atualizar_canal(canal: Canal, cliente: httpx.Client, dias: int = DIAS) -> di
         aviso = "Sem permissão para ler a receita. Reconecte o canal marcando 'monetizado'."
         resp = _relatorio(token, inicio, fim, False, cliente)
     if resp.status_code == 401:
-        raise google_oauth.ErroLogin("O login do canal venceu. Conecte o canal de novo em Upload.")
+        raise google_oauth.ErroLogin("O login do canal venceu. Conecte o canal de novo em Canais.")
     if resp.status_code != 200:
         raise ErroPainel(f"A YouTube Analytics API respondeu com erro {resp.status_code}: {resp.text[:200]}")
     dados = resp.json()

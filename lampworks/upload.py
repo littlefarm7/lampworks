@@ -118,7 +118,7 @@ def agendar(producao_id: int, canal_id: int | None = None, quando: datetime | No
     else:
         canal = canal_para(p)
     if canal is None or not canal.ativo:
-        raise ErroUpload("Conecte o canal do YouTube deste Molde em Upload.")
+        raise ErroUpload("Vincule o canal do YouTube deste Molde em Canais.")
     dados = moldes.dados_de(moldes.obter(p.molde_id))
     if quando is not None:
         quando = como_utc(quando)
@@ -185,7 +185,7 @@ def _corpo(pub: Publicacao, com_publicacao: bool = True) -> dict:
 def _erro_google(resp: httpx.Response) -> Exception:
     texto = resp.text
     if resp.status_code == 401:
-        return google_oauth.ErroLogin("O login do canal venceu. Conecte o canal de novo em Upload.")
+        return google_oauth.ErroLogin("O login do canal venceu. Conecte o canal de novo em Canais.")
     if resp.status_code in (403, 429) and any(x in texto for x in ("quotaExceeded", "uploadLimitExceeded", "rateLimitExceeded")):
         return cota.CotaEsgotada("O YouTube avisou que o limite de uploads de hoje acabou.")
     return ErroUpload(f"O YouTube respondeu com erro {resp.status_code}: {texto[:300]}")

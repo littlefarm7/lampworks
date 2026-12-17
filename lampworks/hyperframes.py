@@ -142,10 +142,16 @@ def ambiente() -> dict:
     c = chrome()
     if c:
         env["HYPERFRAMES_BROWSER_PATH"] = c
-    try:
-        env["HYPERFRAMES_FFMPEG_PATH"] = midia._binario("ffmpeg")
-    except midia.ErroMidia:
-        pass
+    # FFmpeg e FFprobe do app (o instalador traz os dois): o HyperFrames procura no PATH se não souber onde estão
+    for nome, chave in (("ffmpeg", "HYPERFRAMES_FFMPEG_PATH"), ("ffprobe", "HYPERFRAMES_FFPROBE_PATH")):
+        try:
+            caminho = midia._binario(nome)
+        except midia.ErroMidia:
+            continue
+        env[chave] = caminho
+        pasta = str(Path(caminho).parent)
+        if pasta not in env.get("PATH", "").split(os.pathsep):
+            env["PATH"] = pasta + os.pathsep + env.get("PATH", "")
     return env
 
 

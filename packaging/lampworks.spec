@@ -38,8 +38,8 @@ for dist in ("mcp", "edge-tts", "google-auth-oauthlib", "APScheduler", "uvicorn"
 binaries = []
 pasta_ffmpeg = os.environ.get("LAMPWORKS_FFMPEG_EMBUTIR")
 if pasta_ffmpeg:
-    # Só o ffmpeg: o que o ffprobe faria é feito pelo PyAV (que já vem para o faster-whisper).
-    for nome in ("ffmpeg",):
+    # ffmpeg e ffprobe (o HyperFrames usa o ffprobe para ler as mídias do projeto)
+    for nome in ("ffmpeg", "ffprobe"):
         arq = os.path.join(pasta_ffmpeg, nome + (".exe" if WINDOWS else ""))
         if not os.path.exists(arq):
             raise SystemExit(f"FFmpeg não encontrado: {arq}")

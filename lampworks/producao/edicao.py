@@ -31,7 +31,7 @@ CURVAS = {  # nome -> ease do GSAP
 }
 TRANSICOES = ("corte", "punch_in", "dip", "whip", "zoom_through", "blur_swap", "iris", "flash", "glitch", "push",
               "wipe", "luz")
-ESTILOS_TEXTO = ("impacto", "palavra_a_palavra", "desfoque", "maquina", "destaque", "slot")
+ESTILOS_TEXTO = ("impacto", "palavra_a_palavra", "desfoque", "maquina", "destaque", "slot", "revelar")
 POSICOES = ("centro", "topo", "base", "esquerda")
 SONS = ("whoosh", "impacto", "clique", "mecanico", "sino", "vapor", "subida", "brilho", "pop", "swoosh", "riser")
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -42,6 +42,7 @@ class TextoMomento(BaseModel):
     estilo: Literal[ESTILOS_TEXTO] = "impacto"  # type: ignore[valid-type]
     posicao: Literal[POSICOES] = "centro"  # type: ignore[valid-type]
     destaque: str = Field("", max_length=40, description="palavra que ganha a cor de acento")
+    rotulo: str = Field("", max_length=40, description="etiqueta pequena acima do texto, ex.: '01 / 03 · BUSCAR'")
 
 
 class NumeroMomento(BaseModel):
@@ -209,7 +210,7 @@ def editar(cenas: list, tempos: list[list], formato: str, alvo: Alvo | None = No
     saida: list[Momento] = []
     ult_cam, ult_trans, ult_enq = "", "", ""
     cortes_secos, emendas = 0, 0
-    estilos_texto = ["palavra_a_palavra", "desfoque", "destaque", "impacto", "slot"]
+    estilos_texto = ["palavra_a_palavra", "revelar", "desfoque", "destaque", "impacto", "slot"]
     n_cenas = len(cenas)
     for k, cena in enumerate(cenas):
         if k in cenas_do_agente:
@@ -317,6 +318,57 @@ def editar(cenas: list, tempos: list[list], formato: str, alvo: Alvo | None = No
                 alvo_m = cand[-1] if cand else da_cena[0]
                 alvo_m.texto = TextoMomento(conteudo=cena.texto_tela.strip()[:90], estilo="palavra_a_palavra",
                                             posicao="centro", destaque=_palavra_forte(cena.texto_tela))
+    return saida
+
+
+# ---------- copiar o roteiro de edição de uma referência (1 para 1) ----------
+
+def seguir_estrutura(slots: list[dict], cenas: list, tempos: list[list], inicios: list[float], total: float,
+                     entrada: float = 0.1) -> list[Momento]:
+    """Cada plano da referência vira um momento do vídeo novo, na mesma posição proporcional, com a mesma
+    transição, câmera e curva. O corte cai na palavra mais perto do tempo do plano original."""
+    palavras = [(k, i, inicios[k] + entrada + p.ini) for k, ws in enumerate(tempos) for i, p in enumerate(ws)]
+    saida: list[Momento] = []
+    usados = set()
+    ult_enq = ""
+    for n, sl in enumerate(slots):
+        t = sl["inicio_s"]
+        if n == 0 or not palavras:
+            k, i = 0, 0
+        else:
+            k, i, _ = min(palavras, key=lambda w: abs(w[2] - t))
+            if i and abs(inicios[k] - t) < 0.35:  # perto do começo da cena: corta junto com a cena
+                i = 0
+        if (k, i) in usados:
+            continue
+        usados.add((k, i))
+        trans = sl.get("transicao", "corte")
+        trans = trans if trans in TRANSICOES else "corte"
+        cam = sl.get("camera", "deriva")
+        cam = cam if cam in CAMERAS else "deriva"
+        if cam == "parada":
+            cam = "deriva"  # parada da referência vira deriva leve: o quadro nunca morre
+        curva = sl.get("curva", "suave")
+        curva = curva if curva in CURVAS else "suave"
+        enq = "medio" if n == 0 else _escolher({"geral": 2, "medio": 2, "close": 2, "detalhe": 1}, {ult_enq}, n * 13)
+        ult_enq = enq
+        m = Momento(cena=k, na_palavra=i, enquadramento=enq, camera=cam, curva=curva,
+                    transicao="corte" if n == 0 else (trans if i == 0 else ("punch_in" if trans == "corte" else trans)),
+                    porque=f"copiado do plano {n + 1} da referência ({sl.get('papel', '')})")
+        if trans in ("whip", "push", "zoom_through"):
+            m.som = ["whoosh" if n % 2 else "swoosh"]
+        if sl.get("texto_na_tela"):
+            cena = cenas[k]
+            frase = cena.texto_tela.strip() if i == 0 and cena.texto_tela.strip() else ""
+            if not frase and tempos[k]:
+                trecho = " ".join(p.texto for p in tempos[k][i:i + 6])
+                frase = _frase_chave(trecho, 4).upper()
+            if frase:
+                m.texto = TextoMomento(conteudo=frase[:90], estilo="impacto" if n == 0 else "revelar",
+                                       posicao="topo", destaque=_palavra_forte(frase))
+        if n == 0:
+            m.som = list(dict.fromkeys(m.som + ["impacto"]))
+        saida.append(m)
     return saida
 
 

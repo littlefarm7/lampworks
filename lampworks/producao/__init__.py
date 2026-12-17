@@ -312,7 +312,21 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
             if not edl_arq.exists():
                 _etapa(pid, "Edição")
                 alvo = _alvo_de_edicao(m)
-                momentos = edicao.editar(rot.cenas, tempos, m.formato, alvo, rot.edicao)
+                base_ed = list(rot.edicao)
+                if m.producao.referencia_lock and m.producao.referencia_estudo_id:
+                    # copiar tudo: o roteiro de edição da referência, plano a plano, nas cenas que o agente não marcou
+                    try:
+                        from lampworks import engenharia_edicao
+
+                        slots = engenharia_edicao.estrutura_para(m.producao.referencia_estudo_id, total)
+                        do_agente = {x.cena for x in base_ed}
+                        base_ed += [x for x in edicao.seguir_estrutura(slots, rot.cenas, tempos, inicios, total,
+                                                                       montagem.ENTRADA) if x.cena not in do_agente]
+                        autor_ed = "roteiro de edição copiado da referência + Editor do LampWorks"
+                        et.ferramenta = autor_ed
+                    except Exception as e:
+                        relatorio.geral(pasta, copia_referencia_erro=str(e)[:300])
+                momentos = edicao.editar(rot.cenas, tempos, m.formato, alvo, base_ed)
                 edl = edicao.resolver(momentos, tempos, inicios, total, montagem.ENTRADA)
                 # a última frase na tela precisa de 2 s ou mais: segura o fim (trilha continua, imagem assenta)
                 cauda = edicao.cauda_necessaria(edl, total)
@@ -732,9 +746,21 @@ def _completar_metadados(meta: roteiro.Metadados, m: moldes.MoldeDados, rot: rot
     # imagem do agente pode ser gerada por IA: na dúvida, marca como sintética
     fontes_vis = {"ia" if f == "agente" else f for f in fontes_vis}
     nomes = sorted({v["credito"] for k, v in creditos.items()
-                    if k != "_usados" and v.get("fonte") in ("pexels", "pixabay")})
+                    if k != "_usados" and v.get("fonte") in ("pexels", "pixabay", "banco_aberto")})
+    # mídia que o agente baixou pela pesquisa (cenas[].imagem, camadas imagem/video): crédito do .json ao lado
+    from lampworks import midia_busca
+
+    for c in rot.cenas:
+        arquivos = [c.imagem] if c.imagem else []
+        if c.arte:
+            arquivos += [cam.dados.get("arquivo") for cam in c.arte.camadas if cam.tipo in ("imagem", "video")]
+        for arq in filter(None, arquivos):
+            info = midia_busca.credito_de(arq)
+            if info:
+                nomes.append(info["credito"])
+    nomes = sorted(set(nomes))
     if nomes:
-        descricao += "\n\nImagens: " + "; ".join(nomes[:15])
+        descricao += "\n\nImagens e vídeos: " + "; ".join(nomes[:20])
     hashtags = [h if h.startswith("#") else f"#{h}" for h in meta.hashtags][:5]
     if hashtags:
         descricao += "\n\n" + " ".join(hashtags)

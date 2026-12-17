@@ -9,7 +9,8 @@ from lampworks import midia
 
 
 CONTEXTUAIS = {"arte_2d": "arte original", "arte_3d": "arte 3D", "agente": "imagem do agente",
-               "pexels": "foto do Pexels", "pixabay": "foto do Pixabay"}
+               "pexels": "foto do Pexels", "pixabay": "foto do Pixabay",
+               "banco_aberto": "mídia com licença aberta (Openverse, Commons, NASA, Met)"}
 
 
 def _assinatura(caminho: str):

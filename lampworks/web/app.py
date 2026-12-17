@@ -217,6 +217,40 @@ def create_app() -> FastAPI:
             "angulos": ideias.angulos_salvos(video_id), "video_id": video_id, "guardados": guardados,
             "pedido_pronto": pedidos.angulos(v.titulo if v else video_id)})
 
+    @app.post("/ideias/estudar/{video_id}")
+    async def ideias_estudar(video_id: str, arquivo: UploadFile = File(...), titulo: str = Form("")):
+        """Copiar tudo: estuda o arquivo do vídeo viral no Lab, ligado ao link dele (a produção acha sozinha)."""
+        from lampworks import estudos
+
+        if not re.match(r"^[A-Za-z0-9_-]{6,20}$", video_id):
+            raise HTTPException(400, "Vídeo inválido.")
+        nome = arquivo.filename or "video.mp4"
+        sufixo = ("." + nome.rsplit(".", 1)[-1].lower()) if "." in nome else ""
+        if sufixo not in estudos.EXTENSOES:
+            raise HTTPException(400, "Formato não suportado. Envie MP4, MOV, MKV, WEBM, AVI ou M4V.")
+        tmp = pasta_dados() / "cache" / f"envio-{uuid.uuid4().hex}{sufixo}"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        with tmp.open("wb") as f:
+            shutil.copyfileobj(arquivo.file, f)
+        try:
+            eid = estudos.iniciar(tmp, (titulo or video_id)[:200], f"https://www.youtube.com/watch?v={video_id}", "")
+        finally:
+            tmp.unlink(missing_ok=True)
+        return RedirectResponse(f"/lab/estudo/{eid}", status_code=303)
+
+    @app.post("/lab/estudo/{eid}/copiar-tudo")
+    def lab_copiar_tudo(eid: int, nome_canal: str = Form("")):
+        from lampworks import engenharia_edicao, estudos
+
+        e = estudos.obter(eid)
+        if e is None:
+            raise HTTPException(404, "Estudo não encontrado.")
+        try:
+            r = engenharia_edicao.molde_que_copia(eid, (nome_canal or f"Cópia de {e.titulo}")[:80])
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        return RedirectResponse(f"/moldes/{r['molde_id']}", status_code=303)
+
     @app.post("/ideias/guardar/{angulo_id}", response_class=HTMLResponse)
     def guardar(request: Request, angulo_id: int):
         try:

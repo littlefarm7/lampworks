@@ -1400,6 +1400,51 @@ def criar_servidor() -> MCPServer:
         except (ValueError, KeyError) as e:
             return {"erro": f"avaliação inválida: {e}"}
 
+    @srv.tool(description="COPIAR TUDO de uma referência estudada: cria um Molde com duração, formato, paleta, cor medida, "
+                          "ritmo, transições, câmera e curva, texto e reference-lock (o roteiro de edição segue a "
+                          "referência plano a plano). Falas, imagens e música do vídeo novo são novas.",
+              annotations=ESCRITA)
+    def molde_que_copia(estudo_id: int, nome_canal: str, nicho: str = "") -> dict:
+        from lampworks import engenharia_edicao
+
+        try:
+            return engenharia_edicao.molde_que_copia(estudo_id, nome_canal, nicho)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Pesquisa mídia com licença em várias fontes (Openverse, Wikimedia Commons, NASA, The Met, "
+                          "Pexels, Pixabay): tipo imagem, video (inserts/B-roll) ou audio (efeitos). Só licenças que "
+                          "permitem uso no canal; o crédito vem pronto.", annotations=LEITURA)
+    async def buscar_midia(consulta: str, tipo: str = "imagem", vertical: bool | None = None, por_fonte: int = 6) -> dict:
+        from lampworks import midia_busca
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: midia_busca.buscar(consulta, tipo, None, por_fonte, vertical))
+        except midia_busca.ErroBusca as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Baixa um resultado de buscar_midia (passe o item inteiro). Devolve o caminho do arquivo para "
+                          "usar em cenas[].imagem, camadas imagem/video ou recortar_imagem; o crédito vai sozinho para "
+                          "a descrição do vídeo.", annotations=ESCRITA)
+    async def baixar_midia(item: dict) -> dict:
+        from lampworks import midia_busca
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: midia_busca.baixar(item))
+        except Exception as e:
+            return {"erro": f"{type(e).__name__}: {str(e)[:300]}"}
+
+    @srv.tool(description="Navegador do LampWorks (Chrome embutido, sem login): abre uma página e devolve uma captura "
+                          "de tela e o texto, para pesquisar referências, estilos e fatos. A captura é só para VER: "
+                          "não use imagem de site no vídeo sem licença.", annotations=LEITURA)
+    async def navegador_ver(url: str, largura: int = 1280, altura: int = 2000) -> dict:
+        from lampworks import navegador
+
+        try:
+            return await anyio.to_thread.run_sync(lambda: navegador.ver(url, largura, altura))
+        except navegador.ErroNavegador as e:
+            return {"erro": str(e)}
+
     @srv.tool(description="Skills profissionais de produção do LampWorks (embutidas e do catálogo): o que cada uma "
                           "faz, de onde vem e a licença.", annotations=LEITURA)
     def skills_de_producao() -> dict:

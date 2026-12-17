@@ -7,11 +7,13 @@ originais do LampWorks e podem ser usados em qualquer vídeo. Músicas da pasta 
 
 from __future__ import annotations
 
+import json
+
 import hashlib
 from pathlib import Path
 
 from lampworks import midia
-from lampworks.config import pasta_dados
+from lampworks.config import ler_chave, pasta_dados
 
 # efeito -> (fonte lavfi, filtros, volume relativo na mixagem)
 EFEITOS = {
@@ -55,6 +57,98 @@ PALAVRAS_CLIMA = {
     "animado": ("anim", "alegr", "curios", "divert", "energ", "rápid", "pop"),
     "calmo": ("calm", "suav", "relax", "tranq", "leve"),
 }
+
+
+# 5.1: efeitos REAIS (gravações CC0 do Freesound pelo Openverse) no lugar dos sintetizados, quando há internet.
+BUSCA_REAL = {  # efeito -> (buscas, duração máxima em s, o título precisa ter uma destas, proibidas no título)
+    "whoosh": (["whoosh", "whoosh transition"], 0.9, ("whoosh", "swoosh", "swish", "woosh"), ()),
+    "swoosh": (["swoosh", "swish transition"], 0.9, ("swoosh", "swish", "swosh", "whoosh", "whip"), ()),
+    "impacto": (["cinematic impact", "boom impact trailer"], 1.8, ("impact", "boom", "hit", "slam"),
+                ("punch", "boxing", "body", "kick")),
+    "pop": (["ui pop", "bubble pop"], 0.45, ("pop",), ("mouth", "music", "song")),
+    "riser": (["riser", "tension riser"], 1.8, ("riser", "rise", "swell", "build"), ("inhale", "breath", "voice")),
+    "clique": (["ui click", "button click"], 0.3, ("click",), ("mouth", "tongue")),
+    "subida": (["swell riser"], 1.6, ("swell", "rise", "riser"), ("voice",)),
+    "brilho": (["shimmer", "sparkle chime"], 1.0, ("shimmer", "sparkle", "chime"), ()),
+    "sino": (["bell ding"], 1.8, ("bell", "ding"), ()),
+    "mecanico": (["mechanical clank"], 1.2, ("mechan", "clank", "gear"), ()),
+    "vapor": (["steam hiss"], 1.4, ("steam", "hiss"), ()),
+}
+RUIM_SEMPRE = ("voice", "vocal", "speech", "scream", "fart", "burp", "mouth", "kiss", "music loop", "song")
+TAKES_REAIS = 3
+
+
+def _preparar_real(origem: Path, destino: Path, maximo: float) -> Path | None:
+    """Corta o silêncio do começo, limita a duração, dá fade no fim e acerta o pico em -3 dB."""
+    try:
+        bruto = destino.with_suffix(".tmp.wav")
+        midia.ffmpeg("-i", str(origem), "-af", f"silenceremove=start_periods=1:start_threshold=-45dB,"
+                     f"atrim=0:{maximo:.2f},afade=t=out:st={max(0.05, maximo - 0.12):.2f}:d=0.12,"
+                     "aresample=48000,aformat=channel_layouts=stereo", str(bruto), tempo_limite=60)
+        proc = midia.rodar([midia._binario("ffmpeg"), "-hide_banner", "-i", str(bruto), "-af", "volumedetect",
+                            "-f", "null", "-"], tempo_limite=60)
+        pico = next((float(l.split("max_volume:")[1].split("dB")[0]) for l in proc.stderr.splitlines()
+                     if "max_volume" in l), None)
+        if pico is None or pico < -60:
+            bruto.unlink(missing_ok=True)
+            return None
+        midia.ffmpeg("-i", str(bruto), "-af", f"volume={-3 - pico:.2f}dB", str(destino), tempo_limite=60)
+        bruto.unlink(missing_ok=True)
+        return destino
+    except Exception:
+        return None
+
+
+def efeitos_reais(nome: str) -> list[Path]:
+    """Takes reais já baixados (e baixa até 3 na primeira vez). Lista vazia = usa o sintetizado."""
+    if nome not in BUSCA_REAL or ler_chave("LAMPWORKS_SFX_REAIS") == "0":
+        return []
+    pasta = pasta_dados() / "cache" / "sfx_reais" / nome
+    prontos = sorted(pasta.glob("take_*.wav"))
+    if prontos or (pasta / ".tentou").exists():
+        return prontos
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / ".tentou").write_text("1", encoding="utf-8")
+    try:
+        from lampworks import midia_busca
+
+        buscas, maximo, precisa, proibidas = BUSCA_REAL[nome]
+        candidatos, vistos = [], set()
+        for busca in buscas:
+            for item in midia_busca.buscar(busca, "audio", fontes=["openverse"], por_fonte=20)["resultados"]:
+                if item["id"] not in vistos:
+                    vistos.add(item["id"])
+                    candidatos.append(item)
+        k = 0
+        for item in candidatos:
+            titulo = (item.get("titulo") or "").lower()
+            if item["licenca"] != "cc0" or not item.get("duracao_s") or item["duracao_s"] > 12:
+                continue  # só CC0 (sem obrigação de crédito) e sons curtos
+            if not any(p in titulo for p in precisa) or any(p in titulo for p in proibidas + RUIM_SEMPRE):
+                continue  # o nome tem que dizer o que é (o agente não ouve: o título é a pista)
+            try:
+                arq = midia_busca.baixar(item)
+            except Exception:
+                continue
+            feito = _preparar_real(Path(arq["arquivo"]), pasta / f"take_{k}.wav", maximo)
+            if feito:
+                (pasta / f"take_{k}.json").write_text(json.dumps(arq, ensure_ascii=False), encoding="utf-8")
+                k += 1
+            if k >= TAKES_REAIS:
+                break
+    except Exception:
+        pass
+    return sorted(pasta.glob("take_*.wav"))
+
+
+def efeito_para(nome: str, vez: int = 0) -> Path:
+    """O som do efeito para a vez N no vídeo: gravação real (alternando takes) ou o sintetizado."""
+    reais = efeitos_reais(nome)
+    if reais:
+        return reais[vez % len(reais)]
+    if nome in ("swoosh",) and "swoosh" not in EFEITOS:
+        nome = "whoosh"
+    return efeito(nome)
 
 
 def efeito(nome: str) -> Path:

@@ -28,7 +28,10 @@ SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", 
           # receitas, estilo próprio, recorte e rotoscopia (4.2)
           "estilo-proprio",
           # 5.0: skills profissionais de produção (embutidas, com licença)
-          "hyperframes-pro", "motion-design", "reverse-engineer-video")
+          "hyperframes-pro", "motion-design", "reverse-engineer-video",
+          # 5.1: GSAP oficial (GreenSock, MIT) e pacote de motion graphics (charlie947, MIT)
+          "gsap-core", "gsap-frameworks", "gsap-performance", "gsap-plugins", "gsap-react", "gsap-scrolltrigger", "gsap-timeline", "gsap-utils",
+          "mg-animated-chart", "mg-apple-launch-film", "mg-brand-intake", "mg-launch-video", "mg-loop-cover", "mg-milestone-reveal", "mg-model-showdown", "mg-motion-brief-writer", "mg-motion-effects", "mg-motion-prompt-writer", "mg-newsletter-promo", "mg-reel-export", "mg-reference-to-motion", "mg-title-sequence-3d", "mg-vox-explainer")
 
 
 class ErroHermes(Exception):

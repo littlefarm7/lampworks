@@ -298,8 +298,23 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
                     partes.append(f'<span class="w" id="t{i}w{j}">{_esc(w)}</span>')
                 j += 1
             spans.append(f'<div class="linha">{" ".join(partes)}</div>')
+        falas = []
+        if tx["estilo"] == "revelar":  # cada palavra escurece quando é dita (casada pela fala, em ordem)
+            import unicodedata
+
+            def _n(w):
+                return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", w.lower()).encode("ascii", "ignore").decode())
+            faladas = [(_n(w), a) for w, a, _b in palavras_globais if a >= entra - 0.3]
+            pos = 0
+            for k_w, w in enumerate(palavras):
+                alvo_w, achou = _n(w), None
+                for q in range(pos, min(len(faladas), pos + 12)):
+                    if alvo_w and faladas[q][0] == alvo_w:
+                        achou, pos = faladas[q][1], q + 1
+                        break
+                falas.append(round(achou if achou is not None else entra + 0.25 * k_w, 3))
         textos.append({"i": i, "tipo": tx["estilo"], "entra": round(entra, 3), "sai": round(sai, 3),
-                       "n": j, "pos": tx["posicao"]})
+                       "n": j, "pos": tx["posicao"], "falas": falas})
         marcador = ""
         altura_bloco = tam * 1.05 * len(linhas)
         if tx["posicao"] == "topo":
@@ -315,6 +330,8 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
         cor_tinta = f"color:{tinta_cartela};text-shadow:none;" if m["visual"] == "texto" else ""
         if m["visual"] == "texto" and tinta_cartela == "#111111":
             cor = "#FFFFFF" if cor.upper() == acento.upper() else cor  # destaque não some na cartela da mesma cor
+        if tx.get("rotulo"):
+            marcador = f'<div class="rotulo" id="r{i}">{_esc(tx["rotulo"].upper())}</div>'
         html_textos.append(f'<div class="tx{" escuro" if claro else ""}{" esq" if alinhar == "left" else ""}" id="t{i}" style="{cor_tinta}font-size:{tam}px;left:{tx0}px;width:{tx1 - tx0}px;'
                            f'top:{max(ty0, topo):.0f}px;text-align:{alinhar};--acento:{_esc(cor)}">'
                            f'{marcador}{"".join(spans)}</div>')
@@ -354,6 +371,7 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
     css = f"""
 @font-face{{font-family:"{fam_tit}";src:url("assets/fonts/{arq_tit}")}}
 @font-face{{font-family:"{fam_leg}";src:url("assets/fonts/{arq_leg}")}}
+@font-face{{font-family:"Share Tech Mono";src:url("assets/fonts/ShareTechMono-Regular.ttf")}}
 html,body{{margin:0;width:{W}px;height:{H}px;background:#000;overflow:hidden}}
 #root{{position:relative;width:{W}px;height:{H}px;overflow:hidden;background:{fundo}}}
 .shot{{position:absolute;inset:0;visibility:hidden;opacity:0;overflow:hidden;will-change:transform,filter}}
@@ -366,6 +384,7 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:#000;overflow:hidden}}
 .tx .linha{{display:block}}
 .tx .w{{display:inline-block;position:relative;isolation:isolate;margin:0 .03em;will-change:transform,filter,opacity}}
 .tx .hl{{color:var(--acento)}}
+.tx .rotulo{{font-family:"Share Tech Mono",monospace;font-size:.2em;letter-spacing:.12em;opacity:.75;margin-bottom:.35em}}
 .tx .mk{{position:absolute;left:-.12em;right:-.12em;top:.5em;height:.48em;background:var(--acento);opacity:.45;
   transform-origin:0 50%;z-index:-1;border-radius:.06em}}
 .tx .hl:has(.mk){{color:{cor_txt}}}
@@ -558,6 +577,19 @@ D.textos.forEach((t) => {
   const ws = []; for (let j = 0; j < t.n; j++) ws.push($("t" + t.i + "w" + j));
   tl.set(box, {autoAlpha: 1}, t.entra);
   const passo = {impacto: 0.07, palavra_a_palavra: 0.067, desfoque: 0, maquina: 0.045, destaque: 0.05, slot: 0.08}[t.tipo] || 0.067;
+  const rot = $("r" + t.i);
+  if (rot) tl.fromTo(rot, {opacity: 0, y: 8}, {opacity: 0.75, y: 0, duration: 0.2, ease: "power2.out"}, t.entra);
+  if (t.tipo === "revelar") {  // a frase inteira aparece clara e cada palavra escurece quando é dita
+    tl.fromTo(ws, {opacity: 0, filter: BLUR(6)}, {opacity: 0.28, filter: BLUR(0), duration: 0.2, ease: "power2.out"}, t.entra);
+    ws.forEach((w, j) => {
+      tl.to(w, {opacity: 1, duration: 0.09, ease: "power2.out"}, Math.max(t.entra + 0.1, (t.falas || [])[j] || t.entra));
+    });
+    const saiR = Math.max(t.entra + 0.4, t.sai - 0.12);
+    tl.to(ws, {opacity: 0, filter: BLUR(6), duration: 0.12, ease: "power2.in", stagger: 0.02}, saiR);
+    if (rot) tl.to(rot, {opacity: 0, duration: 0.1}, saiR);
+    tl.set(box, {autoAlpha: 0}, saiR + 0.12 + ws.length * 0.02);
+    return;
+  }
   ws.forEach((w, j) => {
     const em = t.entra + j * passo;
     if (t.tipo === "impacto") {

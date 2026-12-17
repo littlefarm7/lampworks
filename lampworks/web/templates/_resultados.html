@@ -9,16 +9,17 @@
   {% if r.do_cache %}· do cache, sem gastar cota{% endif %}</p>
 {% set destaque = r.videos[0] %}
 <article class="cartao destaque">
-  <a class="thumb grande" href="{{ destaque.url }}" target="_blank" rel="noopener">
-    <img src="{{ destaque.thumbnail }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="mult">{{ destaque.multiplicador }}x</span>
-    {% if destaque.short %}<span class="tag">Short</span>{% endif %}
-  </a>
+  <div class="player {{ 'vertical' if destaque.short }}">
+    <iframe src="https://www.youtube-nocookie.com/embed/{{ destaque.id }}" title="{{ destaque.titulo }}" loading="lazy"
+            allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <span class="mult">{{ destaque.multiplicador }}x</span>{% if destaque.short %}<span class="tag">Short</span>{% endif %}
+  </div>
   <div class="info-video">
     <h2>{{ destaque.titulo }}</h2>
     {% include "_meta_video.html" with context %}
   </div>
   <div class="numero"><strong>{{ destaque.multiplicador }}x</strong><small>Multiplicador</small></div>
-  <div class="acoes-video">{% with v=destaque %}{% include "_botao_angulos.html" %}{% endwith %}</div>
+  <div class="acoes-video">{% with v=destaque %}{% include "_botao_angulos.html" %}{% include "_copiar_tudo.html" %}{% endwith %}</div>
   <div id="angulos-{{ destaque.id }}" class="angulos"></div>
 </article>
 
@@ -27,13 +28,17 @@
 <div class="grade-videos">
   {% for v in r.videos[1:] %}
   <article class="cartao video">
-    <a class="thumb" href="{{ v.url }}" target="_blank" rel="noopener">
-      <img src="{{ v.thumbnail }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span class="mult">{{ v.multiplicador }}x</span>
-      {% if v.short %}<span class="tag">Short</span>{% endif %}
-    </a>
+    <details class="ver-video">
+      <summary class="thumb"><img src="{{ v.thumbnail }}" alt="Assistir aqui" loading="lazy" onerror="this.style.visibility='hidden'">
+        <span class="mult">{{ v.multiplicador }}x</span>{% if v.short %}<span class="tag">Short</span>{% endif %}
+        <span class="tocar" aria-hidden="true">▶</span></summary>
+      <div class="player {{ 'vertical' if v.short }}"><iframe src="https://www.youtube-nocookie.com/embed/{{ v.id }}" title="{{ v.titulo }}"
+        loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+    </details>
     <h4>{{ v.titulo }}</h4>
     {% with destaque=v %}{% include "_meta_video.html" %}{% endwith %}
     {% include "_botao_angulos.html" %}
+    {% include "_copiar_tudo.html" %}
     <div id="angulos-{{ v.id }}" class="angulos"></div>
   </article>
   {% endfor %}

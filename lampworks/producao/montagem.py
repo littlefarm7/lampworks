@@ -185,9 +185,12 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
     idx = n
     if eventos:
         sfx = []
+        vezes: dict[str, int] = {}
         for j, (t, nome) in enumerate(eventos):
-            entradas += ["-i", str(audio.efeito(nome))]
-            ms = max(0, int((t - (0.15 if nome == "whoosh" else 0.0)) * 1000))
+            vez = vezes.get(nome, 0)
+            vezes[nome] = vez + 1
+            entradas += ["-i", str(audio.efeito_para(nome, vez))]  # take real alternado (ou o sintetizado)
+            ms = max(0, int((t - (0.15 if nome in ("whoosh", "swoosh") else 0.0)) * 1000))
             partes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms},"
                           f"volume={audio.volume_efeito(nome)}[sx{j}]")
             sfx.append(f"[sx{j}]")

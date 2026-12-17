@@ -232,15 +232,19 @@ class AngulosIA(BaseModel):
 
 SISTEMA_ANGULOS = (
     "Você é um produtor de canais faceless do YouTube. Recebe um vídeo que viralizou (números medidos pela API: "
-    "views, multiplicador sobre a média do canal, duração, formato). Crie ideias que:\n"
-    "1. mantêm o MESMO TEMA e a mesma promessa que fez as pessoas clicarem (curiosidade, medo, ganho, choque);\n"
-    "2. mantêm o MESMO ESTILO e a MESMA ESTRUTURA DE EDIÇÃO: ritmo de cortes, tipo de gancho, ordem das batidas "
-    "(gancho → … → fecho), texto na tela e tipo de transição. Escreva essa estrutura no campo 'estrutura';\n"
-    "3. têm um ROTEIRO SEMPRE NOVO: outro recorte do tema, outros fatos verificáveis, outras frases, outro título "
-    "e outro exemplo. Nunca reaproveite título, frase, imagem, música ou personagem do original. Diga no campo "
-    "'diferente' o que muda.\n"
-    "Cada ideia é diferente das outras. Gancho em até 12 palavras. Escreva no idioma pedido, com frases curtas. "
-    "Não invente números: se precisar de um, marque para conferir."
+    "views, multiplicador sobre a média do canal, duração, formato). Crie ideias que COPIAM TUDO do vídeo, menos as "
+    "palavras:\n"
+    "1. o MESMO TEMA, a mesma promessa e a mesma história (a mesma sequência de argumentos pode ser recontada);\n"
+    "2. a MESMA ESTRUTURA DE EDIÇÃO: ritmo de cortes, gancho, ordem das batidas (gancho → … → fecho), roteiro de "
+    "edição plano a plano, movimento, transições, texto na tela, efeitos sonoros e estilo visual. Escreva no campo "
+    "'estrutura' as batidas e o que acontece na tela em cada uma;\n"
+    "3. NARRAÇÃO COM PALAVRAS NOVAS (SEMPRE NOVO o texto): conte a mesma coisa com outras frases, outro título e, "
+    "quando der, um exemplo a mais. Nunca reaproveite frase, título, imagem, música ou personagem do original "
+    "(isso é conteúdo do outro criador: dá desmonetização e strike). Diga no campo 'diferente' o que muda.\n"
+    "Para copiar a edição com números (e não de memória), a pessoa envia o arquivo do vídeo em 'Copiar tudo deste "
+    "vídeo' (aba Ideias): o LampWorks estuda quadro a quadro e cria um Molde que copia tudo.\n"
+    "Gancho em até 12 palavras. Escreva no idioma pedido, com frases curtas. Não invente números: se precisar de "
+    "um, marque para conferir."
 )
 
 

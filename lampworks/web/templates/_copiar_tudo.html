@@ -1,0 +1,11 @@
+<details class="copiar-tudo">
+  <summary class="botao pequeno">Copiar tudo deste vídeo</summary>
+  <form method="post" action="/ideias/estudar/{{ v.id }}" enctype="multipart/form-data" class="pilha">
+    <p class="sub">Copia estrutura, tema, estilo de edição, roteiro de edição (plano a plano), movimento, cor e onde
+      cada efeito entra. As falas, as imagens e a música são novas (copiar o conteúdo de outro criador dá
+      desmonetização e strike). O YouTube não deixa baixar vídeos por app: envie o arquivo que você tem.</p>
+    <input type="file" name="arquivo" accept="video/*" required aria-label="Arquivo do vídeo">
+    <input type="hidden" name="titulo" value="{{ v.titulo }}">
+    <button class="botao pequeno primario" type="submit">Estudar quadro a quadro</button>
+  </form>
+</details>

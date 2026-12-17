@@ -109,6 +109,18 @@ async def obter(cena, estilo: EstiloPacote, largura: int, altura: int, indice: i
             v = None
         if v:
             return v
+        # 5.1: bancos abertos com licença (Openverse, Wikimedia Commons, NASA, The Met), sem chave
+        if ler_chave("LAMPWORKS_BUSCA_ABERTA") != "0" and cena.busca_banco:
+            try:
+                import asyncio
+
+                from lampworks import midia_busca
+
+                achado = await asyncio.to_thread(midia_busca.melhor, cena.busca_banco, "imagem", vertical, usados)
+            except Exception:
+                achado = None
+            if achado:
+                return Visual(Path(achado["arquivo"]), "banco_aberto", achado["credito"])
     desenhar(cena, estilo, largura, altura, indice, destino, posicao_legenda)
     return Visual(destino, "codigo", "Cena desenhada pelo LampWorks")
 

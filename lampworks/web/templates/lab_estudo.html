@@ -15,6 +15,14 @@
 </section>
 
 {% if d.status == 'pronto' %}
+<section class="cartao" aria-labelledby="t-copiar">
+  <div class="cab"><h2 id="t-copiar">Copiar tudo deste vídeo</h2>
+    <span class="meta">estrutura, ritmo, transições, câmera, cor, texto e onde cada efeito entra; falas, imagens e música novas</span></div>
+  <form method="post" action="/lab/estudo/{{ d.id }}/copiar-tudo" class="linha-form">
+    <input name="nome_canal" maxlength="80" placeholder="Nome do canal do Molde novo" aria-label="Nome do canal">
+    <button class="botao primario" type="submit">Criar Molde que copia tudo</button>
+  </form>
+</section>
 {% set v = d.visual %}{% set a = d.audio %}
 <section aria-labelledby="t-res">
   <div class="cab"><h2 id="t-res">O que foi medido</h2></div>

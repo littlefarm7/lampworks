@@ -240,3 +240,52 @@ def ficha_md(est: dict) -> str:
                       f"{m['transicao_entrada']} ({m['transicao_medida']}) | {m['camera']} ({m['curva']}) | "
                       f"{'; '.join(m['texto_lido']) or ('sim' if m['texto_na_tela'] else '-')} |")
     return "\n".join(linhas) + "\n"
+
+
+def molde_que_copia(estudo_id: int, nome_canal: str, nicho: str = "") -> dict:
+    """Molde novo que copia TUDO o que foi medido na referência: duração, formato, paleta, cor medida, ritmo,
+    transições, câmera e curva, estilo do texto, e liga o reference-lock (o roteiro de edição segue a referência
+    plano a plano). A narração do vídeo novo é escrita de novo: falas, imagens e música da referência não entram."""
+    from lampworks import cor, estudos, moldes, receitas
+
+    e = estudos.obter(estudo_id)
+    if e is None or e.status != "pronto":
+        raise ValueError("Estudo não encontrado ou ainda não pronto.")
+    est = obter(estudo_id)
+    dec = _ler(Path(e.pasta), "decomposicao.json", {})
+    w, h = (dec.get("resumo", {}).get("resolucao_analise") or [16, 9])[:2]
+    formato = "short" if h > w and est["duracao_s"] <= 180 else "longo"
+    r = receitas.receita_de_estudo(estudo_id, f"cópia de {e.titulo}"[:60])
+    paleta = [c for c in (est["cor"].get("paleta_geral") or []) if isinstance(c, str)][:5]
+    # a cor de acento é a mais saturada da paleta (laranja, amarelo...), não o fundo
+    def saturacao(hx: str) -> float:
+        rr, gg, bb = (int(hx[i:i + 2], 16) for i in (1, 3, 5))
+        return (max(rr, gg, bb) - min(rr, gg, bb)) / 255
+    if paleta:
+        acento = max(paleta, key=saturacao)
+        paleta = [acento] + [c for c in paleta if c != acento]
+    tipo = est["texto"].get("tipografia") or {}
+    alvo_cor = cor.alvo_valido({"luz": est["cor"]["luz_media"], "contraste": est["cor"]["contraste_medio"],
+                                "saturacao": est["cor"]["saturacao_media"],
+                                "temperatura": est["cor"]["temperatura_media"]})
+    tracos = "; ".join(f"{p['o_que']}: {p['decisao']}" for p in r["passos"])[:1400]
+    dados = moldes.padrao(nome_canal, nicho=nicho or e.nicho, formato=formato,
+                          duracao_alvo_s=int(max(10, min(3600, round(est["duracao_s"])))))
+    campos = {
+        "paleta": paleta or dados.paleta,
+        "legenda": {"caixa_alta": bool((tipo.get("caixa_alta_pct") or 0) > 50)},
+        "producao": {
+            "referencia_estudo_id": estudo_id, "referencia_lock": True, "aprovado": False,
+            "look": "medido" if alvo_cor else "neutro", "cor_medida": alvo_cor,
+            "curva_movimento": r["campos"].get("producao.curva_movimento", "suave"),
+            "ritmo_cena_s": r["campos"].get("producao.ritmo_cena_s", 0.0), "receita": r["slug"],
+            "linguagem_visual": ("Copiar a linguagem da referência: " + tracos)[:1500],
+            "limitacoes": "Narração, imagens e música são novas (não se copia o conteúdo de outro criador).",
+        },
+    }
+    m = moldes.criar(moldes.mesclar_campos(dados, campos), f"copia tudo do estudo {estudo_id}")
+    return {"molde_id": m.id, "formato": formato, "duracao_alvo_s": dados.duracao_alvo_s, "paleta": campos["paleta"],
+            "cor_medida": alvo_cor, "receita": r["slug"], "reference_lock": True,
+            "copia": ["duração", "formato", "paleta e cor medida", "ritmo de corte", "transições", "câmera e curva",
+                      "texto na tela", "efeitos nos cortes", "roteiro de edição plano a plano"],
+            "nao_copia": ["falas", "imagens", "música", "personagens e marcas"]}

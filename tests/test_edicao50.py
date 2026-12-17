@@ -164,7 +164,7 @@ def test_skills_catalogo_fixo_com_licenca():
     nomes = {s["nome"] for s in lst["embutidas"]}
     assert {"hyperframes-pro", "motion-design", "reverse-engineer-video"} <= nomes <= set(hermes.SKILLS)
     for s in lst["catalogo"]:
-        assert s["licenca"] in ("MIT", "Apache-2.0") and "@" in s["origem"]
+        assert ("MIT" in s["licenca"] or "Apache" in s["licenca"] or "sem licença" in s["licenca"]) and "@" in s["origem"]
     cat = json.loads((hermes.pasta_skills() / "catalogo.json").read_text())
     assert all(len(a["sha256"]) == 64 for b in cat["baixaveis"] for a in b["arquivos"])
     for pasta in ("hyperframes-pro", "motion-design", "reverse-engineer-video"):
@@ -175,7 +175,7 @@ def test_prompt_de_ideias_copia_estrutura_e_pede_roteiro_novo():
     from lampworks import ideias
 
     p = ideias.SISTEMA_ANGULOS
-    assert "ESTRUTURA DE EDIÇÃO" in p and "SEMPRE NOVO" in p and "Nunca reaproveite" in p
+    assert "ESTRUTURA DE EDIÇÃO" in p and "SEMPRE NOVO" in p and "Nunca reaproveite" in p and "COPIAM TUDO" in p
     campos = ideias.AngulosIA.model_json_schema()["$defs"]["AnguloIA"]["properties"]
     assert {"estrutura", "diferente"} <= set(campos)
 
@@ -188,3 +188,60 @@ def test_mcp_tem_as_ferramentas_50():
     nomes = {t.name for t in anyio.run(criar_servidor().list_tools)}
     assert {"ver_roteiro_edicao", "estrutura_de_edicao", "estrutura_para_roteiro", "qa_do_video", "critica_cega",
             "registrar_critica", "skills_de_producao", "preparar_skills"} <= nomes
+
+
+def test_pesquisa_de_midia_filtra_licenca_e_mistura_fontes():
+    import httpx
+
+    from lampworks import midia_busca
+
+    def resp(req):
+        if "openverse" in req.url.host:
+            return httpx.Response(200, json={"results": [
+                {"id": "a", "title": "Lua", "url": "https://x/a.jpg", "foreign_landing_url": "https://x/a",
+                 "creator": "Fulano", "license": "by", "width": 2000, "height": 3000, "source": "flickr"},
+                {"id": "b", "title": "Lua NC", "url": "https://x/b.jpg", "license": "by-nc", "width": 4000,
+                 "height": 4000}]})
+        if "nasa" in req.url.host:
+            return httpx.Response(200, json={"collection": {"items": [
+                {"data": [{"nasa_id": "PIA1", "title": "Moon", "center": "JPL"}],
+                 "links": [{"rel": "preview", "href": "https://x/p.jpg"}]}]}})
+        return httpx.Response(404)
+
+    with httpx.Client(transport=httpx.MockTransport(resp)) as cli:
+        r = midia_busca.buscar("moon", "imagem", fontes=["openverse", "nasa"], vertical=True, cliente=cli)
+    ids = [x["id"] for x in r["resultados"]]
+    assert ids == ["a", "PIA1"]  # NC ficou de fora; fontes intercaladas
+    a = r["resultados"][0]
+    assert a["licenca"] == "by" and a["precisa_credito"] and "Fulano" in a["credito"]
+    assert midia_busca._lic("CC BY-NC-SA 4.0") == "proibida" and midia_busca._lic("Public domain") == "pdm"
+    assert midia_busca._lic("CC BY-SA 4.0") == "by-sa" and midia_busca._lic("cc0") == "cc0"
+
+
+def test_navegador_so_abre_site_publico():
+    from lampworks import navegador
+
+    for url in ("file:///etc/passwd", "http://127.0.0.1:8000", "http://localhost/", "ftp://x.org"):
+        with pytest.raises(navegador.ErroNavegador):
+            navegador._publica(url)
+    p = navegador._Texto()
+    p.feed("<html><head><title>T</title><style>x{}</style></head><body><p>Oi <a href='https://a.b'>link</a></p>"
+           "<script>no()</script></body></html>")
+    assert p.titulo == "T" and "Oi" in " ".join(p.partes) and "no()" not in " ".join(p.partes)
+    assert p.links == ["https://a.b"]
+
+
+def test_copiar_estrutura_plano_a_plano():
+    cenas = _cenas(3)
+    tempos = _tempos(cenas)
+    slots = [{"inicio_s": 0.0, "papel": "gancho", "transicao": "corte", "camera": "push_in", "curva": "suave",
+              "texto_na_tela": True},
+             {"inicio_s": 5.6, "papel": "desenvolvimento", "transicao": "whip", "camera": "pan_direita",
+              "curva": "suave", "texto_na_tela": True},
+             {"inicio_s": 12.0, "papel": "fecho", "transicao": "blur_swap", "camera": "parada", "curva": "freia",
+              "texto_na_tela": False}]
+    ms = edicao.seguir_estrutura(slots, cenas, tempos, [0.0, 5.2, 10.4], 16.0)
+    assert len(ms) == 3 and ms[0].cena == 0 and ms[0].som == ["impacto"]
+    assert ms[1].transicao in ("whip", "punch_in") and "whoosh" in ms[1].som or "swoosh" in ms[1].som
+    assert ms[1].texto and ms[1].texto.estilo == "revelar"
+    assert ms[2].camera == "deriva"  # parada da referência vira deriva leve

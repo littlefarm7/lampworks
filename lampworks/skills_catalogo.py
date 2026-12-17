@@ -23,6 +23,11 @@ EMBUTIDAS = {
     "reverse-engineer-video": {"origem": "LampWorks, método do REV (Bajanpunkw) e do simcraft", "licenca": "MIT",
                                "para_que": "estrutura de edição medida na referência; copia a linguagem, nunca o "
                                            "conteúdo; crítico cego"},
+    **{g: {"origem": "greensock/gsap-skills (oficial do GSAP)", "licenca": "MIT",
+           "para_que": "GSAP certo (o motor de animação do HyperFrames): " + g.removeprefix("gsap-")}
+       for g in ['gsap-core', 'gsap-frameworks', 'gsap-performance', 'gsap-plugins', 'gsap-react', 'gsap-scrolltrigger', 'gsap-timeline', 'gsap-utils']},
+    **{m: {"origem": "charlie947/motion-graphics-skills", "licenca": "MIT",
+           "para_que": "motion graphics de lançamento: " + m.removeprefix("mg-")} for m in ['mg-animated-chart', 'mg-apple-launch-film', 'mg-brand-intake', 'mg-launch-video', 'mg-loop-cover', 'mg-milestone-reveal', 'mg-model-showdown', 'mg-motion-brief-writer', 'mg-motion-effects', 'mg-motion-prompt-writer', 'mg-newsletter-promo', 'mg-reel-export', 'mg-reference-to-motion', 'mg-title-sequence-3d', 'mg-vox-explainer']},
     "editor-de-video": {"origem": "LampWorks", "licenca": "do LampWorks",
                         "para_que": "editor-chefe: roteiro de edição completo de todo vídeo"},
     "controle-de-qualidade": {"origem": "LampWorks", "licenca": "do LampWorks",
@@ -31,7 +36,8 @@ EMBUTIDAS = {
     "produzir-video": {"origem": "LampWorks", "licenca": "do LampWorks", "para_que": "fluxo completo da produção"},
 }
 SEMPRE = ("hyperframes-pro", "motion-design", "editor-de-video", "controle-de-qualidade", "roteirista",
-          "produzir-video")
+          "produzir-video", "gsap-core", "gsap-timeline", "gsap-performance", "mg-motion-effects",
+          "mg-reference-to-motion", "mg-motion-brief-writer")
 TIPOS = {"short": ["motion"], "longo": ["motion"], "explicativo": ["explicativo", "motion"], "dados": ["dados"],
          "personagem": ["motion"], "voz_propria": ["voz_propria"], "falado": ["falado"], "3d": ["3d"],
          "efeitos": ["efeitos"], "motion": ["motion"]}
@@ -115,6 +121,10 @@ def preparar(tipo_projeto: str = "short", com_referencia: bool = False, baixar_f
     if com_referencia:
         tags.add("referencia")
     embutidas = list(SEMPRE) + (["reverse-engineer-video"] if com_referencia else [])
+    extras = {"explicativo": ["mg-vox-explainer", "mg-animated-chart"], "dados": ["mg-animated-chart",
+              "mg-milestone-reveal"], "motion": ["mg-launch-video", "mg-title-sequence-3d"]}
+    for tag in tags:
+        embutidas += [x for x in extras.get(tag, []) if x not in embutidas]
     instaladas, baixadas, falhas = [], [], []
     for nome in embutidas:
         destino = _instalar_no_hermes(hermes.pasta_skills() / nome, nome)

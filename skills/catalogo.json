@@ -1,5 +1,5 @@
 {
- "versao": 1,
+ "versao": 2,
  "baixaveis": [
   {
    "nome": "simcraft-motion-graphics",
@@ -464,6 +464,2512 @@
      "sha256": "b2f2abe0009652f864df0a559674373b900d314d252f4a163972e21631326b15"
     }
    ]
+  },
+  {
+   "nome": "vidmoat-pacing",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: pacing",
+   "tipos": [
+    "motion",
+    "efeitos",
+    "explicativo",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/pacing/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "8330d8392671152dfa9cd3d3dc02bb199543c1eb7853e4ca269e89cd1523a8a4"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-beat-sync",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: beat-sync",
+   "tipos": [
+    "motion",
+    "efeitos",
+    "explicativo",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/beat-sync/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "8cd595bfbed582c89813389bbfb2f38aede02abaddf2d5187bfb8f3979407b66"
+    },
+    {
+     "caminho": "skills/vidmoat/beat-sync/references/amv-fan-edit.md",
+     "destino": "references/amv-fan-edit.md",
+     "sha256": "dfdcfa49e2ddda2ab01b6619060798192e8b7b126a62e9927c2f37023c11a1b9"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-music-montage",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: music-montage",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/music-montage/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "284ee5470a830bbb33ce7ba7c77f09d4b4ba4da7a1a460588fa6373ec9b9a925"
+    },
+    {
+     "caminho": "skills/vidmoat/music-montage/references/music-performance.md",
+     "destino": "references/music-performance.md",
+     "sha256": "613ce496d316585975f590e2b7f4c38dcc966f8406a436358ac02b943e4fe866"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-motion-designer",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: motion-designer",
+   "tipos": [
+    "motion",
+    "efeitos",
+    "explicativo",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/motion-designer/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "ec3047e5b6f1ddd30773c1c16c3b7ca986b4e3af2566fc23b1f15b0bc4ebb79c"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-trailer-editor",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: trailer-editor",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/trailer-editor/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "f0696694c3a61045a6f7eb7fe086818a6326acf5782950493781fec0e9db8057"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-doc-storyteller",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: doc-storyteller",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/doc-storyteller/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "3a21ba1dcf1fbd4bd07cb04ea96bc8d9bf01162a154b850c91f22204f2099842"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-general-edit",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: general-edit",
+   "tipos": [
+    "motion",
+    "efeitos",
+    "explicativo",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/general-edit/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "fbc481b2b96459add8ea5e2f8e8621f9e9ad70c73cfb5b8e43972828894afa28"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-speed-ramps",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: speed-ramps",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/speed-ramps/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "b29adfb64b240416432167733e2afc663d033404b2e5b5ba00fb39846ac8d524"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-highlight-reel",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: highlight-reel",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/highlight-reel/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "843a49eae005b83f33dd82e808eed646bf476877aff0cf3bf22f2210871446b7"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-editing-glossary",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: editing-glossary",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/editing-glossary/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "afc81dd82b7ca3d5c9bab403cda5fec39b195435492b432443e173a2766b5f76"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-music-video-editor",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: music-video-editor",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/music-video-editor/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "27d98e2e1b3a686dd03d228e24a52bcca03805a10f24b598e779541b32bb8a40"
+    },
+    {
+     "caminho": "skills/vidmoat/music-video-editor/scripts/beat-grid.mjs",
+     "destino": "scripts/beat-grid.mjs",
+     "sha256": "57c169a110dcc8946f629e292409d87b89d0e589c3e92706ca385d8b8c273ec2"
+    }
+   ]
+  },
+  {
+   "nome": "vidmoat-brand-guardian",
+   "repo": "vidmoat/skills",
+   "commit": "ec2c2a944a2d4524d4b3affc6af315511946d6b5",
+   "licenca": "Apache-2.0 (scripts) / CC-BY-4.0 (texto)",
+   "para_que": "especialista de edição vidmoat: brand-guardian",
+   "tipos": [
+    "efeitos",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/vidmoat/brand-guardian/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "c0f568b5baac09b468b13d53d6aa65ca157b595d44753ebbd94faf7213f59c5a"
+    }
+   ]
+  },
+  {
+   "nome": "video-use",
+   "repo": "browser-use/video-use",
+   "commit": "43cfc566833548093455c9d4a46bd69913b7e552",
+   "licenca": "MIT",
+   "para_que": "editar material bruto: cortes, escolha de takes e ritmo (Browser Use)",
+   "tipos": [
+    "falado",
+    "voz_propria"
+   ],
+   "arquivos": [
+    {
+     "caminho": "README.md",
+     "destino": "README.md",
+     "sha256": "9b309e879f776f7e5c7520f097253aef3a9214a299fea5bba69e0513d52011e9"
+    },
+    {
+     "caminho": "SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "d3bbeb19bc0e81e197d74806fba15e0a5f5694a0cdf33f0a2348bffe8472a27b"
+    },
+    {
+     "caminho": "helpers/grade.py",
+     "destino": "helpers/grade.py",
+     "sha256": "f5df58e81f31c95a621ffba5973fd866f6662fc481a36ebd37a2e68eb81220c2"
+    },
+    {
+     "caminho": "helpers/pack_transcripts.py",
+     "destino": "helpers/pack_transcripts.py",
+     "sha256": "f9e419def5f0a014d5e1fd16fdad801013ae068854c1d474c3492297e2304f4b"
+    },
+    {
+     "caminho": "helpers/render.py",
+     "destino": "helpers/render.py",
+     "sha256": "6bbde45ad5929c7c94fa068996f81e0c44b55a9c9dedcf716fc24c071a5c8dd7"
+    },
+    {
+     "caminho": "helpers/timeline_view.py",
+     "destino": "helpers/timeline_view.py",
+     "sha256": "69aee88e4204f86127740cca9de6a6eaa75a558df1bb07745dd62f69a3c2e9cf"
+    },
+    {
+     "caminho": "helpers/transcribe.py",
+     "destino": "helpers/transcribe.py",
+     "sha256": "5b61a5f92db9baf6e7f7f3ee88d0afaed8485e5f7b537a38e90f87ce8c76e58a"
+    },
+    {
+     "caminho": "helpers/transcribe_batch.py",
+     "destino": "helpers/transcribe_batch.py",
+     "sha256": "fcb240f1f2fc422df01d09c2a53335e0b61fa110aac924f9c479c685a52882a1"
+    },
+    {
+     "caminho": "install.md",
+     "destino": "install.md",
+     "sha256": "9a78c92932864a728cfe80700d1a6bd5a4c4b4cf2d3f4694f3fd53b49fc93394"
+    },
+    {
+     "caminho": "poster.html",
+     "destino": "poster.html",
+     "sha256": "9fdded774997b1a502084be4a31ed62d56ad5f0249c939bf6a030da30ac56656"
+    },
+    {
+     "caminho": "pyproject.toml",
+     "destino": "pyproject.toml",
+     "sha256": "4b27fdf0275016a5427416ee9a939ed5c8a756af02427394478d416b0909632d"
+    },
+    {
+     "caminho": "skills/manim-video/README.md",
+     "destino": "skills/manim-video/README.md",
+     "sha256": "a30f3ec6105d5b23bc5ec28e8e2809e9ceed49f1fd816570d5b5656d0aa65819"
+    },
+    {
+     "caminho": "skills/manim-video/SKILL.md",
+     "destino": "skills/manim-video/SKILL.md",
+     "sha256": "478ff04a7e3ecf9157b14fc2c24b4ae3fef7460debf27c4ecbe361bf26b0ac29"
+    },
+    {
+     "caminho": "skills/manim-video/references/animation-design-thinking.md",
+     "destino": "skills/manim-video/references/animation-design-thinking.md",
+     "sha256": "87812340f4756f5e2cc653e6e13ec922562a58483bcd66a5317c19ace5e08220"
+    },
+    {
+     "caminho": "skills/manim-video/references/animations.md",
+     "destino": "skills/manim-video/references/animations.md",
+     "sha256": "e00bf77a8e17bf457b7669175ac5dc9ffa68e93d35b3f092036a6077892ba51d"
+    },
+    {
+     "caminho": "skills/manim-video/references/camera-and-3d.md",
+     "destino": "skills/manim-video/references/camera-and-3d.md",
+     "sha256": "36a17d79a0d7b9b11b8e645417f10ebcd2e051228c06867611a3271db7f28ad4"
+    },
+    {
+     "caminho": "skills/manim-video/references/decorations.md",
+     "destino": "skills/manim-video/references/decorations.md",
+     "sha256": "dfd7bd79a57a0b1860aae5a5d6d282b1b517445457db4d4493519d77c0f568de"
+    },
+    {
+     "caminho": "skills/manim-video/references/equations.md",
+     "destino": "skills/manim-video/references/equations.md",
+     "sha256": "7408d2688b497f423770e33408d883d54e293a1ba3abb892ebb799a698b50e38"
+    },
+    {
+     "caminho": "skills/manim-video/references/graphs-and-data.md",
+     "destino": "skills/manim-video/references/graphs-and-data.md",
+     "sha256": "347847bc60f1e5f00ab8ad0f81deede00e8c702b3e1d13a22358e358f370be12"
+    },
+    {
+     "caminho": "skills/manim-video/references/mobjects.md",
+     "destino": "skills/manim-video/references/mobjects.md",
+     "sha256": "771421e463b526dcc4e2593ae327358ef26919f698c48ee4e32cc7749d32dcda"
+    },
+    {
+     "caminho": "skills/manim-video/references/paper-explainer.md",
+     "destino": "skills/manim-video/references/paper-explainer.md",
+     "sha256": "ab67495a01e60f2c45afded7c3c80a4e4501c841a562d1a6d305cc74787a4fc4"
+    },
+    {
+     "caminho": "skills/manim-video/references/production-quality.md",
+     "destino": "skills/manim-video/references/production-quality.md",
+     "sha256": "d9f41d3c58396a94750e6d7c56c9fe5aaa0d067679df059adbe472ceab87d9c0"
+    },
+    {
+     "caminho": "skills/manim-video/references/rendering.md",
+     "destino": "skills/manim-video/references/rendering.md",
+     "sha256": "8a326d4081d658018fccb8ee4df34be6a945b40466f08f4675924f98649c6ac2"
+    },
+    {
+     "caminho": "skills/manim-video/references/scene-planning.md",
+     "destino": "skills/manim-video/references/scene-planning.md",
+     "sha256": "c54a8cf6cf864ff5a60d4569e4e285f0fca88e40f3cbff1350b70b099af319e0"
+    },
+    {
+     "caminho": "skills/manim-video/references/troubleshooting.md",
+     "destino": "skills/manim-video/references/troubleshooting.md",
+     "sha256": "7ee9880cf32ab2b4e1eeaa289464f211e96e9510004635ade59ee6660a4909df"
+    },
+    {
+     "caminho": "skills/manim-video/references/updaters-and-trackers.md",
+     "destino": "skills/manim-video/references/updaters-and-trackers.md",
+     "sha256": "96c024dce576750a917277e0f4e09135fa7be25ea7e9248b702d36533b22dae5"
+    },
+    {
+     "caminho": "skills/manim-video/references/visual-design.md",
+     "destino": "skills/manim-video/references/visual-design.md",
+     "sha256": "6703a312d9e35820a84140343b5c484050874ff19daf5c72789fa00cc1644c99"
+    },
+    {
+     "caminho": "skills/manim-video/scripts/setup.sh",
+     "destino": "skills/manim-video/scripts/setup.sh",
+     "sha256": "e7563c458764c1b369c26f874cf94acbe43db8f9a3b1e0d9d735230f5d895bae"
+    },
+    {
+     "caminho": "tests/test_render_captions.py",
+     "destino": "tests/test_render_captions.py",
+     "sha256": "a527dbd468e84727d2f0b419b9a56a0b18d391a0f6b5182aad2d1f77b767214e"
+    },
+    {
+     "caminho": "tests/test_render_fps.py",
+     "destino": "tests/test_render_fps.py",
+     "sha256": "16704cebba3a34371fdcac2bed079a0012c609e0373694beb81444ecb30a12dc"
+    },
+    {
+     "caminho": "tests/test_render_orientation.py",
+     "destino": "tests/test_render_orientation.py",
+     "sha256": "9bdd7c473b28bd79d009057fd3cb6767b441b2e4cc47f3d63932c975a93c7912"
+    }
+   ]
+  },
+  {
+   "nome": "video-use-manim",
+   "repo": "browser-use/video-use",
+   "commit": "43cfc566833548093455c9d4a46bd69913b7e552",
+   "licenca": "MIT",
+   "para_que": "animações matemáticas/explicativas com Manim",
+   "tipos": [
+    "explicativo",
+    "dados"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/manim-video/README.md",
+     "destino": "README.md",
+     "sha256": "a30f3ec6105d5b23bc5ec28e8e2809e9ceed49f1fd816570d5b5656d0aa65819"
+    },
+    {
+     "caminho": "skills/manim-video/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "478ff04a7e3ecf9157b14fc2c24b4ae3fef7460debf27c4ecbe361bf26b0ac29"
+    },
+    {
+     "caminho": "skills/manim-video/references/animation-design-thinking.md",
+     "destino": "references/animation-design-thinking.md",
+     "sha256": "87812340f4756f5e2cc653e6e13ec922562a58483bcd66a5317c19ace5e08220"
+    },
+    {
+     "caminho": "skills/manim-video/references/animations.md",
+     "destino": "references/animations.md",
+     "sha256": "e00bf77a8e17bf457b7669175ac5dc9ffa68e93d35b3f092036a6077892ba51d"
+    },
+    {
+     "caminho": "skills/manim-video/references/camera-and-3d.md",
+     "destino": "references/camera-and-3d.md",
+     "sha256": "36a17d79a0d7b9b11b8e645417f10ebcd2e051228c06867611a3271db7f28ad4"
+    },
+    {
+     "caminho": "skills/manim-video/references/decorations.md",
+     "destino": "references/decorations.md",
+     "sha256": "dfd7bd79a57a0b1860aae5a5d6d282b1b517445457db4d4493519d77c0f568de"
+    },
+    {
+     "caminho": "skills/manim-video/references/equations.md",
+     "destino": "references/equations.md",
+     "sha256": "7408d2688b497f423770e33408d883d54e293a1ba3abb892ebb799a698b50e38"
+    },
+    {
+     "caminho": "skills/manim-video/references/graphs-and-data.md",
+     "destino": "references/graphs-and-data.md",
+     "sha256": "347847bc60f1e5f00ab8ad0f81deede00e8c702b3e1d13a22358e358f370be12"
+    },
+    {
+     "caminho": "skills/manim-video/references/mobjects.md",
+     "destino": "references/mobjects.md",
+     "sha256": "771421e463b526dcc4e2593ae327358ef26919f698c48ee4e32cc7749d32dcda"
+    },
+    {
+     "caminho": "skills/manim-video/references/paper-explainer.md",
+     "destino": "references/paper-explainer.md",
+     "sha256": "ab67495a01e60f2c45afded7c3c80a4e4501c841a562d1a6d305cc74787a4fc4"
+    },
+    {
+     "caminho": "skills/manim-video/references/production-quality.md",
+     "destino": "references/production-quality.md",
+     "sha256": "d9f41d3c58396a94750e6d7c56c9fe5aaa0d067679df059adbe472ceab87d9c0"
+    },
+    {
+     "caminho": "skills/manim-video/references/rendering.md",
+     "destino": "references/rendering.md",
+     "sha256": "8a326d4081d658018fccb8ee4df34be6a945b40466f08f4675924f98649c6ac2"
+    },
+    {
+     "caminho": "skills/manim-video/references/scene-planning.md",
+     "destino": "references/scene-planning.md",
+     "sha256": "c54a8cf6cf864ff5a60d4569e4e285f0fca88e40f3cbff1350b70b099af319e0"
+    },
+    {
+     "caminho": "skills/manim-video/references/troubleshooting.md",
+     "destino": "references/troubleshooting.md",
+     "sha256": "7ee9880cf32ab2b4e1eeaa289464f211e96e9510004635ade59ee6660a4909df"
+    },
+    {
+     "caminho": "skills/manim-video/references/updaters-and-trackers.md",
+     "destino": "references/updaters-and-trackers.md",
+     "sha256": "96c024dce576750a917277e0f4e09135fa7be25ea7e9248b702d36533b22dae5"
+    },
+    {
+     "caminho": "skills/manim-video/references/visual-design.md",
+     "destino": "references/visual-design.md",
+     "sha256": "6703a312d9e35820a84140343b5c484050874ff19daf5c72789fa00cc1644c99"
+    },
+    {
+     "caminho": "skills/manim-video/scripts/setup.sh",
+     "destino": "scripts/setup.sh",
+     "sha256": "e7563c458764c1b369c26f874cf94acbe43db8f9a3b1e0d9d735230f5d895bae"
+    }
+   ]
+  },
+  {
+   "nome": "earshot",
+   "repo": "Leonxlnx/earshot",
+   "commit": "7a7f7c5c70d4a763a1eca4b3666af7c77e313f97",
+   "licenca": "MIT",
+   "para_que": "efeitos sonoros feitos na CPU (922 desenhos aprendidos de gravações em domínio público); precisa do pacote earshot",
+   "tipos": [
+    "efeitos",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/earshot/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "41425a9986200073533d31d16bfdf1c5221151c0440db4fc2d049158ea09117b"
+    }
+   ]
+  },
+  {
+   "nome": "earshot-real-sound",
+   "repo": "Leonxlnx/earshot",
+   "commit": "7a7f7c5c70d4a763a1eca4b3666af7c77e313f97",
+   "licenca": "MIT",
+   "para_que": "encaixar som real no vídeo",
+   "tipos": [
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/real-sound/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "4810cd9a42676d927ca3cee29933bdbf2ddb92976e869fa439f38531bbc59a0e"
+    },
+    {
+     "caminho": "skills/real-sound/references/design-format.md",
+     "destino": "references/design-format.md",
+     "sha256": "d02b5163f1add9df79101b15493979b4afb0abd40221a63f78fb606cddbf7c24"
+    },
+    {
+     "caminho": "skills/real-sound/references/licences.md",
+     "destino": "references/licences.md",
+     "sha256": "b3148cc87015d54ce30e0e0ac7117e1092cb3b64f034eca31e5ce8101a348374"
+    },
+    {
+     "caminho": "skills/real-sound/references/process.md",
+     "destino": "references/process.md",
+     "sha256": "10bac9eed994ead133699e22f5010f1fcb7a426c3037959abded7b77ee69d49b"
+    },
+    {
+     "caminho": "skills/real-sound/references/sound-design.md",
+     "destino": "references/sound-design.md",
+     "sha256": "199c18ada0ff8a5782479bd41eb90fd2011eafa188a251a837f95b94bb5f5389"
+    },
+    {
+     "caminho": "skills/real-sound/references/troubleshooting.md",
+     "destino": "references/troubleshooting.md",
+     "sha256": "15459cbac0dfb0b060ba0521f81e21ebc4aea9d3df09606e3ce1f4708daa2963"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/analyze.py",
+     "destino": "scripts/analyze.py",
+     "sha256": "b3d450d895d74214656c290e9240848ac49ed03175451598f8e59a7872ced208"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/arrange.py",
+     "destino": "scripts/arrange.py",
+     "sha256": "e90d919d0a9d3835e9a822ef5324d41afce74e39af7c2507b8e73fcb079c8552"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/audit.py",
+     "destino": "scripts/audit.py",
+     "sha256": "6c65d730dd98e25a3bea447ac21cd3ce0b5c0d29637a26ecfcfb9f0c43afd01b"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/credits.py",
+     "destino": "scripts/credits.py",
+     "sha256": "35f84bf5890adafb58bc0628f4208f80347468fd82fa805d66a25968ee28f545"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/licences.py",
+     "destino": "scripts/licences.py",
+     "sha256": "f45281439ef379828391cb68332c6555101a6297facd1180c38fbccc20af92b4"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/master.py",
+     "destino": "scripts/master.py",
+     "sha256": "77a1f133ecc372c5166399ec3849826130c5be82faffd2236708522caaa28798"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/mix.py",
+     "destino": "scripts/mix.py",
+     "sha256": "4c3d5b94e6141a8bd8942ff6e95c28cd791361b0aeb3c08eea46c24c274256d5"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/mux.mjs",
+     "destino": "scripts/mux.mjs",
+     "sha256": "b387c76f5f940451a3af10c3535d00bd085fad017652e64b1344b719092c15bc"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/qa.py",
+     "destino": "scripts/qa.py",
+     "sha256": "0244b29ac1d3b7c891698889e20aa21ebef107b7a30a084c76f9ae77a90d2aa1"
+    },
+    {
+     "caminho": "skills/real-sound/scripts/variant.py",
+     "destino": "scripts/variant.py",
+     "sha256": "39c5c35548c853c8b45da4436b4b6a11a1cdfe4b4dbedf490b9846f5c511772b"
+    },
+    {
+     "caminho": "skills/real-sound/templates/SOUND_BRIEF.md",
+     "destino": "templates/SOUND_BRIEF.md",
+     "sha256": "4f4f7fb073a93764b5f2dd1c26b3ef5f86992d60c9b532cd3b2c58db8279e808"
+    },
+    {
+     "caminho": "skills/real-sound/templates/arc.json",
+     "destino": "templates/arc.json",
+     "sha256": "25f36746c18468f38fe9dade8b4cfbdd9eacef6dd43b3bce8e61fa97d32ee902"
+    },
+    {
+     "caminho": "skills/real-sound/templates/audit_entry.json",
+     "destino": "templates/audit_entry.json",
+     "sha256": "cc4dc8fa1fff459d60223a71f82f6c249c1cca97f6542ea2b906ff8c1b0ae4fe"
+    },
+    {
+     "caminho": "skills/real-sound/templates/cues.json",
+     "destino": "templates/cues.json",
+     "sha256": "8b4b60bef715948a3400a765937c5209ee98c3258fa35132f7b97b3d8a6ee303"
+    },
+    {
+     "caminho": "skills/real-sound/templates/design_fragment.json",
+     "destino": "templates/design_fragment.json",
+     "sha256": "1388f4ebe4c08930f8b6db454497a5f7c873797e0821b697200a3d9288b601de"
+    },
+    {
+     "caminho": "skills/real-sound/templates/manifest_entry.json",
+     "destino": "templates/manifest_entry.json",
+     "sha256": "124447d4f563f8541518dc2bd10561e9d4b87a4137b74991197d191883edd93b"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/critic_director.md",
+     "destino": "templates/prompts/critic_director.md",
+     "sha256": "52840ae7b9cbbe8d6587a6a4f8a985ccf7537270abc1cdd4727983dc9597b6dd"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/critic_edges.md",
+     "destino": "templates/prompts/critic_edges.md",
+     "sha256": "b23957fcb7b1e375fe319cb7ab49a26b5bf9d6f00f68eb4ebbc6bb054586c342"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/critic_masking.md",
+     "destino": "templates/prompts/critic_masking.md",
+     "sha256": "96cedc89296263fa6cb3318328217ef29f0220655ff5975f19afe1d10809ac59"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/critic_sync.md",
+     "destino": "templates/prompts/critic_sync.md",
+     "sha256": "607072d2858080a102a4d28c8b95160c8aa2c6f34590c03de52ea7ac4b648f17"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/critic_tonal.md",
+     "destino": "templates/prompts/critic_tonal.md",
+     "sha256": "32f52f61b31e67b4f16bb8bff37a64c55fd30b873f8ccb6839224c03edd002df"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/designer.md",
+     "destino": "templates/prompts/designer.md",
+     "sha256": "e077b95dc39d4e2feae6007cdc877529b3f66c018cc06717ccbe25e7435fd1c8"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/fixer.md",
+     "destino": "templates/prompts/fixer.md",
+     "sha256": "619141714e4648cb3c90032ede95fa2438931e753a657a9c11481e70627a1a65"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/licence_audit.md",
+     "destino": "templates/prompts/licence_audit.md",
+     "sha256": "a7c8aee51fe30bd06c4aef53ab83f6587310359db5418a7c374a3cbe1a3d8f96"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/music_supervisor.md",
+     "destino": "templates/prompts/music_supervisor.md",
+     "sha256": "a9fed9c3075ae1769717932e456b0b379940c264a951d6ccc563a6a41d1471ca"
+    },
+    {
+     "caminho": "skills/real-sound/templates/prompts/sourcing.md",
+     "destino": "templates/prompts/sourcing.md",
+     "sha256": "a05c61567e707187b6eb81a667931a4344b9374734ce3f8988e8d4f0ba76eac9"
+    },
+    {
+     "caminho": "skills/real-sound/templates/sounddesign.json",
+     "destino": "templates/sounddesign.json",
+     "sha256": "cda74dd778db5ca0ebf6f51d62efef8545c1f39688a10b264a73d73391c26da5"
+    }
+   ]
+  },
+  {
+   "nome": "ffmpeg-skill",
+   "repo": "kajisho5/ffmpeg-skill",
+   "commit": "041d3f3a8ef97c76a248ea68db72eff2271f3cf9",
+   "licenca": "MIT",
+   "para_que": "41 ferramentas FFmpeg locais (corte, legenda, reenquadrar, volume, exportação)",
+   "tipos": [
+    "falado",
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/ffmpeg-skill/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "b4b107c64e82fe651c056254f1e4300bd9af03c70205111f0bfb217d8d0a0a82"
+    }
+   ]
+  },
+  {
+   "nome": "zaddy-audio-polish",
+   "repo": "zaddy99999/video-editing-skills",
+   "commit": "e2b8e1c3d1685de0a4f3d00efbf758988244c492",
+   "licenca": "MIT",
+   "para_que": "vídeo curto: audio-polish",
+   "tipos": [
+    "short",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/audio-polish/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "dc4d1bbe1f6df322fb22ff0b717a6caecfbce59c18e0de5b8a2d72eb45f6d738"
+    },
+    {
+     "caminho": "skills/audio-polish/scripts/_lib.mjs",
+     "destino": "scripts/_lib.mjs",
+     "sha256": "986c80241b87a0d1a79a656c12933bc835f1b6ac8ebab50123c5867bbb1cc766"
+    },
+    {
+     "caminho": "skills/audio-polish/scripts/join.mjs",
+     "destino": "scripts/join.mjs",
+     "sha256": "cf4f786eb03f19b278b62b28c4d0d6f5ecef6d63b3b2b971e1a07e9c7cfbc2d2"
+    },
+    {
+     "caminho": "skills/audio-polish/scripts/loudnorm.mjs",
+     "destino": "scripts/loudnorm.mjs",
+     "sha256": "5b61bf0eaee551e6abb1c8383b783c3098de3f2ee1311249f9d81a43dd656b89"
+    },
+    {
+     "caminho": "skills/audio-polish/scripts/trim-silence.mjs",
+     "destino": "scripts/trim-silence.mjs",
+     "sha256": "0cf5d03496248ca17b8de4ae453efa5bc2651c62646311a54d3ba3eef1e44c8a"
+    }
+   ]
+  },
+  {
+   "nome": "zaddy-hook-overlay",
+   "repo": "zaddy99999/video-editing-skills",
+   "commit": "e2b8e1c3d1685de0a4f3d00efbf758988244c492",
+   "licenca": "MIT",
+   "para_que": "vídeo curto: hook-overlay",
+   "tipos": [
+    "short",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/hook-overlay/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "f541290a07d068b58e2c5482886d247ed50295e8b313544dacc62f278c6c3e73"
+    },
+    {
+     "caminho": "skills/hook-overlay/scripts/_lib.mjs",
+     "destino": "scripts/_lib.mjs",
+     "sha256": "986c80241b87a0d1a79a656c12933bc835f1b6ac8ebab50123c5867bbb1cc766"
+    },
+    {
+     "caminho": "skills/hook-overlay/scripts/render-hook.mjs",
+     "destino": "scripts/render-hook.mjs",
+     "sha256": "6c1529dca26fd8a670869042b54ebec7339d511535cf17cb333836e4a2e7d14b"
+    }
+   ]
+  },
+  {
+   "nome": "zaddy-render-qc",
+   "repo": "zaddy99999/video-editing-skills",
+   "commit": "e2b8e1c3d1685de0a4f3d00efbf758988244c492",
+   "licenca": "MIT",
+   "para_que": "vídeo curto: render-qc",
+   "tipos": [
+    "short",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/render-qc/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "86e6192d625ec2b34f6d99238f15ac955b7da9417797bd9291ad25ba11d74194"
+    },
+    {
+     "caminho": "skills/render-qc/scripts/_lib.mjs",
+     "destino": "scripts/_lib.mjs",
+     "sha256": "986c80241b87a0d1a79a656c12933bc835f1b6ac8ebab50123c5867bbb1cc766"
+    },
+    {
+     "caminho": "skills/render-qc/scripts/approve.mjs",
+     "destino": "scripts/approve.mjs",
+     "sha256": "210b577a8f126ace71b1149b6425fa4c33dcb4b64736e5e0a4752e66329c4a7d"
+    },
+    {
+     "caminho": "skills/render-qc/scripts/proof-sheet.mjs",
+     "destino": "scripts/proof-sheet.mjs",
+     "sha256": "0cbcc99752ed5d2cc6175fcf67ff3ea8412b4818c1ece9f480a4d94aaeb72140"
+    },
+    {
+     "caminho": "skills/render-qc/scripts/verify-render.mjs",
+     "destino": "scripts/verify-render.mjs",
+     "sha256": "231117345723a8123dd541824839189655b1ee804be2c2a976eb2e202507db11"
+    }
+   ]
+  },
+  {
+   "nome": "zaddy-captions",
+   "repo": "zaddy99999/video-editing-skills",
+   "commit": "e2b8e1c3d1685de0a4f3d00efbf758988244c492",
+   "licenca": "MIT",
+   "para_que": "vídeo curto: captions",
+   "tipos": [
+    "short",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/captions/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "b034dc8d31aea182810f40ee234b8662a552e0f62352ccbe877e6df71a8b6b40"
+    },
+    {
+     "caminho": "skills/captions/scripts/_lib.mjs",
+     "destino": "scripts/_lib.mjs",
+     "sha256": "986c80241b87a0d1a79a656c12933bc835f1b6ac8ebab50123c5867bbb1cc766"
+    },
+    {
+     "caminho": "skills/captions/scripts/burn.mjs",
+     "destino": "scripts/burn.mjs",
+     "sha256": "b6507c2aeb317640fb8553c19b30dfb657d3fd2b37b6c443a584ac24abfb7777"
+    },
+    {
+     "caminho": "skills/captions/scripts/make-captions.mjs",
+     "destino": "scripts/make-captions.mjs",
+     "sha256": "3f0d0149eea28d4155ac4b9fd266abc7d7e7277740dd4c165cec5d3da0a520fe"
+    },
+    {
+     "caminho": "skills/captions/scripts/snap-to-words.mjs",
+     "destino": "scripts/snap-to-words.mjs",
+     "sha256": "461d43fa711caf5d665798636485d95a116ae345c5ee8aeed7c553899e0a2fb5"
+    },
+    {
+     "caminho": "skills/captions/scripts/transcribe.py",
+     "destino": "scripts/transcribe.py",
+     "sha256": "ff4e67944559b1bd6b00632b703c6d1720ff17004bb60edb99462ce7aca3b1ca"
+    }
+   ]
+  },
+  {
+   "nome": "zaddy-auto-cut",
+   "repo": "zaddy99999/video-editing-skills",
+   "commit": "e2b8e1c3d1685de0a4f3d00efbf758988244c492",
+   "licenca": "MIT",
+   "para_que": "vídeo curto: auto-cut",
+   "tipos": [
+    "short",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/auto-cut/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "422c53714e1187337b82cdc9934e1e7cd575df8ed6455547b96594bcf82791e6"
+    },
+    {
+     "caminho": "skills/auto-cut/scripts/_lib.mjs",
+     "destino": "scripts/_lib.mjs",
+     "sha256": "986c80241b87a0d1a79a656c12933bc835f1b6ac8ebab50123c5867bbb1cc766"
+    },
+    {
+     "caminho": "skills/auto-cut/scripts/split.mjs",
+     "destino": "scripts/split.mjs",
+     "sha256": "6db8922b32bee8bb8fbe43e99c6c96ac5cfdb6ac6405109bac93032b07384bf1"
+    },
+    {
+     "caminho": "skills/auto-cut/scripts/suggest-cuts.mjs",
+     "destino": "scripts/suggest-cuts.mjs",
+     "sha256": "d68607359151aec4c06c41dc7bd6aaaa5a4813a13f1b4124b8b613cc7ad4698e"
+    },
+    {
+     "caminho": "skills/auto-cut/scripts/trim-lead.mjs",
+     "destino": "scripts/trim-lead.mjs",
+     "sha256": "9862f8407d501acb6981ad4f738b56c163feabd3a84dd4e7877caf1612c2ed08"
+    }
+   ]
+  },
+  {
+   "nome": "product-video",
+   "repo": "sagarmohansingh02-cloud/claude-skills",
+   "commit": "6c7d3ca09ca10100ddfbb17170e260e6ea11b790",
+   "licenca": "MIT",
+   "para_que": "vídeo de produto premium com HyperFrames (marca, movimento, música por BPM)",
+   "tipos": [
+    "motion"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/product-video/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "553ed0c6c7dccd673d97fcccf68bd9b1750572f87e29814a78709863e86068f7"
+    },
+    {
+     "caminho": "skills/product-video/references/brand-extraction.md",
+     "destino": "references/brand-extraction.md",
+     "sha256": "6d4874002b9a55e80d771560ecd957bd1c9fee17ca6f5fd825d77dbc1df218f7"
+    },
+    {
+     "caminho": "skills/product-video/references/music-and-sound.md",
+     "destino": "references/music-and-sound.md",
+     "sha256": "2578d28cb17055203553d5cbfc1d34dfc6370ac291c2002b8aa1262bee2b9cac"
+    },
+    {
+     "caminho": "skills/product-video/references/sources.md",
+     "destino": "references/sources.md",
+     "sha256": "efae4c7a50292707c7afe63c018de6383190f4c2cae58d58981895b95efd527e"
+    },
+    {
+     "caminho": "skills/product-video/references/worked-example-cache.md",
+     "destino": "references/worked-example-cache.md",
+     "sha256": "69e9826f71129494713b82ba88d7e47bfab33edbc760ce3cc7f477757ec78115"
+    }
+   ]
+  },
+  {
+   "nome": "claude-motion-design",
+   "repo": "howseen-ai/claude-motion-design",
+   "commit": "3d90d349ef3fdde9b7e89de4df4a2159c9e8697f",
+   "licenca": "MIT",
+   "para_que": "motion design em HTML + Playwright + ffmpeg",
+   "tipos": [
+    "motion"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skill/motion-design/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "f53208a8fc2bd72bb4d2f90dbf5811b2246e641e0f81800bf058c801c9534c94"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/analyze_song.py",
+     "destino": "scripts/analyze_song.py",
+     "sha256": "53a0be4bb55c94bd1c93116ba6447e09b1d62ed47626613a8c57c856779d7050"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/audio_template.py",
+     "destino": "scripts/audio_template.py",
+     "sha256": "2de1dc4a3751957b057485dec0f7937604c559dc46d1dfde52e554657fe1b06d"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/mcp21_client.py",
+     "destino": "scripts/mcp21_client.py",
+     "sha256": "1165ea3304202562755af1ef737e44893e7dcdcd4a978ef335b80730fc401a11"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/mixkit_sfx_search.py",
+     "destino": "scripts/mixkit_sfx_search.py",
+     "sha256": "5f5260bbab7181c4106a63ed44237af2b61aa19501512f75d0d835d76f37be1b"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/BRIEF_TEMPLATE.md",
+     "destino": "scripts/remake/BRIEF_TEMPLATE.md",
+     "sha256": "38dd1fd4d4970cfcc6712bacfe7e0f552ceeaf4dd7e488446ffe2996718cb409"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/core.js",
+     "destino": "scripts/remake/core.js",
+     "sha256": "b823764ed09ec8d4acba142f9467488c5647eb4cc8722b24e954d5ebafb6333f"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/index.html",
+     "destino": "scripts/remake/index.html",
+     "sha256": "bd3fd93d0c7a17def998aecdf2380855961a345d1396800b73b27ece6a5ff083"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/remake_analyze.py",
+     "destino": "scripts/remake/remake_analyze.py",
+     "sha256": "66dc0eae194efbaf8b5279332599c7a4901143a11fbb56d0144760db8316915a"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/remake_qa.py",
+     "destino": "scripts/remake/remake_qa.py",
+     "sha256": "042335f59bf5dd5d436b4c4d66b1bba9104bdb8183722adf3f4dca022fc1851f"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/remake_render.py",
+     "destino": "scripts/remake/remake_render.py",
+     "sha256": "33afb295a29248994ce947c349695cd328eb506e97ae3c64bbd3f5a3c4de8e0b"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/remake_stub.py",
+     "destino": "scripts/remake/remake_stub.py",
+     "sha256": "67d8cebea661b016e897ffee03f115ba94ab61e00ad2eb27b8c74296880f9c0c"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/remake/remake_sync.py",
+     "destino": "scripts/remake/remake_sync.py",
+     "sha256": "b6aee43a19e4dd7379cb89f174939cfead08e66f371bae3ea9e4e6faf0ba7bd6"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/render_template.py",
+     "destino": "scripts/render_template.py",
+     "sha256": "247c6b5c81927c2d36abe486be6c6b958b045ee7f1228fbe39e42140720b0483"
+    },
+    {
+     "caminho": "skill/motion-design/scripts/svgl_logos.py",
+     "destino": "scripts/svgl_logos.py",
+     "sha256": "6084f8525fb551dcc793188297754c7106685dceb7d67f3b0b1716e5de267d42"
+    }
+   ]
+  },
+  {
+   "nome": "anthropic-canvas-design",
+   "repo": "anthropics/skills",
+   "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+   "licenca": "Apache-2.0",
+   "para_que": "skill oficial da Anthropic: canvas-design (arte e design para cenas e cartelas)",
+   "tipos": [
+    "motion",
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/canvas-design/LICENSE.txt",
+     "destino": "LICENSE.txt",
+     "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    },
+    {
+     "caminho": "skills/canvas-design/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "a1f288079624402f30682753c1d43920b6664785698d21d3e7aa197450a6448b"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/ArsenalSC-OFL.txt",
+     "destino": "canvas-fonts/ArsenalSC-OFL.txt",
+     "sha256": "8ddd61b18ba2c0d0dbe4a691cf5f1a0673f473d02fa0546e67ee88c006aeff6e"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/BigShoulders-OFL.txt",
+     "destino": "canvas-fonts/BigShoulders-OFL.txt",
+     "sha256": "fbc746aabf0eb1847dfd92e2efc4596d79fa897d60b8e64062a22f585508fb3f"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Boldonse-OFL.txt",
+     "destino": "canvas-fonts/Boldonse-OFL.txt",
+     "sha256": "45cc82ab4032273c0924025ffcf8f0665a68e1a5955e3f7247e5daf1deeb1326"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/BricolageGrotesque-OFL.txt",
+     "destino": "canvas-fonts/BricolageGrotesque-OFL.txt",
+     "sha256": "0e4f4eb8534bc66a76aca13dd19c1f9731b2008866b29ccff182b764649df9b4"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/CrimsonPro-OFL.txt",
+     "destino": "canvas-fonts/CrimsonPro-OFL.txt",
+     "sha256": "35680d14547b6748b6f362a052a46d22764ce5eccf96e18b74f567bb2ee58114"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/DMMono-OFL.txt",
+     "destino": "canvas-fonts/DMMono-OFL.txt",
+     "sha256": "bfe7842fcb88323e2981e24710c25202677385a8c75fb6a87217b275a0247ae3"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/EricaOne-OFL.txt",
+     "destino": "canvas-fonts/EricaOne-OFL.txt",
+     "sha256": "e0de629968b52255548d5fafcf30b24ff9edae0eda362380755a75816404d0fa"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/GeistMono-OFL.txt",
+     "destino": "canvas-fonts/GeistMono-OFL.txt",
+     "sha256": "6a873c900f584109b13ae0aaf81d6e3cf0a68751a216b03f7b6c68d547057bb4"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Gloock-OFL.txt",
+     "destino": "canvas-fonts/Gloock-OFL.txt",
+     "sha256": "c0a3f3125ac491ef3d1f09f401be4834c646562f647e44f2bcbc49f0466c656d"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/IBMPlexMono-OFL.txt",
+     "destino": "canvas-fonts/IBMPlexMono-OFL.txt",
+     "sha256": "5294ce778857e1eb02e830b6ab06435537d38f43055327e73d03a2d4d57d5123"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/InstrumentSans-OFL.txt",
+     "destino": "canvas-fonts/InstrumentSans-OFL.txt",
+     "sha256": "bf4dc6d13a8cccd4807133c77a1ee9619a16b92cb23322258725ab6731c2f6e5"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Italiana-OFL.txt",
+     "destino": "canvas-fonts/Italiana-OFL.txt",
+     "sha256": "8373b11312ace78c4cec2e8f9f6aa9f2330601107dac7bcf899c6f2dbd40c5a5"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/JetBrainsMono-OFL.txt",
+     "destino": "canvas-fonts/JetBrainsMono-OFL.txt",
+     "sha256": "a76abf002c49097d146e86740a3105a5d00450b1592e820a1109a8c5680cd697"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Jura-OFL.txt",
+     "destino": "canvas-fonts/Jura-OFL.txt",
+     "sha256": "eaf9bdb675f6d87e5feb88199ab3ea581d3bd2082f426e384fa9c394576d7260"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/LibreBaskerville-OFL.txt",
+     "destino": "canvas-fonts/LibreBaskerville-OFL.txt",
+     "sha256": "55959eef5b0c3b2e3c1c7631b8ff0f9447d75de20f29cfa7db5bcfb026763343"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Lora-OFL.txt",
+     "destino": "canvas-fonts/Lora-OFL.txt",
+     "sha256": "62e37a82d3f1ef2a70712885fa8b3144b65fd144d8e748d6196b690a354d792c"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/NationalPark-OFL.txt",
+     "destino": "canvas-fonts/NationalPark-OFL.txt",
+     "sha256": "81c6c71d83b5b45d7344f96df12bb4a2477a5b092a9144757ee1d0f50f855175"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/NothingYouCouldDo-OFL.txt",
+     "destino": "canvas-fonts/NothingYouCouldDo-OFL.txt",
+     "sha256": "7c2a6970584ddad04919816163746f83b378078015899b18468b40f05e9ce128"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Outfit-OFL.txt",
+     "destino": "canvas-fonts/Outfit-OFL.txt",
+     "sha256": "1945b62cd76da9a3051a1660dde72afaa64ffc2666d30e7a78356d651653ba2f"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/PixelifySans-OFL.txt",
+     "destino": "canvas-fonts/PixelifySans-OFL.txt",
+     "sha256": "7f54d1d9f1ae1ba9f2722f978145f90324fea34ca3c2304b3a29cfa96ac6037e"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/PoiretOne-OFL.txt",
+     "destino": "canvas-fonts/PoiretOne-OFL.txt",
+     "sha256": "2eaf541f7eb8b512e4c757a5212060abf5b6edfef230e9d7640bf736b315c33a"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/RedHatMono-OFL.txt",
+     "destino": "canvas-fonts/RedHatMono-OFL.txt",
+     "sha256": "435fbfb7e66988b2a06686a4cb966faec733f35d8fe100a1601573c27f3e0bb8"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Silkscreen-OFL.txt",
+     "destino": "canvas-fonts/Silkscreen-OFL.txt",
+     "sha256": "6b849745119bbe85ec01fd080c9cd50234da9f52ac6e48b55d1a424a0c4d7ca9"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/SmoochSans-OFL.txt",
+     "destino": "canvas-fonts/SmoochSans-OFL.txt",
+     "sha256": "74c9c4eb88e891483e1b7bc54780b452cbf4f4df66d4e71881d7569aa2130749"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/Tektur-OFL.txt",
+     "destino": "canvas-fonts/Tektur-OFL.txt",
+     "sha256": "3f1466cb5438f31782eeb6e895f3a655bc4d090e24263e331f555357d1cb734e"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/WorkSans-OFL.txt",
+     "destino": "canvas-fonts/WorkSans-OFL.txt",
+     "sha256": "ace8c22a3326318b54e67c3691857929634205533f454a70ef5a3473ddb2e2ba"
+    },
+    {
+     "caminho": "skills/canvas-design/canvas-fonts/YoungSerif-OFL.txt",
+     "destino": "canvas-fonts/YoungSerif-OFL.txt",
+     "sha256": "cdcb8039606b40a027a6d24586ec62d5fe29c701343d82a048c829cb28a3dd28"
+    }
+   ]
+  },
+  {
+   "nome": "anthropic-algorithmic-art",
+   "repo": "anthropics/skills",
+   "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+   "licenca": "Apache-2.0",
+   "para_que": "skill oficial da Anthropic: algorithmic-art (arte e design para cenas e cartelas)",
+   "tipos": [
+    "motion",
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/algorithmic-art/LICENSE.txt",
+     "destino": "LICENSE.txt",
+     "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    },
+    {
+     "caminho": "skills/algorithmic-art/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "3bc4092c09804853186524c826bc0621b940bb6122c05b84496dff95388e6eef"
+    },
+    {
+     "caminho": "skills/algorithmic-art/templates/generator_template.js",
+     "destino": "templates/generator_template.js",
+     "sha256": "9ee0f1da52ef8f7bbfde1917123654880890d43f2d388642d71eab6dd78f94c4"
+    },
+    {
+     "caminho": "skills/algorithmic-art/templates/viewer.html",
+     "destino": "templates/viewer.html",
+     "sha256": "86c79d7ce97d2599ebe4bd9b97fdeb7295c9d3ed61ceeb513cbe1b2bb5d1ce29"
+    }
+   ]
+  },
+  {
+   "nome": "anthropic-frontend-design",
+   "repo": "anthropics/skills",
+   "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+   "licenca": "Apache-2.0",
+   "para_que": "skill oficial da Anthropic: frontend-design (arte e design para cenas e cartelas)",
+   "tipos": [
+    "motion",
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/frontend-design/LICENSE.txt",
+     "destino": "LICENSE.txt",
+     "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    {
+     "caminho": "skills/frontend-design/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3"
+    }
+   ]
+  },
+  {
+   "nome": "anthropic-theme-factory",
+   "repo": "anthropics/skills",
+   "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+   "licenca": "Apache-2.0",
+   "para_que": "skill oficial da Anthropic: theme-factory (arte e design para cenas e cartelas)",
+   "tipos": [
+    "motion",
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/theme-factory/LICENSE.txt",
+     "destino": "LICENSE.txt",
+     "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    },
+    {
+     "caminho": "skills/theme-factory/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "c35893e221e28895c52143cc11bf30e41a44817796b39d4b15727dadc9796552"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/arctic-frost.md",
+     "destino": "themes/arctic-frost.md",
+     "sha256": "868a75a8fb5b2a61d0f0ab87c437fe632d3cbab6371c418f06aa2816ac109ae0"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/botanical-garden.md",
+     "destino": "themes/botanical-garden.md",
+     "sha256": "222cb8e7496abc9b75b29453c809fb9839e7e4b01fa45deecdd896b38d087765"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/desert-rose.md",
+     "destino": "themes/desert-rose.md",
+     "sha256": "bd065b8629be3b64655183927e248e3d892a27b8d184b009cfba89c96102744f"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/forest-canopy.md",
+     "destino": "themes/forest-canopy.md",
+     "sha256": "ecb722efa24688e808b5bf323c334ca2349e989cfddd72ce8400ce5d4c4bd3e7"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/golden-hour.md",
+     "destino": "themes/golden-hour.md",
+     "sha256": "3444a00df971d3c2f06b665e21a2e9eb5d7d7d6f6281f2758773b8345776a139"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/midnight-galaxy.md",
+     "destino": "themes/midnight-galaxy.md",
+     "sha256": "0e134c4c0324df41e34ac314269aa6829cd378cf3c304b31858d0cd158d2f944"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/modern-minimalist.md",
+     "destino": "themes/modern-minimalist.md",
+     "sha256": "b8bc572b75948d4df69c401af703b9262ed6820a3ceb270da30a529e92763614"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/ocean-depths.md",
+     "destino": "themes/ocean-depths.md",
+     "sha256": "a7ad8eec85341dbfcb2665da827a4b6a4baee08ab3335ac02421f18e6b46b2e2"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/sunset-boulevard.md",
+     "destino": "themes/sunset-boulevard.md",
+     "sha256": "658af11ab04be4923692571081ffb42a428141ae537703117b9236d9f8ee22a3"
+    },
+    {
+     "caminho": "skills/theme-factory/themes/tech-innovation.md",
+     "destino": "themes/tech-innovation.md",
+     "sha256": "183648163026dd5eeba3df5effa335b55ba333c3ee1fe215278605e55f40a52a"
+    }
+   ]
+  },
+  {
+   "nome": "remotion-best-practices",
+   "repo": "remotion-dev/skills",
+   "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+   "licenca": "sem licença no repositório (baixada do original para uso pessoal; o Remotion exige licença paga para empresas com 4+ pessoas)",
+   "para_que": "Remotion oficial: remotion-best-practices (vídeo em React)",
+   "tipos": [
+    "motion",
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/remotion-best-practices/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "78467079025caa1d3255a66f1a85270f531108f75477df472672650db872c43d"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/agents/openai.yaml",
+     "destino": "agents/openai.yaml",
+     "sha256": "752b402c013ba6f02bd827a7cc56d19e8facb159b52e2e3cecaf2d0229fdefb3"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-captions/REFERENCE.md",
+     "destino": "remotion-captions/REFERENCE.md",
+     "sha256": "7de23464c082d2a9c8b5b129b913f166c05ac991adb34f980fe1679377705431"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-captions/agents/openai.yaml",
+     "destino": "remotion-captions/agents/openai.yaml",
+     "sha256": "3b39a48bd00251cf124e80090fe1b792b73020bee858c5d48b5629256cc5f045"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-captions/display-captions.md",
+     "destino": "remotion-captions/display-captions.md",
+     "sha256": "be6ef79b29164119083960875a9e7a2f40f7424163964f5bcd9996af6b8a9f3c"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-captions/import-srt-captions.md",
+     "destino": "remotion-captions/import-srt-captions.md",
+     "sha256": "e328b6845babd08ed2a747f82c59796fd1d7b85140c8eb4d36e41639779473ad"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-captions/transcribe-captions.md",
+     "destino": "remotion-captions/transcribe-captions.md",
+     "sha256": "1556f582a9447e8d80eeadea1f42d44159e70cd5a73486f1b2c3e280de0490d3"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-create/REFERENCE.md",
+     "destino": "remotion-create/REFERENCE.md",
+     "sha256": "9a5d41227f7bb7a41d2f07821d68e544e132e1f1babc26d4ee71d3992ca91998"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-create/agents/openai.yaml",
+     "destino": "remotion-create/agents/openai.yaml",
+     "sha256": "ff3b357b492da1791c672e18ae401a23c31bd1e6f1fa6f98c5efabbb3124bd9c"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-create/tailwind.md",
+     "destino": "remotion-create/tailwind.md",
+     "sha256": "3ef07d3225d212af6a5076e62797a04d22d394434dcdbe2c050dab0d92806f36"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-create/video-layout.md",
+     "destino": "remotion-create/video-layout.md",
+     "sha256": "7ad94c22e3ad87671292ebb9b22f234c544d6c7fed13f8cb112b84b0f7077d4c"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-docs/REFERENCE.md",
+     "destino": "remotion-docs/REFERENCE.md",
+     "sha256": "152bf9e95cb539ea335e12f4fb74e414e7b8bb0f3e89451902c491f55937f322"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-docs/agents/openai.yaml",
+     "destino": "remotion-docs/agents/openai.yaml",
+     "sha256": "ab02cb3008e6fc0702d7a601bfdd2f332e1224fda3c37de0265c24311c00d456"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-elements/REFERENCE.md",
+     "destino": "remotion-elements/REFERENCE.md",
+     "sha256": "0268d14d5fad5362b4d8dd4ab4da3aa434fca653f9fd10609a6a9b16985fee28"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-elements/agents/openai.yaml",
+     "destino": "remotion-elements/agents/openai.yaml",
+     "sha256": "773b99dcbee346d76ecb7ad4bc4430b67e69879e5e01d65a70ab951332dca20d"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-interactivity/REFERENCE.md",
+     "destino": "remotion-interactivity/REFERENCE.md",
+     "sha256": "119185e5ee6d17870486792873816a773160c468e8a076840fd9da43b653c8d1"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-interactivity/agents/openai.yaml",
+     "destino": "remotion-interactivity/agents/openai.yaml",
+     "sha256": "84cd86b0b10e1f8b5be97bbd46677d5f618304303d922f1016ce0ea6a015d4b9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-interactivity/inline-effects.md",
+     "destino": "remotion-interactivity/inline-effects.md",
+     "sha256": "e2204691164855f195ffefc88706785089153a1e97dae06781841575892a30a6"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-interactivity/timeline-structure.md",
+     "destino": "remotion-interactivity/timeline-structure.md",
+     "sha256": "e75a122d41f51f2f049a3c4c69653f3fd4bbd3e5540ffc117e16291ed1d30dfa"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-license/REFERENCE.md",
+     "destino": "remotion-license/REFERENCE.md",
+     "sha256": "b55a92ba2d8bf3197fe11629b0d21e183aaa0fba62a3e0ebfc45d6e578fda0e3"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-license/agents/openai.yaml",
+     "destino": "remotion-license/agents/openai.yaml",
+     "sha256": "76cdd809ef2d254d683038df9471755803d799a5d521e6b718b4b7956b61795d"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/REFERENCE.md",
+     "destino": "remotion-maps/REFERENCE.md",
+     "sha256": "26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/agents/openai.yaml",
+     "destino": "remotion-maps/agents/openai.yaml",
+     "sha256": "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "sha256": "352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "destino": "remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "sha256": "b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "destino": "remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "sha256": "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/city-path.json",
+     "destino": "remotion-maps/techniques/cesium/assets/city-path.json",
+     "sha256": "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "destino": "remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "sha256": "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "destino": "remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "sha256": "140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "sha256": "8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "sha256": "ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "sha256": "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "destino": "remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "sha256": "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "sha256": "5fa90cc6c61bfe649eaa5fb48558d688afbf17bb26043f766651b93b77f652da"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "sha256": "671d666481e73209fc6dac09fff75cecaecc967c57900c57613dad6034b8e6aa"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "sha256": "adb461c94c0102c9490316f144559071c43bcbad3fcf427aba3015c76d252634"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "destino": "remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "sha256": "25bb02194ef5f9e565f086814fe5c5f9123f5751b18e5171c7acd7f8e818c8d9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "destino": "remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "sha256": "6e7c7e7666087287ce40398fb4d319816bf928a05fea6a4ed939347be04e32ca"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/maptiler/references/render-stability.md",
+     "destino": "remotion-maps/techniques/maptiler/references/render-stability.md",
+     "sha256": "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "sha256": "1d2b15f2e09cbb2b2ba0d5a6ec54ecf619b6696acced0b7bec7e010fbe1f1f03"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/3d.md",
+     "destino": "remotion-markup/3d.md",
+     "sha256": "42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/REFERENCE.md",
+     "destino": "remotion-markup/REFERENCE.md",
+     "sha256": "fb9618c56961f53915065d0e1684f56c47104e3436d995e739720d7681be8d3a"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/agents/openai.yaml",
+     "destino": "remotion-markup/agents/openai.yaml",
+     "sha256": "79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/arabic-text.md",
+     "destino": "remotion-markup/arabic-text.md",
+     "sha256": "e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/audio-visualization.md",
+     "destino": "remotion-markup/audio-visualization.md",
+     "sha256": "0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/audio.md",
+     "destino": "remotion-markup/audio.md",
+     "sha256": "99013f3935bd96e8e9372583e1a2a39ff1f45160388eb412ea3c565d653a78d5"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/calculate-metadata.md",
+     "destino": "remotion-markup/calculate-metadata.md",
+     "sha256": "711743642a475970dcadddb71805939dd6ee8f348825818cc8897b6a01e1eef0"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/color-correction.md",
+     "destino": "remotion-markup/color-correction.md",
+     "sha256": "00b41ad10a624626cd42ddda2b12b004ef00d88840e73beaa225b93f0732a764"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/compositions.md",
+     "destino": "remotion-markup/compositions.md",
+     "sha256": "2b09427165c8708510153c83add50c0f03992bf968962bfd5e3c373860d3853c"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/connected-compositions.md",
+     "destino": "remotion-markup/connected-compositions.md",
+     "sha256": "b3319698a63a9ecadb266d29820cdca51a35c090214bd9c25c72e9ce4d6d3a8e"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/cropping.md",
+     "destino": "remotion-markup/cropping.md",
+     "sha256": "e775c020c44261ceb11e8aec83233b8d0dcc00517e512d30eb88fe955d6b64cd"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/effects.md",
+     "destino": "remotion-markup/effects.md",
+     "sha256": "b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/embedding-videos.md",
+     "destino": "remotion-markup/embedding-videos.md",
+     "sha256": "3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/ffmpeg.md",
+     "destino": "remotion-markup/ffmpeg.md",
+     "sha256": "1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/gifs.md",
+     "destino": "remotion-markup/gifs.md",
+     "sha256": "91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/google-fonts.md",
+     "destino": "remotion-markup/google-fonts.md",
+     "sha256": "fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/html-in-canvas.md",
+     "destino": "remotion-markup/html-in-canvas.md",
+     "sha256": "28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/images.md",
+     "destino": "remotion-markup/images.md",
+     "sha256": "0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/light-leaks.md",
+     "destino": "remotion-markup/light-leaks.md",
+     "sha256": "457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/local-fonts.md",
+     "destino": "remotion-markup/local-fonts.md",
+     "sha256": "d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/lottie.md",
+     "destino": "remotion-markup/lottie.md",
+     "sha256": "666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/measuring-dom-nodes.md",
+     "destino": "remotion-markup/measuring-dom-nodes.md",
+     "sha256": "a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/measuring-text.md",
+     "destino": "remotion-markup/measuring-text.md",
+     "sha256": "4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/motion-blur.md",
+     "destino": "remotion-markup/motion-blur.md",
+     "sha256": "40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/multi-scene-video.md",
+     "destino": "remotion-markup/multi-scene-video.md",
+     "sha256": "9d4abe6b0c22e86f378871b34539ed15f4f16d3d8814fafefbc672bd8d3ce3cf"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/parameters.md",
+     "destino": "remotion-markup/parameters.md",
+     "sha256": "efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/REFERENCE.md",
+     "destino": "remotion-markup/remotion-maps/REFERENCE.md",
+     "sha256": "26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/agents/openai.yaml",
+     "destino": "remotion-markup/remotion-maps/agents/openai.yaml",
+     "sha256": "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "sha256": "352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "sha256": "b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "sha256": "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json",
+     "sha256": "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "sha256": "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "sha256": "140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "sha256": "8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "sha256": "ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "sha256": "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "destino": "remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "sha256": "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "destino": "remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "sha256": "5fa90cc6c61bfe649eaa5fb48558d688afbf17bb26043f766651b93b77f652da"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "destino": "remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "sha256": "671d666481e73209fc6dac09fff75cecaecc967c57900c57613dad6034b8e6aa"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "destino": "remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "sha256": "adb461c94c0102c9490316f144559071c43bcbad3fcf427aba3015c76d252634"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "destino": "remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "sha256": "25bb02194ef5f9e565f086814fe5c5f9123f5751b18e5171c7acd7f8e818c8d9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "destino": "remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "sha256": "6e7c7e7666087287ce40398fb4d319816bf928a05fea6a4ed939347be04e32ca"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md",
+     "destino": "remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md",
+     "sha256": "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "destino": "remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "sha256": "6fcb61a66084f4037a2fa0deb988500dd18e4ae7fa3c6923fb1142c1e521e9be"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/sequencing.md",
+     "destino": "remotion-markup/sequencing.md",
+     "sha256": "59f2349b125314188506cca8ea8d1386db0fa5031594569577bf1b4a555696c8"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/sfx.md",
+     "destino": "remotion-markup/sfx.md",
+     "sha256": "1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/silence-detection.md",
+     "destino": "remotion-markup/silence-detection.md",
+     "sha256": "7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/text-highlights.md",
+     "destino": "remotion-markup/text-highlights.md",
+     "sha256": "70773952286e1aec2ba02f2f54d2d776dad7799d87744df03b0c75637ebfb21f"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/timing-props.md",
+     "destino": "remotion-markup/timing-props.md",
+     "sha256": "9401cb2bb5754af3c4868cb4e5c02a98f19bfcf7d8e74802377be8c9686894ba"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/timing.md",
+     "destino": "remotion-markup/timing.md",
+     "sha256": "48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/transitions.md",
+     "destino": "remotion-markup/transitions.md",
+     "sha256": "2234c4f2f38288f0232b852527820c0484e586509cfb7857e86735456e482c2b"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/video-editing.md",
+     "destino": "remotion-markup/video-editing.md",
+     "sha256": "527fe9398283713bf0897d32368d92f6033227e4e13a355f439870b14d707210"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-markup/video-matting.md",
+     "destino": "remotion-markup/video-matting.md",
+     "sha256": "b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-multimedia/REFERENCE.md",
+     "destino": "remotion-multimedia/REFERENCE.md",
+     "sha256": "92b876954def9985546f1349c4381ab78c31ce9234f242559e9720c09c562c14"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-multimedia/agents/openai.yaml",
+     "destino": "remotion-multimedia/agents/openai.yaml",
+     "sha256": "74e07a383bbf02808320ede199873d00a5fc976cb99d407056456b9abdfb0cb7"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-multimedia/get-audio-duration.md",
+     "destino": "remotion-multimedia/get-audio-duration.md",
+     "sha256": "53b2e2ff232cae14ff9c0f7bb3ddf95c6137f7f1804cdaf50f7fe742befe0fd0"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-multimedia/get-video-dimensions.md",
+     "destino": "remotion-multimedia/get-video-dimensions.md",
+     "sha256": "9d4cd07f11ce8fabda258b4d826e7c9b3d6827e87ee036a2c4c8a7a5aca7db76"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-multimedia/get-video-duration.md",
+     "destino": "remotion-multimedia/get-video-duration.md",
+     "sha256": "6df955602cf7fb591ecb3f529fa9740d26ec1a4893a816aa08ea9b780379a8a0"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-render/REFERENCE.md",
+     "destino": "remotion-render/REFERENCE.md",
+     "sha256": "2db4f483bb7160abc5a2f10b401af0d85040c857aa043033c40c28ebd850a022"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-render/agents/openai.yaml",
+     "destino": "remotion-render/agents/openai.yaml",
+     "sha256": "386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-render/opentimeline.md",
+     "destino": "remotion-render/opentimeline.md",
+     "sha256": "c9020a24ff3e42d2deb01adfd00dbacc00c837d3e595fe91e9524b8529c78e64"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-render/transparent-videos.md",
+     "destino": "remotion-render/transparent-videos.md",
+     "sha256": "394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-saas/REFERENCE.md",
+     "destino": "remotion-saas/REFERENCE.md",
+     "sha256": "66667f6663b14756c228c95a616e1b2e64e4b9e77fc417e4710535ec3e93f8dd"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-saas/agents/openai.yaml",
+     "destino": "remotion-saas/agents/openai.yaml",
+     "sha256": "66be5403b3d10194c99e886372bbc1f4bdb2994fe560278bc7a39b4fbe7753a2"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-saas/framework.md",
+     "destino": "remotion-saas/framework.md",
+     "sha256": "5e35ca3306ac15ad1df189789642cefbc62c59f4929372ffc10a67165d7b04b5"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-saas/player.md",
+     "destino": "remotion-saas/player.md",
+     "sha256": "cc2f2944f1158d6ff1ddfc421a6a790f99ae86f54bbe0f0b18ef8bc7485e1b05"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-saas/rendering.md",
+     "destino": "remotion-saas/rendering.md",
+     "sha256": "bdc43fc571887f1200b062ac7d132623fd7e559a3246c5790e8a9481f759b70f"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-studio/REFERENCE.md",
+     "destino": "remotion-studio/REFERENCE.md",
+     "sha256": "307da7ddde39bd0baad8c9adb9eddcd474ee496705019fef206453b75ec70d64"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-studio/agents/openai.yaml",
+     "destino": "remotion-studio/agents/openai.yaml",
+     "sha256": "43afba3c8088614ece62949e33a7c8350092e76436bad87ad41e1a1ccaebea5d"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-upgrade/REFERENCE.md",
+     "destino": "remotion-upgrade/REFERENCE.md",
+     "sha256": "031a724089f917a786e1cf377cb2da08c9085a31e55f25c329b8539ae11cb975"
+    },
+    {
+     "caminho": "skills/remotion-best-practices/remotion-upgrade/agents/openai.yaml",
+     "destino": "remotion-upgrade/agents/openai.yaml",
+     "sha256": "3f3bc995d3531cfb5a714fd8f951954e118909b749217cc8418a235326d003cb"
+    }
+   ],
+   "so_do_original": true
+  },
+  {
+   "nome": "remotion-markup",
+   "repo": "remotion-dev/skills",
+   "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+   "licenca": "sem licença no repositório (baixada do original para uso pessoal; o Remotion exige licença paga para empresas com 4+ pessoas)",
+   "para_que": "Remotion oficial: remotion-markup (vídeo em React)",
+   "tipos": [
+    "motion",
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/remotion-markup/3d.md",
+     "destino": "3d.md",
+     "sha256": "42cef6d68fb4a266ab495d35df0c60e03672b0d85c043f9b567f6aa7ff00dd0d"
+    },
+    {
+     "caminho": "skills/remotion-markup/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "026163f532aa7b59b1f5fc753075986dc0ac721232dd0d39215273b444306429"
+    },
+    {
+     "caminho": "skills/remotion-markup/agents/openai.yaml",
+     "destino": "agents/openai.yaml",
+     "sha256": "79e440561b613adf930f61b9f2ececc3284dfd92d06c4c282b73b461ffd16cb6"
+    },
+    {
+     "caminho": "skills/remotion-markup/arabic-text.md",
+     "destino": "arabic-text.md",
+     "sha256": "e062dc1e589275d98dd21d32ab08211cd85c2111b36a6fb522203a2ad1347922"
+    },
+    {
+     "caminho": "skills/remotion-markup/audio-visualization.md",
+     "destino": "audio-visualization.md",
+     "sha256": "0f4043de86639b6390e5ab888eaa66a24a10a8bd540f1443327cb88107eae1e9"
+    },
+    {
+     "caminho": "skills/remotion-markup/audio.md",
+     "destino": "audio.md",
+     "sha256": "e4cab9365c92c54dcd281977b9fe7c73dd4c73e96cc08507f07db0312bba6283"
+    },
+    {
+     "caminho": "skills/remotion-markup/calculate-metadata.md",
+     "destino": "calculate-metadata.md",
+     "sha256": "17bae84913ade56d44feb0f591676818df97c9e2c6fddd506640cf8b2a23699c"
+    },
+    {
+     "caminho": "skills/remotion-markup/color-correction.md",
+     "destino": "color-correction.md",
+     "sha256": "00b41ad10a624626cd42ddda2b12b004ef00d88840e73beaa225b93f0732a764"
+    },
+    {
+     "caminho": "skills/remotion-markup/compositions.md",
+     "destino": "compositions.md",
+     "sha256": "e6d310773b12ea424ba79bfc35fa0db8a26d981aae9fa3a227a18e9d111620f7"
+    },
+    {
+     "caminho": "skills/remotion-markup/connected-compositions.md",
+     "destino": "connected-compositions.md",
+     "sha256": "437404e8081255252712a613020238c3159f3534b85232784159bae85e45fe34"
+    },
+    {
+     "caminho": "skills/remotion-markup/cropping.md",
+     "destino": "cropping.md",
+     "sha256": "6be2030e3c441876a80f6ea7b5d0c4623accc7a587f04ae43d39834909e87bf7"
+    },
+    {
+     "caminho": "skills/remotion-markup/effects.md",
+     "destino": "effects.md",
+     "sha256": "b209d5c5403f920b766e2f22d2292a87e4a34d309b58678cfa2479dcc2db5322"
+    },
+    {
+     "caminho": "skills/remotion-markup/embedding-videos.md",
+     "destino": "embedding-videos.md",
+     "sha256": "3b0484bc92cd1d54fd6c9a54bc75c4f837054c90bb35e5e8959701d320c6a551"
+    },
+    {
+     "caminho": "skills/remotion-markup/ffmpeg.md",
+     "destino": "ffmpeg.md",
+     "sha256": "1d83085dfb63724f374acc5f01967f6c18f3aa7df62146438262a4061a839770"
+    },
+    {
+     "caminho": "skills/remotion-markup/gifs.md",
+     "destino": "gifs.md",
+     "sha256": "91e17126f7f0d57efdbdbaf34e0c234f874bd6aa66ec7854b80f17b0e32c3b22"
+    },
+    {
+     "caminho": "skills/remotion-markup/google-fonts.md",
+     "destino": "google-fonts.md",
+     "sha256": "fff29cf692ccab0cda263cd85255cf634dbb4d1d2d99e8372b01d9fedbd6cbfd"
+    },
+    {
+     "caminho": "skills/remotion-markup/html-in-canvas.md",
+     "destino": "html-in-canvas.md",
+     "sha256": "28a0a7a794d67b105f7c2311eb02eca99d8c607f2e74b954319adc770a35ea1e"
+    },
+    {
+     "caminho": "skills/remotion-markup/images.md",
+     "destino": "images.md",
+     "sha256": "0e6c2af8ad73483ebbc761237f230c8c0db1bd9db6b60d01d48a24b8a4059284"
+    },
+    {
+     "caminho": "skills/remotion-markup/light-leaks.md",
+     "destino": "light-leaks.md",
+     "sha256": "457e459c2c120ab291758bc88dbe08ff6658c8b7cc795db28a983e18eeb49153"
+    },
+    {
+     "caminho": "skills/remotion-markup/local-fonts.md",
+     "destino": "local-fonts.md",
+     "sha256": "d6725b548cc81c2d977a9ef27defa0992670ae533fe45baa6cbea7ef64efb7f9"
+    },
+    {
+     "caminho": "skills/remotion-markup/lottie.md",
+     "destino": "lottie.md",
+     "sha256": "666268c8151d91042162f9efe3f02fe8c62b4c45053614eb1a9325c169428826"
+    },
+    {
+     "caminho": "skills/remotion-markup/measuring-dom-nodes.md",
+     "destino": "measuring-dom-nodes.md",
+     "sha256": "a677b976eaf1cbc3cdd29cf29a3fd546c557b9a31e6b1fd70e473fde7e828733"
+    },
+    {
+     "caminho": "skills/remotion-markup/measuring-text.md",
+     "destino": "measuring-text.md",
+     "sha256": "4bed81d1ea818db3975f878152dc24ecbc17e163117dcab10761dc8690c33f0c"
+    },
+    {
+     "caminho": "skills/remotion-markup/motion-blur.md",
+     "destino": "motion-blur.md",
+     "sha256": "40791d4e59e6bb2f4f46da1e8fd7b29def211333688f852351f9a881ac7d20c9"
+    },
+    {
+     "caminho": "skills/remotion-markup/multi-scene-video.md",
+     "destino": "multi-scene-video.md",
+     "sha256": "d541157e26dc0a1a7b81a4f3b3a90d15aa82a6eb6b9f30d515e8d7c2fa72566e"
+    },
+    {
+     "caminho": "skills/remotion-markup/parameters.md",
+     "destino": "parameters.md",
+     "sha256": "efe6f4565519d2d33112d500c69a1794794c3eba981d8b559a700a4fe3f9f7ec"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/REFERENCE.md",
+     "destino": "remotion-maps/REFERENCE.md",
+     "sha256": "26bd8ae81af231498aa675888ecfbd436acde25421179a5e7c31066df6e045ae"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/agents/openai.yaml",
+     "destino": "remotion-maps/agents/openai.yaml",
+     "sha256": "9c6c75daec6eabd78cf6fbc7169be3f7dde934df1316e41df6658052056b29ee"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/cesium/TECHNIQUE.md",
+     "sha256": "352fe575545f72929e398ed5af0e701d30124281059f2dbb4eb4da34e492ca18"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "destino": "remotion-maps/techniques/cesium/assets/CesiumFlythrough.tsx",
+     "sha256": "b4945c2c632cc9052d95af0629b0fedff2277ae1dce9dbff3246b0cf72d92899"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "destino": "remotion-maps/techniques/cesium/assets/cesium-path.json",
+     "sha256": "329621928df19d115f93c472a0b7ddbd2463cad502a10722d3c23579a7441d44"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/assets/city-path.json",
+     "destino": "remotion-maps/techniques/cesium/assets/city-path.json",
+     "sha256": "3bb420736d196f726b856420b319e21a8d7fc24bca7e626d67e8b00b0544e630"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "destino": "remotion-maps/techniques/cesium/assets/example-Root.tsx",
+     "sha256": "51c2df109015adc992b66b62f1ffc9801ad13f3dc47e4290de40cbe1b8e7809e"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "destino": "remotion-maps/techniques/cesium/assets/flight-path.ts",
+     "sha256": "140f7cb81f42045616e75f9074922de4a16ee543cabd82d67577bc78950d4f25"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-data-sources.md",
+     "sha256": "8bb1b1a4bb1236c9b1be4db165be7c6f860db3374bff0ace300bc6b48b7a5ab4"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-flyover-architecture.md",
+     "sha256": "ef5e639352effffb6ae80764c5bfd885ef8e1697a6d5bc932c622df12fa03459"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "destino": "remotion-maps/techniques/cesium/references/3d-troubleshooting.md",
+     "sha256": "c803fe443f5bab1a50408f1f6aa6aded7913577eaefcb586b320c5a96c391bf2"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "destino": "remotion-maps/techniques/cesium/scripts/prep-cesium-path.mjs",
+     "sha256": "6dbb4d1ae3f5fef9f3f6eb23e2a6d58622750714bb847b088ff58a3533839463"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/mapbox/TECHNIQUE.md",
+     "sha256": "5fa90cc6c61bfe649eaa5fb48558d688afbf17bb26043f766651b93b77f652da"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/maplibre/TECHNIQUE.md",
+     "sha256": "671d666481e73209fc6dac09fff75cecaecc967c57900c57613dad6034b8e6aa"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/maptiler/TECHNIQUE.md",
+     "sha256": "adb461c94c0102c9490316f144559071c43bcbad3fcf427aba3015c76d252634"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "destino": "remotion-maps/techniques/maptiler/assets/MapTilerVectorElement.ts",
+     "sha256": "25bb02194ef5f9e565f086814fe5c5f9123f5751b18e5171c7acd7f8e818c8d9"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "destino": "remotion-maps/techniques/maptiler/references/map-data-sources.md",
+     "sha256": "6e7c7e7666087287ce40398fb4d319816bf928a05fea6a4ed939347be04e32ca"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/maptiler/references/render-stability.md",
+     "destino": "remotion-maps/techniques/maptiler/references/render-stability.md",
+     "sha256": "96650329df3a870743b6255123e93dba866a37eb1ab1d07c8275efff0d4dead9"
+    },
+    {
+     "caminho": "skills/remotion-markup/remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "destino": "remotion-maps/techniques/static-map/TECHNIQUE.md",
+     "sha256": "b6b289bd0ffad643a048f618efd43695f696f14a1e9a392b815a9cd42ea53947"
+    },
+    {
+     "caminho": "skills/remotion-markup/sequencing.md",
+     "destino": "sequencing.md",
+     "sha256": "c788808b48a8cd753f2e8f5d3d7bb9539f259a923d3d0e7bbc4426d119532204"
+    },
+    {
+     "caminho": "skills/remotion-markup/sfx.md",
+     "destino": "sfx.md",
+     "sha256": "1f72e2d8858505ae2d31fa89231432714f8bc34c36164d3c0cc43a290b3f826a"
+    },
+    {
+     "caminho": "skills/remotion-markup/silence-detection.md",
+     "destino": "silence-detection.md",
+     "sha256": "7e777b141e339ade03bbdc1d002390e849781ebd3059183f60e1b24a91210f14"
+    },
+    {
+     "caminho": "skills/remotion-markup/text-highlights.md",
+     "destino": "text-highlights.md",
+     "sha256": "01a4e2b82be0ae2fc584d7c38504124cee666abc20fdb27d32bf67a67ab6517f"
+    },
+    {
+     "caminho": "skills/remotion-markup/timing-props.md",
+     "destino": "timing-props.md",
+     "sha256": "8b0cbb2fcc1a83bef9eba89f225038628dd00dd77e4ed748591c24e3e7191ced"
+    },
+    {
+     "caminho": "skills/remotion-markup/timing.md",
+     "destino": "timing.md",
+     "sha256": "48047e758b96aea519916479ede62b832bf51f982924978e091c37f569ab4bac"
+    },
+    {
+     "caminho": "skills/remotion-markup/transitions.md",
+     "destino": "transitions.md",
+     "sha256": "06f8dbc2d5d0d040ee44c1a789d8722be0f66589789bf8fbb996806eee351181"
+    },
+    {
+     "caminho": "skills/remotion-markup/video-editing.md",
+     "destino": "video-editing.md",
+     "sha256": "40f760a251b771be3096ce6d19bcde00c1459d96199bc97dac9cb17cf1f51171"
+    },
+    {
+     "caminho": "skills/remotion-markup/video-matting.md",
+     "destino": "video-matting.md",
+     "sha256": "b90d95debe27ab99b1d678d0236c2cabf5a4e19865cdab2dd0b6f27349e00415"
+    }
+   ],
+   "so_do_original": true
+  },
+  {
+   "nome": "remotion-render",
+   "repo": "remotion-dev/skills",
+   "commit": "5aa7ec5dea3e3f8dcb97345393b05a4f43648e1a",
+   "licenca": "sem licença no repositório (baixada do original para uso pessoal; o Remotion exige licença paga para empresas com 4+ pessoas)",
+   "para_que": "Remotion oficial: remotion-render (vídeo em React)",
+   "tipos": [
+    "motion",
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/remotion-render/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "b49eb3c4838f932b9227886a7f225ef0471c0196f5127faef858b3cc14c7c2f5"
+    },
+    {
+     "caminho": "skills/remotion-render/agents/openai.yaml",
+     "destino": "agents/openai.yaml",
+     "sha256": "386699c32fdc63840ce7ff7412953831095dc4cdf60368648378c32895281290"
+    },
+    {
+     "caminho": "skills/remotion-render/opentimeline.md",
+     "destino": "opentimeline.md",
+     "sha256": "c9020a24ff3e42d2deb01adfd00dbacc00c837d3e595fe91e9524b8529c78e64"
+    },
+    {
+     "caminho": "skills/remotion-render/transparent-videos.md",
+     "destino": "transparent-videos.md",
+     "sha256": "394ccda476e084522d544471fee92d7c65672e2cbaf2201a785c3dd5c74f31a4"
+    }
+   ],
+   "so_do_original": true
+  },
+  {
+   "nome": "real-sfx",
+   "repo": "Clipwing/skills",
+   "commit": "edbefcbc3474869e6cc1e8a7ca583b0efd0dab7e",
+   "licenca": "sem licença no repositório (baixada do original para uso pessoal)",
+   "para_que": "sons REAIS gravados no frame exato, lendo a timeline do HyperFrames",
+   "tipos": [
+    "efeitos",
+    "short",
+    "longo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/real-sfx/README.md",
+     "destino": "README.md",
+     "sha256": "db92da415cc61654a0c863956d9842001675e4e161bcb5af74bf8badf809ccfd"
+    },
+    {
+     "caminho": "skills/real-sfx/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "4a7a6a585addd25fdc161cc0a06fc536f37d07174e93d5031346f39974a29f75"
+    },
+    {
+     "caminho": "skills/real-sfx/config.example.json",
+     "destino": "config.example.json",
+     "sha256": "92c9e6516e39aec88fd11f9723766346007c69360a1766ff689b79463687d476"
+    },
+    {
+     "caminho": "skills/real-sfx/config.json",
+     "destino": "config.json",
+     "sha256": "92c9e6516e39aec88fd11f9723766346007c69360a1766ff689b79463687d476"
+    },
+    {
+     "caminho": "skills/real-sfx/evals/evals.json",
+     "destino": "evals/evals.json",
+     "sha256": "68b8243090347bb1477474df236b5fc4122a922354c88a4e95f6ecd866abe5ab"
+    },
+    {
+     "caminho": "skills/real-sfx/evals/trigger_eval.json",
+     "destino": "evals/trigger_eval.json",
+     "sha256": "ddf17d46b08e297736b8bfd041a069ee04cba02d926450089368cfd55ace7cd2"
+    },
+    {
+     "caminho": "skills/real-sfx/references/event-map.md",
+     "destino": "references/event-map.md",
+     "sha256": "521c66b41a119765345a683287b5a4e819f98e7f98860555e0eb40d699e401e8"
+    },
+    {
+     "caminho": "skills/real-sfx/references/handoff.md",
+     "destino": "references/handoff.md",
+     "sha256": "742cb33f768f48cf60ff575d4177b779619c010357375a682f6d4eba3da8a66c"
+    },
+    {
+     "caminho": "skills/real-sfx/references/listening.md",
+     "destino": "references/listening.md",
+     "sha256": "073f58fe05498eb1f4b7148b249515a850eb61b35b035a1726771afbcaa79137"
+    },
+    {
+     "caminho": "skills/real-sfx/references/profiles/clean-sfx-refs.json",
+     "destino": "references/profiles/clean-sfx-refs.json",
+     "sha256": "98b9a92e9ce8b211c8b3f5690c4622ab6111e57bd289818598808ca027af52e1"
+    },
+    {
+     "caminho": "skills/real-sfx/references/project-audio.md",
+     "destino": "references/project-audio.md",
+     "sha256": "dad377dc2e6aa9aeb4f8d9e6cb8a1c68560df35ef6e844ce63121de1ffff1c5c"
+    },
+    {
+     "caminho": "skills/real-sfx/references/recipes.md",
+     "destino": "references/recipes.md",
+     "sha256": "7c3724a62cbd4ce3a85b22dc9f1dc3734ef59d22965a10b14508d80e5eed3761"
+    },
+    {
+     "caminho": "skills/real-sfx/references/screencast.md",
+     "destino": "references/screencast.md",
+     "sha256": "8e36fcf24658f0ab7c2a916ee88e853a8458eaba0a434589ee7a337310532135"
+    },
+    {
+     "caminho": "skills/real-sfx/references/typed-cues.md",
+     "destino": "references/typed-cues.md",
+     "sha256": "98a2fe947b95656e84e2ec00722239437be760371894d5a27ebeaa915a80347a"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/adjust_test.py",
+     "destino": "scripts/adjust_test.py",
+     "sha256": "ddb34ae31c3fb58f0204ec4888f7697f2fd4cad28735adc8aaa69b94c4b544a3"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/beats.py",
+     "destino": "scripts/beats.py",
+     "sha256": "61047903fcd39bdb72beb3bee3a9cf3faf7a6c3372a3d0abc22ddc5712895fce"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/bed.py",
+     "destino": "scripts/bed.py",
+     "sha256": "8e530bdf227f5ed45f0481309519d304d41b94648f415b38dd272b800de5af9d"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/build_index.py",
+     "destino": "scripts/build_index.py",
+     "sha256": "4efe6347fa254e140fa3465384c8d0b90cd1a5b520b4d97cbd7c120b04d40d74"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/common.py",
+     "destino": "scripts/common.py",
+     "sha256": "b2c0c6cc3e49754f331fc2102da3d01f375ef3457459b6a8de5ff5f6b07cce0b"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/contact_sheet.py",
+     "destino": "scripts/contact_sheet.py",
+     "sha256": "879f1d71bedf929a434fb9c11c0aee73a3f1dcdd9d9ae834bbaabd374afc3574"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/critique.py",
+     "destino": "scripts/critique.py",
+     "sha256": "f75b3c5f6c4e4bf18ca6e178ed8dfb2697dbcd3e7b88ef5d23d66ae1216e101b"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/find_moments.py",
+     "destino": "scripts/find_moments.py",
+     "sha256": "3c5e35a1e7a2483d26d2b4fd58806a97b25103d7c6efca9f1ff8433af97ed34a"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/from_cues.py",
+     "destino": "scripts/from_cues.py",
+     "sha256": "d5254899d3f6305934cfae7ede305902ec46a6bf98e9fd1489acb0df75f16b6f"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/from_hyperframes.py",
+     "destino": "scripts/from_hyperframes.py",
+     "sha256": "aa40bb53a0b9200285fadcbdf2a311ff40f03b3f2cfe10368e7b23f6c107e6be"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/from_synth.py",
+     "destino": "scripts/from_synth.py",
+     "sha256": "ccdbae451c8dcedfc2034019e850baf630fbd588d0a8d5c492a5b16f462d72ee"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/hear.py",
+     "destino": "scripts/hear.py",
+     "sha256": "78b64a12074ce9ce944e0b85286be72f672784380b5903c783e23c74830e46d6"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/learn_style.py",
+     "destino": "scripts/learn_style.py",
+     "sha256": "22398cd90e5345b0257483d0383415b146c737f676822c41ed6fe9d8cfd3a317"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/levels.py",
+     "destino": "scripts/levels.py",
+     "sha256": "be1eed5f99cf9323e7bf7c7ef2c3b00a3f573b53e24eb4121baf2b527bb7f130"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/listen.py",
+     "destino": "scripts/listen.py",
+     "sha256": "1631fd6631fd7aa44d12a9be1efb09e2175337c7ba323c6298f50e46c3fbd7b2"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/listen_page.py",
+     "destino": "scripts/listen_page.py",
+     "sha256": "97ea26e31605625004c97c89957ec0faee67b7f139d48036c9b2a4024d2ffc10"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/look.py",
+     "destino": "scripts/look.py",
+     "sha256": "1f1bc5344d789261d3aad9c1f94e8116cc45412f34c9a52b962c3c8467d8af01"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/masking.py",
+     "destino": "scripts/masking.py",
+     "sha256": "439aaf8b7206a9e108f41adb84f69deec691da62a08f0787f3782ea426e174df"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/maskmodel.py",
+     "destino": "scripts/maskmodel.py",
+     "sha256": "7a805a8ba8bb5b4079e6e3a1183a8e06744fbe39fcd5b6ed6bca49963fca3ff7"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/mix.py",
+     "destino": "scripts/mix.py",
+     "sha256": "57bba3ae4eaadd8c54f0b1c24f0d134bf91468846310a7bcf17b4b828cb7b645"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/moment_test.py",
+     "destino": "scripts/moment_test.py",
+     "sha256": "84b0b75b6b96c9bd90b6b30d93d1f5f6037e9d4a7ea1675a7afc1ad7e5101f9c"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/package.py",
+     "destino": "scripts/package.py",
+     "sha256": "dcdcc46afc2537fc3997aa8be3f27739438c4f22035ab5d2563138680b580bd4"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/picker.py",
+     "destino": "scripts/picker.py",
+     "sha256": "7fd6821b0379ac3d290251bdabed3a702889f46c1a8b643f53639da7968cfb76"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/refstyle.py",
+     "destino": "scripts/refstyle.py",
+     "sha256": "3a6b3c0ed891d9449c723f986ec0f3e2660ba77c67ce67cd02b586f5c973f1a7"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/review.py",
+     "destino": "scripts/review.py",
+     "sha256": "c32074c46ab58988d6c923b3d73250c43c824100bca46e765e26e137bd86f9b2"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/search.py",
+     "destino": "scripts/search.py",
+     "sha256": "0b77c509a5b9579e7b57b1625c66ee9d9edbfdba4fa6ead4a69518b1102eb6bf"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/setup.py",
+     "destino": "scripts/setup.py",
+     "sha256": "39cf5419d59c0151f49dfc455bcb068d90c2e7f7edd2e622f16cebda12a02b14"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/sheet.py",
+     "destino": "scripts/sheet.py",
+     "sha256": "6cd34334cd939d0d1921cf41330882aa3a4884a0218b53dc01ca38aa55b1592f"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/speech_map.py",
+     "destino": "scripts/speech_map.py",
+     "sha256": "dafe2a9244d8b124fb407a6e9818801474b95a442edec71872ec87a1a1de1046"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/suggest_cues.py",
+     "destino": "scripts/suggest_cues.py",
+     "sha256": "d9cecd258262461b17861fbf4100c80645badd1125ed6670c50f6ac9e7e2ab4c"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/taste.py",
+     "destino": "scripts/taste.py",
+     "sha256": "57d875be9aa4db8f61843f49a6d27438bdb919629eab1d9f0cc22c08311e2158"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/taste_test.py",
+     "destino": "scripts/taste_test.py",
+     "sha256": "62a66e823b0aedc0c41102f7baaebeee58610be6414f5c09da423ca7ad088823"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/texture.py",
+     "destino": "scripts/texture.py",
+     "sha256": "ed83fb69a2d1c1b7c5fb82565a15ae243bcbc49b4e3dd04999aa37cf9ad74a08"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/tonal.py",
+     "destino": "scripts/tonal.py",
+     "sha256": "931da5d512e98684b21ae5cb07b976d551d86db0103ea27940084ff62e3ebfa1"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/ui_events.py",
+     "destino": "scripts/ui_events.py",
+     "sha256": "120d3a143dfdfc7156843e3a992e3858f04b5b6b7e6e0279ca22885455d76c86"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/unbake.py",
+     "destino": "scripts/unbake.py",
+     "sha256": "6fd1d9df5e2f513ec35a087e99a56075c624f310d80b24e186872ace80f0e9a5"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/verify.py",
+     "destino": "scripts/verify.py",
+     "sha256": "e860027c7ccfbd7d66384743c32700c7a9ad1d01ad6a34f84dc1003ba0477bdc"
+    },
+    {
+     "caminho": "skills/real-sfx/scripts/zoom.py",
+     "destino": "scripts/zoom.py",
+     "sha256": "f380082ff3cd17ed9c5cf6e0f1d7925988e173b98aeee1e2fc5e6ae74d57cdbe"
+    },
+    {
+     "caminho": "skills/real-sfx/tests/resound.md",
+     "destino": "tests/resound.md",
+     "sha256": "e5c126b2b7916e5863c5cfdbff5dcc2165825d6c4a29b84743046482d20800f2"
+    },
+    {
+     "caminho": "skills/real-sfx/tests/resound.py",
+     "destino": "tests/resound.py",
+     "sha256": "8218e32824012c67dc9739b129362bdc12a84d66e7575a887434cdf786c0303f"
+    },
+    {
+     "caminho": "skills/real-sfx/tests/selftest.py",
+     "destino": "tests/selftest.py",
+     "sha256": "e8c40e885bc378495280b91d1decc082764eafe4f7de102c19b7f66e82c49ae6"
+    },
+    {
+     "caminho": "skills/real-sfx/vendor/package.json",
+     "destino": "vendor/package.json",
+     "sha256": "4a8a8b7bf110c5c8b6a920336467f79cc5f544b9b92c73cb76e486ad5514cf4c"
+    }
+   ],
+   "so_do_original": true
   }
  ]
 }

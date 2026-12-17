@@ -7,6 +7,7 @@ import re
 
 from typing import Literal
 
+from lampworks.producao.edicao import Momento
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from lampworks import estilos
@@ -230,6 +231,9 @@ class Roteiro(BaseModel):
     texto_thumb: str = Field(description="Texto da thumbnail, poucas palavras, em caixa alta")
     cenas: list[CenaRoteiro]
     imagem_thumb: str = Field(default="", description="Opcional: caminho de uma imagem local para o fundo da thumbnail")
+    edicao: list[Momento] = Field(default_factory=list, max_length=400, description=(
+        "ROTEIRO DE EDIÇÃO (separado da fala): momentos ancorados em palavras da narração, cada um com plano, câmera "
+        "e curva, transição, texto animado, som e cor. Cenas sem momentos são editadas pelo Editor do LampWorks."))
 
 
 class Metadados(BaseModel):
@@ -345,8 +349,54 @@ def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
         "formato_roteiro": Roteiro.model_json_schema(),
         "formato_metadados": Metadados.model_json_schema(),
         "arte": guia_arte(molde),
+        "roteiro_de_edicao": guia_edicao(molde),
         "imagens": ("Opcional: se você tiver imagens próprias (ou geradas por uma ferramenta sua), ponha o caminho "
                     "em cenas[].imagem e roteiro.imagem_thumb. Cena sem arte e sem imagem reprova na checagem."),
+    }
+
+
+def guia_edicao(molde: MoldeDados) -> dict:
+    """Como escrever o roteiro de edição (roteiro.edicao): a linha do tempo do editor, separada da fala."""
+    from lampworks.producao import edicao
+
+    curto = molde.formato == "short"
+    return {
+        "o_que_e": ("Lista de momentos. Cada um começa numa PALAVRA da narração (cena + índice da palavra) e diz o "
+                    "que o espectador vê: visual, enquadramento, foco, câmera, curva, transição de entrada, texto "
+                    "animado, número, som e cor, e o porquê. O motor é o HyperFrames (HTML + GSAP, local)."),
+        "obrigatorio": ("Todo vídeo tem roteiro de edição. Cena sem momentos é editada pelo Editor do LampWorks; "
+                        "se o seu tiver problema grave (texto sem tempo de leitura, trecho morto) ele é refeito."),
+        "vocabulario": {"visual": list(edicao.VISUAIS), "enquadramento": list(edicao.ENQUADRAMENTOS),
+                        "camera": list(edicao.CAMERAS), "curva": edicao.CURVAS, "transicao": list(edicao.TRANSICOES),
+                        "texto.estilo": list(edicao.ESTILOS_TEXTO), "texto.posicao": list(edicao.POSICOES),
+                        "som": list(edicao.SONS)},
+        "regras_de_editor": [
+            "O plano muda NA palavra que dá motivo (nome, número, virada, pergunta), nunca no meio de uma ideia.",
+            f"Planos de {'1 a 2,5 s' if curto else '2 a 5 s'} com movimento dentro (câmera, punch-in, texto). "
+            "Mais de 3 s sem nada mudando é trecho morto.",
+            "3 a 5 tipos de transição no vídeo, cada uma com causa na tela; no máximo 1/3 das emendas entre cenas é "
+            "corte seco; nunca a mesma câmera duas vezes seguidas.",
+            "Curva por papel: chegada = 'chegada' (expo.out), câmera = 'suave' (power2.inOut), saída/zoom através = "
+            "'acelera' (power3.in). A mesma curva em tudo deixa o vídeo com cara de gerado.",
+            "Texto pousa na palavra e fica parado: 0,5 s + 0,3 s por palavra; o último fica 2 s ou mais. Uma palavra "
+            "de destaque por frase, na cor de acento.",
+            "Quadro 0 já é o gancho (é a thumbnail no feed): imagem forte + frase curta, nunca tela vazia.",
+            "Número dito vira visual 'numero' (conta até o valor e pousa com 'pop').",
+            "Som só com causa: whoosh/swoosh em whip/push/zoom; pop em número; impacto no gancho; um 'riser' antes do "
+            "pagamento. Alterne whoosh e swoosh.",
+            "Proibido (cara de vídeo gerado): tudo entrando igual (fade + subir), texto que continua se mexendo depois "
+            "de pousar, flutuar/pulsar como movimento, fundo escuro vazio com coisinhas no meio, três cartões lado a "
+            "lado, brilho e partículas de enfeite.",
+        ],
+        "exemplo": [{"cena": 0, "na_palavra": 0, "visual": "cena", "enquadramento": "medio", "camera": "push_in",
+                     "curva": "suave", "transicao": "corte",
+                     "texto": {"conteudo": "A LUA ESTÁ FUGINDO", "estilo": "impacto", "posicao": "centro",
+                               "destaque": "fugindo"}, "som": ["impacto"], "porque": "gancho no quadro 0"},
+                    {"cena": 0, "na_palavra": 6, "visual": "numero", "enquadramento": "close", "camera": "deriva",
+                     "transicao": "punch_in", "numero": {"valor": 3.8, "casas": 1, "sufixo": " CM",
+                                                         "rotulo": "por ano"}, "som": ["pop"]},
+                    {"cena": 1, "na_palavra": 0, "visual": "cena", "enquadramento": "geral", "camera": "pan_direita",
+                     "curva": "suave", "transicao": "whip", "som": ["swoosh"], "porque": "muda de lugar"}],
     }
 
 

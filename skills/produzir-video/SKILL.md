@@ -1,7 +1,7 @@
 ---
 name: produzir-video
 description: Creative Director. Coordena os agentes do estúdio e escreve o roteiro, os metadados e a ARTE de cada cena (camadas SVG animadas e cenas 3D) e manda o LampWorks produzir o vídeo completo. Use quando pedirem para produzir, fazer ou gerar vídeos de um canal.
-version: 4.0.0
+version: 5.0.0
 metadata:
   hermes:
     tags: [youtube, lampworks, video, animacao, 3d]
@@ -16,6 +16,16 @@ faz a voz, a trilha original, os efeitos sonoros, as legendas, a edição e a ch
 
 ## Quando usar
 - "Produz 2 vídeos do canal X", "faz um vídeo sobre a máquina a vapor para o Engenharia Antiga".
+
+## 5.0 — o fluxo obrigatório (vale sobre o resto)
+1. `preparar_skills(tipo_projeto, com_referencia)`: as skills profissionais do projeto (hyperframes-pro,
+   motion-design, reverse-engineer-video...) ficam prontas no Hermes. Leia as que vierem.
+2. Com referência: skill `reverse-engineer-video` (`estrutura_de_edicao`). História e falas NOVAS, estrutura copiada.
+3. Roteiro (skill roteirista) + **roteiro de edição** (skill editor-de-video) em `roteiro.edicao`. O roteiro de
+   edição é obrigatório: o que você não marcar, o Editor do LampWorks marca com as metas medidas.
+4. `produzir_com_roteiro`: o vídeo é montado no HyperFrames (motor padrão, local) a partir do roteiro de edição.
+5. `ver_roteiro_edicao` + `qa_do_video` + (com referência) `critica_cega`: skill controle-de-qualidade.
+   P0 = reprovado: corrija e produza de novo. Só mostre à pessoa o que você mesmo aprovaria.
 
 ## Procedimento
 1. Ache o Molde (`listar_moldes`). Ideias prontas: `listar_ideias` (status `pronta`).

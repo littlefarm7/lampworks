@@ -14,7 +14,8 @@ from pathlib import Path
 _trava = threading.Lock()
 
 # Quem responde por cada etapa (os agentes do Hermes; o LampWorks executa)
-AGENTES = {"Roteiro": "Script Agent", "Revisão": "Script Agent", "Direção": "Creative Director / Storyboard Agent",
+AGENTES = {"Edição": "Editor-chefe (roteiro de edição)", "QA do vídeo": "Diretor de qualidade",
+           "Roteiro": "Script Agent", "Revisão": "Script Agent", "Direção": "Creative Director / Storyboard Agent",
            "Voz": "Audio Director", "Tempos": "Audio Director", "Visuais": "2D Animation / 3D Artist Agent",
            "Montagem": "Motion Graphics / Video Editor Agent", "Render": "Video Editor Agent",
            "Thumbnail": "Publishing Agent", "Metadados": "Publishing Agent", "Checagem": "Quality Control Agent"}

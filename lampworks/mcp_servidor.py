@@ -107,11 +107,13 @@ def criar_servidor() -> MCPServer:
     def ver_angulos(video_id: str) -> dict:
         from lampworks import ideias
 
-        return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque}
+        return {"angulos": [{"id": a.id, "titulo": a.titulo, "gancho": a.gancho, "porque": a.porque,
+                             "estrutura": a.estrutura, "diferente": a.diferente}
                             for a in ideias.angulos_salvos(video_id)]}
 
-    @srv.tool(description="Dados do vídeo viral, regras e formato para VOCÊ escrever ângulos novos "
-                          "(sem copiar). Depois envie com salvar_angulos.", annotations=LEITURA)
+    @srv.tool(description="Dados do vídeo viral, regras e formato para VOCÊ escrever ideias: mesmo tema, estilo e "
+                          "estrutura de edição; roteiro, fatos e título sempre novos. Depois envie com salvar_angulos.",
+              annotations=LEITURA)
     def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:
         from lampworks import ideias
 
@@ -288,10 +290,30 @@ def criar_servidor() -> MCPServer:
             if ideia is None:
                 return {"erro": "Ideia não encontrada."}
             tema, gancho = tema or ideia.titulo, ideia.gancho
+            estrutura_ideia, origem_ideia = ideia.estrutura, ideia.video_origem
+        else:
+            estrutura_ideia, origem_ideia = "", ""
         if not tema:
             return {"erro": "Informe o tema ou ideia_id."}
         dados = moldes.dados_de(m)
         inst = roteiro.instrucoes(dados, tema, gancho)
+        if estrutura_ideia or origem_ideia:
+            inst["ideia"] = {"estrutura_do_original": estrutura_ideia, "video_original": origem_ideia,
+                             "regra": "Siga a estrutura e o estilo do original; roteiro, falas, fatos e título NOVOS."}
+            if origem_ideia and not dados.producao.referencia_estudo_id:  # o original já foi estudado no Lab?
+                from lampworks import engenharia_edicao, estudos
+
+                est = next((e for e in estudos.listar(200) if e.status == "pronto" and origem_ideia in (e.origem or "")),
+                           None)
+                if est is not None:
+                    try:
+                        inst["estrutura_de_edicao"] = {
+                            "estudo_id": est.id,
+                            "ficha": engenharia_edicao.ficha_md(engenharia_edicao.obter(est.id))[:6000],
+                            "slots": engenharia_edicao.estrutura_para(est.id, dados.duracao_alvo_s),
+                            "regra": "Copie a estrutura medida; nunca o conteúdo."}
+                    except ValueError:
+                        pass
         eid = estrutura_id or dados.producao.estrutura_id
         if eid:
             from lampworks import estruturas
@@ -305,6 +327,19 @@ def criar_servidor() -> MCPServer:
 
             inst["capacidades_do_estilo"] = [capacidades.para_dict(c) for c in
                                              (capacidades.obter(x) for x in dados.producao.capacidades) if c]
+        if dados.producao.referencia_estudo_id:
+            from lampworks import engenharia_edicao
+
+            try:
+                est = engenharia_edicao.obter(dados.producao.referencia_estudo_id)
+                inst["estrutura_de_edicao"] = {
+                    "ficha": engenharia_edicao.ficha_md(est)[:6000],
+                    "slots": engenharia_edicao.estrutura_para(dados.producao.referencia_estudo_id,
+                                                              dados.duracao_alvo_s),
+                    "regra": ("Siga estes slots (papel, tempo, transição, câmera, texto) no roteiro de edição. A "
+                              "história, as falas e as imagens são NOVAS: copie a estrutura, nunca o conteúdo.")}
+            except ValueError as e:
+                inst["estrutura_de_edicao"] = {"erro": str(e)}
         if dados.producao.referencia_lock and dados.producao.referencia_estudo_id:
             from lampworks import estudos
 
@@ -1271,6 +1306,114 @@ def criar_servidor() -> MCPServer:
             return _r(fazer)
         except Exception as e:  # roteiro fora do formato
             return {"erro": f"roteiro inválido: {e}"[:1500]}
+
+    # ---------- 5.0: roteiro de edição, reverse-engineer-video, QA do vídeo pronto, skills ----------
+
+    def _pasta_do_video(video_id: int) -> Path:
+        from lampworks import producao
+
+        p = producao.obter(video_id)
+        if p is None or not p.pasta:
+            raise ValueError("Vídeo não encontrado.")
+        return Path(p.pasta)
+
+    @srv.tool(description="Roteiro de edição de um vídeo (linha do tempo do editor com tempos reais): plano, câmera e "
+                          "curva, transição, texto, som, cor e o porquê de cada momento, mais a validação.",
+              annotations=LEITURA)
+    def ver_roteiro_edicao(video_id: int) -> dict:
+        try:
+            pasta = _pasta_do_video(video_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+        arq = pasta / "edicao.json"
+        if not arq.exists():
+            return {"erro": "Ainda não tem roteiro de edição (a etapa Edição vem depois de Voz e Tempos)."}
+        dado = json.loads(arq.read_text(encoding="utf-8"))
+        return {**dado, "tabela": (pasta / "edicao.md").read_text(encoding="utf-8") if (pasta / "edicao.md").exists()
+                else ""}
+
+    @srv.tool(description="reverse-engineer-video: mede a ESTRUTURA DE EDIÇÃO de um estudo pronto (pulso, gancho, "
+                          "mapa de batidas plano a plano, transições, câmera e curva, texto, som nos cortes, cor) e "
+                          "grava a ficha. Copie a estrutura; história, falas, imagens e música são novas.",
+              annotations=ESCRITA)
+    async def estrutura_de_edicao(estudo_id: int) -> dict:
+        from lampworks import engenharia_edicao
+
+        def fazer():
+            e = engenharia_edicao.estrutura(estudo_id)
+            return {**{k: v for k, v in e.items() if k != "planos"}, "ficha": engenharia_edicao.ficha_md(e)}
+
+        try:
+            return await anyio.to_thread.run_sync(fazer)
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Os slots da estrutura de edição de uma referência esticados para a duração do vídeo novo: "
+                          "o roteiro de edição novo segue estes slots (papel, tempo, transição, câmera, texto).",
+              annotations=LEITURA)
+    def estrutura_para_roteiro(estudo_id: int, duracao_alvo_s: float) -> dict:
+        from lampworks import engenharia_edicao
+
+        try:
+            return {"slots": engenharia_edicao.estrutura_para(estudo_id, duracao_alvo_s),
+                    "metas_do_editor": engenharia_edicao.alvo_do_estudo(estudo_id, "short" if duracao_alvo_s <= 60
+                                                                        else "longo").model_dump()}
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="QA do vídeo pronto (olha o vídeo, não o texto): hyperframes check, trecho parado, quadro "
+                          "preto, quadro 0, volume, pico, comparação com a referência e 3 folhas para OLHAR (momentos, "
+                          "cortes, celular 360 px). Notas P0 (reprova) / P1 / P2. Abra as folhas com a ferramenta de "
+                          "imagem antes de aprovar.", annotations=LEITURA)
+    async def qa_do_video(video_id: int, estudo_id: int | None = None) -> dict:
+        from lampworks import moldes, producao, qa_video
+
+        try:
+            pasta = _pasta_do_video(video_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+        p = producao.obter(video_id)
+        dados = moldes.dados_de(moldes.obter(p.molde_id))
+        eid = estudo_id or dados.producao.referencia_estudo_id
+        return await anyio.to_thread.run_sync(lambda: qa_video.avaliar(pasta, dados.formato, eid))
+
+    @srv.tool(description="Crítico cego: monta pares (quadro da referência x quadro nosso, ordem sorteada) e devolve o "
+                          "prompt do juiz. Use um agente de contexto limpo como juiz; depois registrar_critica.",
+              annotations=ESCRITA)
+    async def critica_cega(video_id: int, estudo_id: int, pares: int = 6) -> dict:
+        from lampworks import qa_video
+
+        try:
+            pasta = _pasta_do_video(video_id)
+            return await anyio.to_thread.run_sync(lambda: qa_video.critica_cega(pasta, video_id, estudo_id,
+                                                                                 max(3, min(10, pares))))
+        except ValueError as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Registra o veredito do juiz (notas 0–10 por eixo, legível, consertos). Devolve PASSA "
+                          "(média >= 7, nenhum eixo < 5), CONSERTAR ou PARAR.", annotations=ESCRITA)
+    def registrar_critica(video_id: int, avaliacao: dict) -> dict:
+        from lampworks import qa_video
+
+        try:
+            return qa_video.registrar_critica(_pasta_do_video(video_id), avaliacao)
+        except (ValueError, KeyError) as e:
+            return {"erro": f"avaliação inválida: {e}"}
+
+    @srv.tool(description="Skills profissionais de produção do LampWorks (embutidas e do catálogo): o que cada uma "
+                          "faz, de onde vem e a licença.", annotations=LEITURA)
+    def skills_de_producao() -> dict:
+        from lampworks import skills_catalogo
+
+        return skills_catalogo.listar()
+
+    @srv.tool(description="Garante as skills que o projeto precisa (pelo tipo: explicativo, short, referência, dados, "
+                          "personagem...): instala no Hermes as embutidas e baixa do catálogo (versão fixa, licença "
+                          "conferida) as que faltarem.", annotations=ESCRITA)
+    async def preparar_skills(tipo_projeto: str = "short", com_referencia: bool = False) -> dict:
+        from lampworks import skills_catalogo
+
+        return await anyio.to_thread.run_sync(lambda: skills_catalogo.preparar(tipo_projeto, com_referencia))
 
     return srv
 

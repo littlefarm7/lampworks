@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -170,11 +171,50 @@ def alinhar(texto: str, fala: Fala, usar_whisper: bool = True) -> tuple[list[Pal
         fonte = "provedor" if fala.palavras else "whisper"
         if len(ref) == len(ws):
             return [Palavra(w, r.ini, r.fim) for w, r in zip(ws, ref)], fonte
-        # números diferentes de palavras: distribui pelo tempo real da fala
-        ini, fim = ref[0].ini, ref[-1].fim
-        est = tempos_estimados(texto, fim - ini + 0.15)
-        return [Palavra(p.texto, p.ini + ini - 0.05, p.fim + ini - 0.05) for p in est], fonte
+        return _casar(ws, ref), fonte
     return tempos_estimados(texto, fala.duracao), "estimado"
+
+
+def _norm(p: str) -> str:
+    import unicodedata
+
+    p = unicodedata.normalize("NFKD", p.lower()).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", p)
+
+
+def _casar(ws: list[str], ref: list[Palavra]) -> list[Palavra]:
+    """Casa as palavras do roteiro com as ouvidas (difflib); as que não casam ficam entre as vizinhas casadas.
+    Assim o corte e o texto caem na palavra certa mesmo quando o reconhecimento junta ou separa palavras."""
+    import difflib
+
+    a, b = [_norm(w) for w in ws], [_norm(r.texto) for r in ref]
+    tempos: list[tuple[float, float] | None] = [None] * len(ws)
+    for bloco in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
+        for d in range(bloco.size):
+            r = ref[bloco.b + d]
+            tempos[bloco.a + d] = (r.ini, r.fim)
+    ini_total, fim_total = ref[0].ini, ref[-1].fim
+    saida = []
+    i = 0
+    while i < len(ws):
+        if tempos[i] is not None:
+            saida.append(Palavra(ws[i], *tempos[i]))
+            i += 1
+            continue
+        j = i
+        while j < len(ws) and tempos[j] is None:
+            j += 1
+        t0 = saida[-1].fim if saida else ini_total
+        t1 = tempos[j][0] if j < len(ws) else fim_total
+        t1 = max(t1, t0 + 0.08 * (j - i))
+        pesos = [len(w) + 2 for w in ws[i:j]]
+        soma, t = sum(pesos), t0
+        for w, p in zip(ws[i:j], pesos):
+            d = (t1 - t0) * p / soma
+            saida.append(Palavra(w, round(t, 3), round(t + d, 3)))
+            t += d
+        i = j
+    return saida
 
 
 def salvar_tempos(caminho: Path, palavras: list[Palavra], fonte: str) -> None:

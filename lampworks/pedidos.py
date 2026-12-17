@@ -36,5 +36,5 @@ def molde_de_video() -> str:
 
 
 def angulos(titulo: str) -> str:
-    return (f"Crie 5 ideias novas inspiradas no vídeo viral \"{titulo}\" (use instrucoes_angulos e "
-            "salvar_angulos do LampWorks). Não copie o vídeo.")
+    return (f"Crie 5 ideias a partir do vídeo viral \"{titulo}\" (use instrucoes_angulos e salvar_angulos do "
+            "LampWorks): mesmo tema, mesmo estilo e mesma estrutura de edição; roteiro, fatos e título sempre novos.")

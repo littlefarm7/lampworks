@@ -16,7 +16,7 @@ from lampworks.config import pasta_dados
 # efeito -> (fonte lavfi, filtros, volume relativo na mixagem)
 EFEITOS = {
     "whoosh": ("anoisesrc=d=0.45:c=pink:r=48000:a=0.6",
-               "highpass=f=500,lowpass=f=5000,afade=t=in:d=0.2,afade=t=out:st=0.2:d=0.25,volume=0.5", 0.35),
+               "highpass=f=500,lowpass=f=5000,afade=t=in:d=0.2,afade=t=out:st=0.2:d=0.25,volume=1.8", 0.35),
     "impacto": ("aevalsrc='0.9*sin(2*PI*(55+80*exp(-t*18))*t)*exp(-t*6)':d=0.8:s=48000",
                 "lowpass=f=900,volume=1.2", 0.55),
     "clique": ("aevalsrc='sin(2*PI*2200*t)*exp(-t*140)':d=0.08:s=48000", "highpass=f=800,volume=0.8", 0.3),
@@ -28,6 +28,14 @@ EFEITOS = {
               "highpass=f=1800,lowpass=f=9000,afade=t=in:d=0.15,afade=t=out:st=0.6:d=0.8,volume=0.45", 0.3),
     "subida": ("aevalsrc='0.5*sin(2*PI*(200+900*t*t)*t)*min(1,t*2)':d=1.2:s=48000",
                "afade=t=out:st=1.0:d=0.2,volume=0.5", 0.25),
+    # 5.0: variações para não repetir o mesmo som em todo corte (o "tell" mais comum de vídeo feito por template)
+    "swoosh": ("anoisesrc=d=0.62:c=pink:r=48000:a=0.7",
+               "highpass=f=260,lowpass=f=7000,flanger=delay=2:depth=6:speed=1.6,"
+               "afade=t=in:st=0:d=0.36:curve=exp,afade=t=out:st=0.36:d=0.26,volume=2.0", 0.33),
+    "pop": ("aevalsrc='0.9*sin(2*PI*(520+1100*exp(-t*45))*t)*exp(-t*30)':d=0.22:s=48000",
+            "highpass=f=180,lowpass=f=5000,volume=0.9", 0.4),
+    "riser": ("aevalsrc='(0.32*sin(2*PI*(170+520*t*t)*t)+0.18*(random(0)-0.5))*pow(t/1.6,1.6)':d=1.6:s=48000",
+              "highpass=f=160,lowpass=f=9000,afade=t=out:st=1.52:d=0.08,volume=0.75", 0.3),
     "brilho": ("aevalsrc='0.4*sin(2*PI*2637*t)*exp(-t*9)+0.3*sin(2*PI*3520*(t-0.07))*exp(-max(0,t-0.07)*9)*gte(t,0.07)':d=0.7:s=48000",
                "volume=0.6", 0.25),
 }
@@ -52,7 +60,7 @@ PALAVRAS_CLIMA = {
 def efeito(nome: str) -> Path:
     if nome not in EFEITOS:
         raise ValueError(f"Efeito desconhecido: {nome}")
-    destino = pasta_dados() / "cache" / "sfx" / f"{nome}.wav"
+    destino = pasta_dados() / "cache" / "sfx" / f"{nome}-v5.wav"  # v5: níveis refeitos na 5.0
     if not destino.exists():
         destino.parent.mkdir(parents=True, exist_ok=True)
         fonte, filtros, _ = EFEITOS[nome]

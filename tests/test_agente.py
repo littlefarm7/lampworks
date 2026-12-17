@@ -103,7 +103,7 @@ def test_angulos_escritos_pelo_agente(monkeypatch):
     YouTubeFalso().instalar(monkeypatch)
     asyncio.run(ideias.cacar("gatos"))
     inst = ideias.instrucoes_angulos("a_viral")
-    assert inst["video"]["multiplicador"] == 15.0 and "Nunca copie" in inst["papel"]
+    assert inst["video"]["multiplicador"] == 15.0 and "ESTRUTURA DE EDIÇÃO" in inst["papel"] and "SEMPRE NOVO" in inst["papel"]
     novos = ideias.salvar_angulos("a_viral", [{"titulo": "Ideia do Hermes", "gancho": "G", "porque": "P"}])
     assert novos[0].titulo == "Ideia do Hermes"
     with pytest.raises(ValidationError):

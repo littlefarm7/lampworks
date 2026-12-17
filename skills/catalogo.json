@@ -1,0 +1,469 @@
+{
+ "versao": 1,
+ "baixaveis": [
+  {
+   "nome": "simcraft-motion-graphics",
+   "repo": "dotslashsimran/simcraft",
+   "commit": "426b190d56f78010674b6f2bb02d04455515b6e6",
+   "licenca": "MIT",
+   "para_que": "motion graphics em código em qualquer estilo (lançamento, explicativo, tipografia cinética), com template inicial e render",
+   "tipos": [
+    "motion",
+    "dados",
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/video/motion-graphics/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "873a3df188ce646cc60ea18170ca3ee5fe84450403a358f4c04b2e8ef8d51944"
+    },
+    {
+     "caminho": "skills/video/motion-graphics/reference.md",
+     "destino": "reference.md",
+     "sha256": "583f31148f540a84a2f3b09ef69a86675cfc993d93c132a368b67c487b2c97b1"
+    },
+    {
+     "caminho": "skills/video/motion-graphics/scripts/render.mjs",
+     "destino": "scripts/render.mjs",
+     "sha256": "b5f59c05e9151b40f6653f9fdcffafe58a5b02f2f5991671413f03b6be556b67"
+    },
+    {
+     "caminho": "skills/video/motion-graphics/templates/starter.html",
+     "destino": "templates/starter.html",
+     "sha256": "565477efe36aec4006c7750460f92b8be2d1f84508bd3efae77a520fb5246742"
+    }
+   ]
+  },
+  {
+   "nome": "simcraft-vox-explainer",
+   "repo": "dotslashsimran/simcraft",
+   "commit": "426b190d56f78010674b6f2bb02d04455515b6e6",
+   "licenca": "MIT",
+   "para_que": "explicativo no estilo de colagem editorial (blocos de cor, papel rasgado, manchete condensada, marca-texto)",
+   "tipos": [
+    "explicativo"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/video/vox-explainer/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "27052cf93e3b74edf790fb1d1367ee8dca77daaa873f938c48802de4c18a3c11"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/engine/fonts/GeistMono-Medium.woff2",
+     "destino": "engine/fonts/GeistMono-Medium.woff2",
+     "sha256": "7b0d8cbf68357ade96d7d7d7721578ac6e8935aab14da68b89d31cc5816c323c"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/engine/vox.html",
+     "destino": "engine/vox.html",
+     "sha256": "69d6e7df0cee1df68c816bb907d4b7f696582dfdcfceaebe0571820073624b50"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/examples/explainer.json",
+     "destino": "examples/explainer.json",
+     "sha256": "3ac371f051d3e9716e6ec21260fdbc239a90bbc69150722a89b97faf58c684a6"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/reference.md",
+     "destino": "reference.md",
+     "sha256": "f1faabd87d550a6d7a2a312e87546108437d6d0c93dafd0f95bcc74a4223e3e6"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/scripts/build.py",
+     "destino": "scripts/build.py",
+     "sha256": "29f978c83207acbe60dc746afb149843e008cf6988816a252d2c0bde3732b65e"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/scripts/motion_check.py",
+     "destino": "scripts/motion_check.py",
+     "sha256": "2edb15f0c42699f8ba8d0df1a4668878f38b86867d3ca9f3b62663b0ded06015"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/scripts/render.mjs",
+     "destino": "scripts/render.mjs",
+     "sha256": "e8835732d24326d26e980e1e17af890e84dcb3b37468a9209f3ee464e26cd89b"
+    },
+    {
+     "caminho": "skills/video/vox-explainer/scripts/shot.mjs",
+     "destino": "scripts/shot.mjs",
+     "sha256": "8176a2d1640bfa238b87b4893f736ae4bc20107d58632c04406c368da0aa35fc"
+    }
+   ]
+  },
+  {
+   "nome": "simcraft-reverse-engineer-video",
+   "repo": "dotslashsimran/simcraft",
+   "commit": "426b190d56f78010674b6f2bb02d04455515b6e6",
+   "licenca": "MIT",
+   "para_que": "análise de referência plano a plano com leitura do gancho e mapa de batidas (complementa o reverse-engineer-video do LampWorks)",
+   "tipos": [
+    "referencia"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/video/reverse-engineer-video/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "43e9c346f585a4fb4a045f7955d0f41df4d8c94714b4b5e2ffe0e71c83b12d31"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/reference.md",
+     "destino": "reference.md",
+     "sha256": "0db170b9604a5ee9e6ced5bc235eec61eae6da70d2a27c25a1236e7074749477"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/analyze.py",
+     "destino": "scripts/analyze.py",
+     "sha256": "b5a926df69c946b3082cbb1841593b132257c296cb297d4cb1d1850c5831a450"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/audio.py",
+     "destino": "scripts/audio.py",
+     "sha256": "bbb62b3064f7c169ead0fe0f84eafec198bc5ade21b8c7f2b65fb1b0f02c7542"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/common.py",
+     "destino": "scripts/common.py",
+     "sha256": "62f792c42eeb16e3c4c72b17623dbb958df3abe38c26b145734475690a6d3f9b"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/compare.py",
+     "destino": "scripts/compare.py",
+     "sha256": "0476a49e780c1fc49c167f82fac281870014b415910ad3ab32708fb9c8ae556c"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/cuts.py",
+     "destino": "scripts/cuts.py",
+     "sha256": "5fbfaeccd7bfdd3970e01aba02bdef8572827281bdf90162ec2d64455cec7068"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/motion.py",
+     "destino": "scripts/motion.py",
+     "sha256": "f27de5a55303163c586bc060e247e2e345e32b178edda0c21cd46ca0294cb8e1"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/ocr.py",
+     "destino": "scripts/ocr.py",
+     "sha256": "4209b070aadc1eb14009dc467bb8f5985a4bf638c61686e00288ed765e4c7b69"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/scripts/sheets.py",
+     "destino": "scripts/sheets.py",
+     "sha256": "d86d039ff9145d75018b20124520664597d2933e1d760e8735487c381726c44f"
+    },
+    {
+     "caminho": "skills/video/reverse-engineer-video/setup.sh",
+     "destino": "setup.sh",
+     "sha256": "cfde011c5edb9d530de5daea9304bab08d28848f359b6a734c93ca9a2d744b55"
+    }
+   ]
+  },
+  {
+   "nome": "simcraft-clean-audio",
+   "repo": "dotslashsimran/simcraft",
+   "commit": "426b190d56f78010674b6f2bb02d04455515b6e6",
+   "licenca": "MIT",
+   "para_que": "limpar voz gravada (ronco, zumbido, chiado, sibilância, volume) para quem narra com a própria voz",
+   "tipos": [
+    "voz_propria"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/video/clean-audio/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "60dc881f2d6ac3eadf132a0f5890035f3e9bc86bfea0ae503b024c8cbebaf4c9"
+    },
+    {
+     "caminho": "skills/video/clean-audio/reference.md",
+     "destino": "reference.md",
+     "sha256": "2545374886b303aae4e14bc29e3bb0b9d981a5b879b4a720c3c51ebfe5343edd"
+    },
+    {
+     "caminho": "skills/video/clean-audio/scripts/clean_audio.py",
+     "destino": "scripts/clean_audio.py",
+     "sha256": "21b6f00bf9f2d4dabc55112a21ffbf0a50f8d7b1a08a7564e1e0255d6d607ea0"
+    },
+    {
+     "caminho": "skills/video/clean-audio/scripts/common.py",
+     "destino": "scripts/common.py",
+     "sha256": "dc64bf5f2425fb9d0969458dab81fe956e340211f7e503f9606e48790296e998"
+    }
+   ]
+  },
+  {
+   "nome": "simcraft-rough-cut",
+   "repo": "dotslashsimran/simcraft",
+   "commit": "426b190d56f78010674b6f2bb02d04455515b6e6",
+   "licenca": "MIT",
+   "para_que": "primeiro corte de gravação falada: tira silêncio, 'éé', gaguejo e takes ruins",
+   "tipos": [
+    "voz_propria",
+    "falado"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/video/rough-cut/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "7b739c05380de9836fe7bd310f6eaba8abcd3336e555f7a5a6e754d9032a5d1b"
+    },
+    {
+     "caminho": "skills/video/rough-cut/scripts/common.py",
+     "destino": "scripts/common.py",
+     "sha256": "dc64bf5f2425fb9d0969458dab81fe956e340211f7e503f9606e48790296e998"
+    },
+    {
+     "caminho": "skills/video/rough-cut/scripts/find_cuts.py",
+     "destino": "scripts/find_cuts.py",
+     "sha256": "82997d72dff324b0858f77b69d483132374044f08341810b4df874378208695b"
+    },
+    {
+     "caminho": "skills/video/rough-cut/scripts/render.py",
+     "destino": "scripts/render.py",
+     "sha256": "cbcf17b7e6c30854d363f142d91a5141f4ba2e693e69d6484014d321e88d656d"
+    },
+    {
+     "caminho": "skills/video/rough-cut/scripts/transcribe.py",
+     "destino": "scripts/transcribe.py",
+     "sha256": "cc50b16dd281573a5b77eca09092fb69a2018d59236cb577dd4580f58616aae3"
+    },
+    {
+     "caminho": "skills/video/rough-cut/scripts/verify.py",
+     "destino": "scripts/verify.py",
+     "sha256": "22e60a6e45bfbad248554baba4c4220bbadb31737189c98095d9033f6d70a45b"
+    },
+    {
+     "caminho": "skills/video/rough-cut/setup.sh",
+     "destino": "setup.sh",
+     "sha256": "3dfb2c8c8f4b860f31d63a52e19cb7ed06eb5aea3976033611161bbdf90c21ce"
+    }
+   ]
+  },
+  {
+   "nome": "hyperframes-registry",
+   "repo": "heygen-com/hyperframes",
+   "commit": "b0c82f91e4181f3f4678a67cc4eaa6d204a1ca4a",
+   "licenca": "Apache-2.0",
+   "para_que": "catálogo dos ~450 blocos prontos do HyperFrames (transições, títulos, legendas, gráficos, mapas, câmera) para efeitos com nome",
+   "tipos": [
+    "motion",
+    "efeitos"
+   ],
+   "arquivos": [
+    {
+     "caminho": "skills/hyperframes-registry/SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "dc17b1d44ad2cf992e5ab7e3edb83ce0d7ad847ebc660ec513b0c40e660abf09"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/examples/add-block.md",
+     "destino": "examples/add-block.md",
+     "sha256": "4e244daefc958fc24b86507867607ea0b33a8b21377bf476ecf87ea1067c9958"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/examples/add-component.md",
+     "destino": "examples/add-component.md",
+     "sha256": "ec9262c06c3a3b2c392827a11d0e4c0b5e5ab02054c66856928f6ddf2fd60b26"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/component-quality-bar.md",
+     "destino": "references/component-quality-bar.md",
+     "sha256": "f0d4c3c44131bc0791f8a8cc3d2d7478d38045451775af7d20b2dd47cf5f91ac"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/contributing.md",
+     "destino": "references/contributing.md",
+     "sha256": "8af0585345d69e97adcde2ed2dc1a9fb862a366428e23e1ddd0886b80180231e"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/demo-html-pattern.md",
+     "destino": "references/demo-html-pattern.md",
+     "sha256": "dfc50cd33eff2c2be75437786fc3e851ab0085f7d453fb35b3380ecf9a6e9f04"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/discovery.md",
+     "destino": "references/discovery.md",
+     "sha256": "ca82fcc1e0b2d824b72a8bda99b60d257b23d493fa1d28adbb0548a762cacd04"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/install-locations.md",
+     "destino": "references/install-locations.md",
+     "sha256": "83793e7d6aeea9a751755e4bd23ea48182ff9af082287b98a1192343d2571dd1"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/placeholder-material.md",
+     "destino": "references/placeholder-material.md",
+     "sha256": "15adf4a40b26166f64df784aed065adb58051d9ccd5c0c52ad9b71e3b8367a09"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/search.md",
+     "destino": "references/search.md",
+     "sha256": "4997d28db94506e1c9dce40916c6bc464c73307bae3381f354ab244496af316d"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/templates.md",
+     "destino": "references/templates.md",
+     "sha256": "98e1ef62d3c1264b28139d85a1c9b5a8b7438209914aebef6d9890e3f4275805"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/wiring-blocks.md",
+     "destino": "references/wiring-blocks.md",
+     "sha256": "34bf92a4d98c2535f699c141f3df4de4697353e95067d5e6b14a4a6cbb1b651a"
+    },
+    {
+     "caminho": "skills/hyperframes-registry/references/wiring-components.md",
+     "destino": "references/wiring-components.md",
+     "sha256": "6c8341c29fdae6de4f9fd1560a668d11cf34731b81fe5a06c9aeb4a000047b2a"
+    }
+   ]
+  },
+  {
+   "nome": "rev-reverse-engineer-video-completo",
+   "repo": "Bajanpunkw/reverse-engineer-video",
+   "commit": "0ab37419cd8bb6b148a6488d747ae7302d6a36b2",
+   "licenca": "MIT",
+   "para_que": "versão completa do método REV (etapas, crítico, pulso, beatgrid) para recriar estilos 3D/canvas em código",
+   "tipos": [
+    "referencia",
+    "3d"
+   ],
+   "arquivos": [
+    {
+     "caminho": "LICENSE",
+     "destino": "LICENSE",
+     "sha256": "5e68d231902c06ecbb43bd2922100265016a44c2f98e1b22e8504c444bf246d3"
+    },
+    {
+     "caminho": "README.md",
+     "destino": "README.md",
+     "sha256": "9a9dceaadfdf617b27dd7f69ff1fc25ce51814955d83ce318c3a40e510536d50"
+    },
+    {
+     "caminho": "SKILL.md",
+     "destino": "SKILL.md",
+     "sha256": "aa03a6e5c9fa1dafbb76f9d5edfc731027104a53462e5367832ee02959aa06b9"
+    },
+    {
+     "caminho": "scripts/beatgrid.py",
+     "destino": "scripts/beatgrid.py",
+     "sha256": "58e362105eb3e262782c47f15f37fafa027f7f80ec7652a51a084d54f8510a28"
+    },
+    {
+     "caminho": "scripts/compare.py",
+     "destino": "scripts/compare.py",
+     "sha256": "ffd2f13b3c2c04bca3720411f500a1eedc7a094ee2a374c34efca3c87105d517"
+    },
+    {
+     "caminho": "scripts/compare_post.py",
+     "destino": "scripts/compare_post.py",
+     "sha256": "91e6193362558c6fafc9949b0f3bd53dafdd1363f3c7e0ea67414be5f9f5fe20"
+    },
+    {
+     "caminho": "scripts/critic.py",
+     "destino": "scripts/critic.py",
+     "sha256": "288de4fddbb1bd8f42f19f97c7ce153948ff68b3357b11ee46e73a29e369089f"
+    },
+    {
+     "caminho": "scripts/doctor.sh",
+     "destino": "scripts/doctor.sh",
+     "sha256": "771082bd2a0613b70d199e2edebcc36003716b71f40f27214170789e508623bb"
+    },
+    {
+     "caminho": "scripts/feasibility.py",
+     "destino": "scripts/feasibility.py",
+     "sha256": "d03752321c9baebd90d8300a1bdf514b93ecebfbc8f1984831ca35f84f828dc7"
+    },
+    {
+     "caminho": "scripts/fetch.sh",
+     "destino": "scripts/fetch.sh",
+     "sha256": "4abf14f126baea1e75b5b7a779b57f697dc8adeeb96d03c55d9f448f256c3a4c"
+    },
+    {
+     "caminho": "scripts/loudness.py",
+     "destino": "scripts/loudness.py",
+     "sha256": "8c7ba0d022ddc9b29f846d48d427a7c239be4f4cbbbae4dea9b5c9b4b461396d"
+    },
+    {
+     "caminho": "scripts/mux.sh",
+     "destino": "scripts/mux.sh",
+     "sha256": "9f8628f7f45f72a2500b55ea4789e518632ffb0dbc30e7f92d76d957345f8ebd"
+    },
+    {
+     "caminho": "scripts/pulse.py",
+     "destino": "scripts/pulse.py",
+     "sha256": "1a8765fa71a64e8f761b5619e70b57476046e5c728412d235d03dcf30baf118b"
+    },
+    {
+     "caminho": "scripts/render.cjs",
+     "destino": "scripts/render.cjs",
+     "sha256": "119e00f34c99654d04208ff6e9e991e3e999416d901d7a79b133e14e6532993b"
+    },
+    {
+     "caminho": "scripts/score.py",
+     "destino": "scripts/score.py",
+     "sha256": "8674a75ae09c62a23e040dcb30c357f2251da828932d914b940c3008f81d2f7f"
+    },
+    {
+     "caminho": "scripts/setup.sh",
+     "destino": "scripts/setup.sh",
+     "sha256": "ab4c11e90799ebeb2a0ecc087c64a3474234a24e56d6c6c9a1f71ebeca712149"
+    },
+    {
+     "caminho": "scripts/sheet.py",
+     "destino": "scripts/sheet.py",
+     "sha256": "a28e4862cb308f713ba771e57a4406e6965d5da152659dca090bdbfae5a6ea56"
+    },
+    {
+     "caminho": "scripts/tts.py",
+     "destino": "scripts/tts.py",
+     "sha256": "691b57bc7796e079c863113758afb798d194ec8a7e2481ab8ef0e307f707bd14"
+    },
+    {
+     "caminho": "stages/0-feasibility.md",
+     "destino": "stages/0-feasibility.md",
+     "sha256": "dbaff7705f60a1b435a2705cee05aef7726707a83e1cef913cbd0ed65c511387"
+    },
+    {
+     "caminho": "stages/00-setup.md",
+     "destino": "stages/00-setup.md",
+     "sha256": "2a329dc7b1253c3f0762d36eee9cf70a757d041daeb17912c73c6a5b3f4c2ff1"
+    },
+    {
+     "caminho": "stages/1-analysis.md",
+     "destino": "stages/1-analysis.md",
+     "sha256": "2aafff6407fb105c6503211cd1cb459ab6c31f06506d308a8d0cfad91729facb"
+    },
+    {
+     "caminho": "stages/2-story.md",
+     "destino": "stages/2-story.md",
+     "sha256": "695530a069af44dd4252da6677589e3c54ad315d07c5a81cb983b0cbaf78a5b1"
+    },
+    {
+     "caminho": "stages/3-build.md",
+     "destino": "stages/3-build.md",
+     "sha256": "e704307ddc989fa389f434ae1d14c108384070bc1b5f194d5683ada4d71cfc1e"
+    },
+    {
+     "caminho": "stages/4-render.md",
+     "destino": "stages/4-render.md",
+     "sha256": "1c038ddca270dad372d6db23738d3daba37bb6743215f2a69f1ae3409b6518f5"
+    },
+    {
+     "caminho": "stages/5-sound.md",
+     "destino": "stages/5-sound.md",
+     "sha256": "7f07460f8e99a60083915904088ce168985070ea9e6743e0c48a8dc70bacd525"
+    },
+    {
+     "caminho": "stages/6-check.md",
+     "destino": "stages/6-check.md",
+     "sha256": "72195a4e438dafce125e8b9f6995262a48d8626d513d5fd1e6d06402f0124144"
+    },
+    {
+     "caminho": "stages/critic.md",
+     "destino": "stages/critic.md",
+     "sha256": "b2f2abe0009652f864df0a559674373b900d314d252f4a163972e21631326b15"
+    }
+   ]
+  }
+ ]
+}

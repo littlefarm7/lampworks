@@ -113,6 +113,8 @@ class Angulo(SQLModel, table=True):
     titulo: str
     gancho: str
     porque: str
+    estrutura: str = ""  # 5.0: batidas na ordem da estrutura de edição do original
+    diferente: str = ""  # 5.0: o que é novo em relação ao original
     criado_em: datetime = Field(default_factory=agora)
 
 
@@ -124,6 +126,7 @@ class Ideia(SQLModel, table=True):
     titulo: str
     gancho: str = ""
     porque: str = ""
+    estrutura: str = ""  # 5.0: batidas do roteiro novo na ordem da estrutura de edição do original
     nicho: str = ""
     idioma: str = "pt"
     video_origem: str = ""

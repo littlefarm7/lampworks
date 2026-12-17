@@ -5,7 +5,9 @@
   <li>
     <div><strong>{{ a.titulo }}</strong>
       <p><span class="rot">Gancho:</span> {{ a.gancho }}</p>
-      <p class="sub"><span class="rot">Por que funciona:</span> {{ a.porque }}</p></div>
+      <p class="sub"><span class="rot">Por que funciona:</span> {{ a.porque }}</p>
+      {% if a.estrutura %}<p class="sub"><span class="rot">Estrutura (copiada do original):</span> {{ a.estrutura }}</p>{% endif %}
+      {% if a.diferente %}<p class="sub"><span class="rot">O que é novo:</span> {{ a.diferente }}</p>{% endif %}</div>
     <div id="guardar-{{ a.id }}">
       {% if a.id in guardados %}<span class="res ok enviada">✓ Guardada para os Moldes</span>
       {% else %}<button type="button" class="botao pequeno primario" hx-post="/ideias/guardar/{{ a.id }}" hx-target="#guardar-{{ a.id }}">Guardar para fazer</button>{% endif %}

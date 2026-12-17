@@ -218,9 +218,12 @@ def ja_cacou() -> bool:
 # ---------- Ângulos (escritos pelo agente) ----------
 
 class AnguloIA(BaseModel):
-    titulo: str = Field(description="Título novo, curto e chamativo, no idioma pedido")
-    gancho: str = Field(description="Frase dos 3 primeiros segundos do vídeo")
-    porque: str = Field(description="Por que essa ideia deve funcionar, em 1 frase")
+    titulo: str = Field(description="Título NOVO, curto e chamativo, no idioma pedido (nunca o título original)")
+    gancho: str = Field(description="Frase dos 3 primeiros segundos do vídeo novo (texto novo)")
+    porque: str = Field(description="Por que essa ideia deve funcionar, em 1 frase, com base nos números do original")
+    estrutura: str = Field("", description="As batidas do roteiro novo, na ordem da estrutura de edição do original "
+                                           "(ex.: 'gancho com número → contexto → 3 provas → virada → pergunta')")
+    diferente: str = Field("", description="O que é novo em relação ao original: recorte do tema, fatos, exemplo, final")
 
 
 class AngulosIA(BaseModel):
@@ -228,10 +231,16 @@ class AngulosIA(BaseModel):
 
 
 SISTEMA_ANGULOS = (
-    "Você cria ideias de vídeos para canais faceless do YouTube. Recebe um vídeo que "
-    "viralizou e cria ideias NOVAS inspiradas no tema e no ângulo dele. Nunca copie o título, "
-    "o roteiro nem a estrutura exata do vídeo original: cada ideia precisa ter valor próprio "
-    "e ser diferente das outras. Escreva no idioma pedido, com frases curtas."
+    "Você é um produtor de canais faceless do YouTube. Recebe um vídeo que viralizou (números medidos pela API: "
+    "views, multiplicador sobre a média do canal, duração, formato). Crie ideias que:\n"
+    "1. mantêm o MESMO TEMA e a mesma promessa que fez as pessoas clicarem (curiosidade, medo, ganho, choque);\n"
+    "2. mantêm o MESMO ESTILO e a MESMA ESTRUTURA DE EDIÇÃO: ritmo de cortes, tipo de gancho, ordem das batidas "
+    "(gancho → … → fecho), texto na tela e tipo de transição. Escreva essa estrutura no campo 'estrutura';\n"
+    "3. têm um ROTEIRO SEMPRE NOVO: outro recorte do tema, outros fatos verificáveis, outras frases, outro título "
+    "e outro exemplo. Nunca reaproveite título, frase, imagem, música ou personagem do original. Diga no campo "
+    "'diferente' o que muda.\n"
+    "Cada ideia é diferente das outras. Gancho em até 12 palavras. Escreva no idioma pedido, com frases curtas. "
+    "Não invente números: se precisar de um, marque para conferir."
 )
 
 
@@ -255,6 +264,9 @@ def instrucoes_angulos(video_id: str, quantidade: int = 5) -> dict:
                   "url": f"https://www.youtube.com/watch?v={video.id}"},
         "papel": SISTEMA_ANGULOS, "quantidade": quantidade,
         "formato": AngulosIA.model_json_schema(),
+        "estrutura_de_edicao": ("Para copiar a estrutura de edição com números (e não de memória), estude o vídeo "
+                                "no Lab (estudar_video com um arquivo que a pessoa tem direito de usar) e rode "
+                                "estrutura_de_edicao: o roteiro de edição da produção segue os slots medidos."),
         "depois": "Envie com salvar_angulos(video_id, angulos). Depois guarde a melhor com guardar_ideia.",
     }
 
@@ -266,7 +278,8 @@ def salvar_angulos(video_id: str, angulos: list[dict]) -> list[Angulo]:
             raise ValueError("Vídeo não encontrado. Cace o nicho de novo.")
     validos = [AnguloIA.model_validate(a) for a in angulos]
     novos = [Angulo(video_id=video_id, titulo=a.titulo.strip()[:200], gancho=a.gancho.strip()[:300],
-                    porque=a.porque.strip()[:300]) for a in validos if a.titulo.strip()]
+                    porque=a.porque.strip()[:300], estrutura=a.estrutura.strip()[:500],
+                    diferente=a.diferente.strip()[:300]) for a in validos if a.titulo.strip()]
     if not novos:
         raise ValueError("Nenhum ângulo válido (cada um precisa de titulo, gancho e porque).")
     with sessao() as s:
@@ -293,7 +306,7 @@ def guardar_ideia(angulo_id: int) -> Ideia:
             busca = s.exec(select(Busca).where(col(Busca.canal_ids).contains(video.canal_id))
                            .order_by(col(Busca.criada_em).desc())).first() or busca
         ideia = Ideia(angulo_id=angulo.id, titulo=angulo.titulo, gancho=angulo.gancho,
-                      porque=angulo.porque, nicho=busca.nicho if busca else "",
+                      porque=angulo.porque, estrutura=angulo.estrutura or "", nicho=busca.nicho if busca else "",
                       idioma=busca.idioma if busca else "pt", video_origem=angulo.video_id)
         s.add(ideia)
         s.commit()

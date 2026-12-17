@@ -228,10 +228,19 @@ def trilha(vozes: list[Path], inicios: list[float], total: float, musica: Path |
         partes.append("[mus][chave]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[abaixada]")
         partes.append("[principal][abaixada]amix=inputs=2:normalize=0:duration=first[commusica]")
         atual = "[commusica]"
-    partes.append(f"{atual}loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.89,aresample=48000,"
+    # 1ª passada: mixagem em WAV (sem perdas), já perto do alvo
+    bruto = destino.with_suffix(".mix.wav")
+    partes.append(f"{atual}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
                   f"afade=t=out:st={max(0.0, total - 0.4):.3f}:d=0.4[a]")
     midia.ffmpeg(*entradas, "-filter_complex", ";".join(partes), "-map", "[a]",
-                 "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", str(destino), tempo_limite=3600)
+                 "-c:a", "pcm_s16le", "-t", f"{total:.3f}", str(bruto), tempo_limite=3600)
+    # 2ª passada: mede o volume integrado de verdade, corrige o ganho para -14 LUFS e limita o pico em -1 dB
+    # (sem "auto level", que empurra o som contra o teto)
+    medido = midia.loudness(bruto)
+    ganho = 0.0 if medido is None or medido < -60 else max(-12.0, min(12.0, -14.0 - medido))
+    midia.ffmpeg("-i", str(bruto), "-af", f"volume={ganho:.2f}dB,alimiter=limit=0.89:level=false:attack=3:release=60",
+                 "-c:a", "aac", "-b:a", "192k", str(destino), tempo_limite=1800)
+    bruto.unlink(missing_ok=True)
     return destino
 
 

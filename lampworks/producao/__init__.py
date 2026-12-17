@@ -19,11 +19,11 @@ from sqlmodel import col, select
 from lampworks import estilos, midia, moldes
 from lampworks.config import ler_chave, pasta_dados
 from lampworks.db import CustoIA, Ideia, Producao, agora, sessao
-from lampworks.producao import (checagem, diretor, legendas, montagem, motor2d, motor3d, relatorio,
+from lampworks.producao import (checagem, diretor, edicao, legendas, montagem, motor2d, motor3d, relatorio,
                                 roteiro, thumbnail, visuais, voz)
 
-ETAPAS = ["Roteiro", "Revisão", "Direção", "Voz", "Tempos", "Visuais", "Montagem", "Render",
-          "Thumbnail", "Metadados", "Checagem"]
+ETAPAS = ["Roteiro", "Revisão", "Direção", "Voz", "Tempos", "Edição", "Visuais", "Montagem", "Render",
+          "Thumbnail", "Metadados", "Checagem", "QA do vídeo"]
 
 
 class ErroProducao(Exception):
@@ -186,8 +186,9 @@ def executar(pid: int, qualidade: str | None = None, usar_whisper: bool = True) 
     return obter(pid)
 
 
-def _etapa(pid: int, k: int, extra: str = "") -> None:
-    _atualizar(pid, etapa=ETAPAS[k] + (f" ({extra})" if extra else ""))
+def _etapa(pid: int, k: int | str, extra: str = "") -> None:
+    nome = k if isinstance(k, str) else ETAPAS[k]
+    _atualizar(pid, etapa=nome + (f" ({extra})" if extra else ""))
 
 
 async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
@@ -202,6 +203,18 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     fps = montagem.PERFIS[perfil][0]
     relatorio.geral(pasta, qualidade=qualidade, resolucao=[largura, altura], fps=fps, perfil=perfil,
                     perfil_descricao=montagem.PERFIS[perfil][1], estilo_edicao=estilo.slug, formato=m.formato)
+
+    # 0. Skills profissionais do projeto (embutidas sempre; do catálogo, as que o tipo pede): ficam prontas no Hermes
+    if ler_chave("LAMPWORKS_SKILLS_AUTO") != "0" and not (pasta / "skills.json").exists():
+        try:
+            from lampworks import skills_catalogo
+
+            sk = skills_catalogo.preparar(m.formato, bool(m.producao.referencia_estudo_id))
+            _gravar(pasta / "skills.json", sk)
+            relatorio.geral(pasta, skills=[x["nome"] for x in sk["embutidas"]] +
+                            [x["nome"] for x in sk["do_catalogo"] if not x.get("pulada")])
+        except Exception as e:
+            relatorio.geral(pasta, skills_erro=str(e)[:300])
 
     # 1. Roteiro (escrito pelo agente; o demo usa o roteiro de exemplo)
     bruto = pasta / "roteiro_bruto.json"
@@ -289,9 +302,37 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 tempos.append(voz.ler_tempos(arq))
             et.detalhe = "fonte dos tempos: " + ", ".join(sorted(fontes_t))
 
-        # 6. Visuais (quadro-chave de cada cena; arte 3D renderizada no Blender)
         td = min(estilo.duracao_transicao, 0.6)
         durs, inicios, total = montagem.linha_do_tempo([f.duracao for f in falas], td)
+
+        # 5b. Edição: o roteiro de edição (linha do tempo do editor) é obrigatório em todo vídeo
+        edl_arq = pasta / "edicao.json"
+        autor_ed = "agente + Editor do LampWorks" if rot.edicao else "Editor do LampWorks"
+        with relatorio.Etapa(pasta, "Edição", autor_ed, reaproveitada=edl_arq.exists()) as et:
+            if not edl_arq.exists():
+                _etapa(pid, "Edição")
+                alvo = _alvo_de_edicao(m)
+                momentos = edicao.editar(rot.cenas, tempos, m.formato, alvo, rot.edicao)
+                edl = edicao.resolver(momentos, tempos, inicios, total, montagem.ENTRADA)
+                val = edicao.validar(edl, total, m.formato)
+                if not val["ok"] and rot.edicao:
+                    # o roteiro de edição do agente tem problema grave: o Editor refaz as cenas problemáticas
+                    momentos = edicao.editar(rot.cenas, tempos, m.formato, alvo, [])
+                    edl = edicao.resolver(momentos, tempos, inicios, total, montagem.ENTRADA)
+                    val = edicao.validar(edl, total, m.formato)
+                    val["avisos"].append("o roteiro de edição do agente foi refeito pelo Editor (tinha problema grave)")
+                if not val["ok"]:
+                    raise ErroProducao("O roteiro de edição não passou: " + "; ".join(val["graves"]))
+                _gravar(edl_arq, {"alvo": alvo.model_dump(), "validacao": val, "momentos": edl})
+                (pasta / "edicao.md").write_text(edicao.tabela_md(edl, rot.titulo), encoding="utf-8")
+            dado_ed = json.loads(edl_arq.read_text(encoding="utf-8"))
+            edl = dado_ed["momentos"]
+            et.arquivos = ["edicao.json", "edicao.md"]
+            v = dado_ed["validacao"]
+            et.detalhe = (f"{v['momentos']} momentos; plano médio {v['plano_medio_s']} s; transições: "
+                          f"{', '.join(v['tipos_de_transicao']) or 'cortes'}; metas: {dado_ed['alvo']['origem']}")
+
+        # 6. Visuais (quadro-chave de cada cena; arte 3D renderizada no Blender)
         pasta_vis = pasta / "visuais"
         pasta_vis.mkdir(exist_ok=True)
         creditos_arq = pasta_vis / "creditos.json"
@@ -309,7 +350,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                     if (pasta_3d / "render_3d.json").exists() and prontos:
                         quadros_3d[k] = prontos
                     elif motor3d.disponivel()["disponivel"]:
-                        _etapa(pid, 5, f"3D da cena {k + 1}/{n}, no Blender")
+                        _etapa(pid, "Visuais", f"3D da cena {k + 1}/{n}, no Blender")
                         try:
                             r3 = motor3d.renderizar(arte.cena_3d, largura, altura, durs[k], pasta_3d)
                             quadros_3d[k] = r3.quadros
@@ -326,7 +367,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 if destino.exists():
                     imagens.append(destino)
                     continue
-                _etapa(pid, 5, f"{k + 1}/{n}")
+                _etapa(pid, "Visuais", f"{k + 1}/{n}")
                 et.gerados += 1
                 if arte and (arte.camadas or k in quadros_3d):
                     prontas = motor2d.preparar(arte.camadas, largura, altura)
@@ -364,116 +405,74 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                      "pexels": "Pexels", "pixabay": "Pixabay", "codigo": "cartão desenhado (genérico)"}
             et.ferramenta = " + ".join(nomes.get(f, str(f)) for f in sorted(u for u in usadas if u))
 
-    # 7. Montagem (cenas animadas com o estilo + legendas)
+    # 7. Montagem: placas animadas das cenas com arte (motor 2D/3D). O resto é feito no HyperFrames.
+    motor, motivo_motor = _motor()
     pasta_c = pasta / "cenas"
     pasta_c.mkdir(exist_ok=True)
-    clipes = []
-    with relatorio.Etapa(pasta, "Montagem", "motor 2D (camadas SVG) + FFmpeg"
-                         if any(c.arte for c in rot.cenas) else "FFmpeg (estilo do Molde)", por_cena=True) as et:
-        from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-        import multiprocessing
+    com_arte_todas = {k for k in range(n) if rot.cenas[k].arte and (rot.cenas[k].arte.camadas or k in quadros_3d)}
+    with relatorio.Etapa(pasta, "Montagem", "motor 2D (placas animadas)" if motor == "hyperframes"
+                         else "motor 2D + FFmpeg (motor de reserva)", por_cena=True) as et:
+        _montar_cenas(pid, pasta, rot, m, estilo, imagens, quadros_3d, durs, largura, altura, fps,
+                      so_arte=(motor == "hyperframes"))
+        et.detalhe = (f"{len(com_arte_todas)} placas animadas; {n - len(com_arte_todas)} cenas de imagem vão direto "
+                      f"para o HyperFrames" if motor == "hyperframes" else f"motor de reserva: {motivo_motor}")
 
-        try:
-            paralelas = max(1, int(ler_chave("LAMPWORKS_CENAS_PARALELAS") or min(4, os.cpu_count() or 2)))
-        except ValueError:
-            paralelas = 2
-        _etapa(pid, 6, f"{n} cenas, {paralelas} por vez")
-        pendentes = [k for k in range(n) if not (pasta_c / f"cena_{k:02d}.mp4").exists()]
-        et.gerados = len(pendentes)
-        com_arte = [k for k in pendentes if rot.cenas[k].arte and (rot.cenas[k].arte.camadas or k in quadros_3d)]
-        sem_arte = [k for k in pendentes if k not in com_arte]
-        # cenas com arte: processos separados (o rasterizador de SVG não libera o GIL); as demais: FFmpeg
-        if com_arte:
-            ctx = multiprocessing.get_context("spawn")
-            with ProcessPoolExecutor(max_workers=min(paralelas, len(com_arte)), mp_context=ctx) as pool:
-                for k in com_arte:  # a curva de câmera do Molde vale onde o roteiro não escolheu outra
-                    if "curva" not in rot.cenas[k].arte.model_fields_set:
-                        rot.cenas[k].arte.curva = m.producao.curva_movimento
-                futuros = {k: pool.submit(motor2d.renderizar_em_processo, rot.cenas[k].arte.model_dump_json(),
-                                          largura, altura, durs[k], str(pasta_c / f"cena_{k:02d}.mp4"),
-                                          [str(q) for q in quadros_3d[k]] if k in quadros_3d else None, fps)
-                           for k in com_arte}
-                for k, fut in futuros.items():
-                    r2 = fut.result()
-                    relatorio.cena(pasta, k, render={"motor": "motor 2D" + (" + 3D" if k in quadros_3d else ""), **r2},
-                                   clipe=str(pasta_c / f"cena_{k:02d}.mp4"), duracao_s=round(durs[k], 2),
-                                   estado="renderizada")
-
-        def fazer_cena(k: int) -> None:
-            clipe = pasta_c / f"cena_{k:02d}.mp4"
-            parcial = clipe.with_suffix(".tmp.mp4")
-            montagem.render_cena(imagens[k], estilo, largura, altura, durs[k], k, parcial, fps)
-            parcial.rename(clipe)
-            relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
-                           clipe=str(clipe), duracao_s=round(durs[k], 2), estado="renderizada")
-
-        with ThreadPoolExecutor(max_workers=paralelas) as pool:
-            list(pool.map(fazer_cena, sem_arte))
-        clipes = [pasta_c / f"cena_{k:02d}.mp4" for k in range(n)]
-        cfg = legendas.config(estilo, m, altura, largura)
-        ass = pasta / "legendas.ass"
-        info_leg = legendas.gerar_ass([(ini + montagem.ENTRADA, t) for ini, t in zip(inicios, tempos)],
-                                      cfg, largura, altura, ass)
-        et.arquivos = [str(c.name) for c in clipes] + ["legendas.ass"]
-
-    # 8. Render (transições, legendas, voz, trilha e efeitos)
+    # 8. Render: HyperFrames (padrão) com o roteiro de edição; som mixado pelo LampWorks; cor no acabamento
     video = pasta / "video.mp4"
-    with relatorio.Etapa(pasta, "Render", "FFmpeg (H.264, -14 LUFS)", reaproveitada=video.exists()) as et:
+    with relatorio.Etapa(pasta, "Render", "HyperFrames local (Chrome + FFmpeg) + mixagem do LampWorks"
+                         if motor == "hyperframes" else "FFmpeg (motor de reserva)",
+                         reaproveitada=video.exists()) as et:
         if not video.exists():
-            _etapa(pid, 7)
+            _etapa(pid, "Render", "som")
+            eventos = _eventos_sfx(edl, rot, inicios, total)
+            audio_arq, desc_musica, tensao, ambs = _mixar(pid, p, m, rot, falas, inicios, durs, total, eventos, pasta)
+            usado = motor
+            if motor == "hyperframes":
+                try:
+                    _etapa(pid, "Render", "HyperFrames")
+                    mudo = _render_hyperframes(pasta, edl, rot, m, estilo, imagens, com_arte_todas, inicios, tempos,
+                                               total, largura, altura, fps, audio_arq)
+                except Exception as e:  # nunca fica sem vídeo: cai no motor de reserva e registra o porquê
+                    usado, motivo_motor = "classico", f"o HyperFrames falhou: {str(e)[:600]}"
+                    relatorio.geral(pasta, motor_reserva=motivo_motor)
+            if usado == "classico":
+                _etapa(pid, "Render", "motor de reserva")
+                _montar_cenas(pid, pasta, rot, m, estilo, imagens, quadros_3d, durs, largura, altura, fps,
+                              so_arte=False)
+                mudo = _render_classico(pasta, rot, m, estilo, tempos, inicios, durs, td, largura, altura, fps)
+            # cor: o look e a cor medida vão no vídeo pronto (medido depois do render)
             filtro_cor = ""
             if m.producao.look == "medido" and m.producao.cor_medida:
                 from lampworks import cor
 
-                medido = cor.medir_videos(clipes)
+                medido = cor.medir_videos([mudo])
                 filtro_cor = cor.filtro_para(medido, m.producao.cor_medida)
                 relatorio.geral(pasta, cor_medida={"alvo": cor.alvo_valido(m.producao.cor_medida),
                                                    "antes": medido, "filtro": filtro_cor or "nenhum"})
             acabamento = montagem.cadeia_acabamento(m.producao, m.formato, largura, altura, filtro_cor)
-            mudo = montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
-                                         pasta / "video_mudo.mp4", fps, acabamento)
-            gpu = midia.codificador_gpu()
-            relatorio.geral(pasta, acabamento=acabamento or "nenhum",
-                            codificador=("GPU: " + gpu[gpu.index("-c:v") + 1]) if gpu else "CPU (libx264)")
-            eventos: list[tuple[float, str]] = [(t, "whoosh") for t in inicios[1:]] if estilo.efeitos_sonoros else []
-            for k, c in enumerate(rot.cenas):
-                if c.arte:
-                    eventos += [(inicios[k] + cam.atraso_s, cam.som) for cam in c.arte.camadas if cam.som]
-                    eventos += [(inicios[k] + s_.em_s, s_.efeito) for s_ in c.arte.sons]
-            eventos = sorted(e for e in eventos if e[0] < total)[:40]
-            musica = montagem.escolher_musica(m.clima_musica, f"{pid}-{p.tema}")
-            desc_musica = f"faixa da pasta musicas/: {musica.name}" if musica else ""
-            if musica is None and ler_chave("LAMPWORKS_TRILHA_SINTETIZADA") != "0":
-                from lampworks.producao import audio
-
-                musica, desc_musica = audio.trilha_original(m.clima_musica or m.nicho, total, p.tema)
-            from lampworks.producao import audio as mod_audio
-
-            ambs = [(inicios[k], durs[k], c.arte.ambiente) for k, c in enumerate(rot.cenas)
-                    if c.arte and c.arte.ambiente in mod_audio.AMBIENCIAS]
-            tensao = None
-            if musica is not None and any(c.arte for c in rot.cenas):
-                # arco de tensão: cada cena marca o nível (0 calma, 1 clímax) e a camada de tensão segue
-                pontos = [(inicios[k] + durs[k] / 2, (c.arte.intensidade if c.arte else 0.5) ** 1.5 * 1.2)
-                          for k, c in enumerate(rot.cenas)]
-                tensao = (mod_audio.camada_tensao(m.clima_musica or m.nicho, total), mod_audio.envelope(pontos))
-            audio_arq = montagem.trilha([f.arquivo for f in falas], inicios, total, musica, eventos,
-                                        pasta / "audio.m4a", ambiencias=ambs, tensao=tensao)
+            if acabamento:
+                tratado = pasta / "video_tratado.mp4"
+                midia.ffmpeg("-i", str(mudo), "-vf", acabamento, *midia.codec_h264(), "-pix_fmt", "yuv420p",
+                             "-an", str(tratado), tempo_limite=3600)
+                mudo = tratado
             parcial = pasta / "video.tmp.mp4"
             montagem.juntar_audio_video(mudo, audio_arq, parcial)
             parcial.rename(video)
+            relatorio.geral(pasta, motor=usado, acabamento=acabamento or "nenhum")
             _gravar(pasta / "trilha.json", {"musica": desc_musica or None,
                                             "arco_de_tensao": bool(tensao),
-                                            "ambiencias": [{"inicio_s": round(a, 2), "duracao_s": round(b, 2), "nome": c}
-                                                           for a, b, c in ambs],
+                                            "ambiencias": [{"inicio_s": round(a_, 2), "duracao_s": round(b_, 2), "nome": c_}
+                                                           for a_, b_, c_ in ambs],
                                             "efeitos": [{"em_s": round(t, 2), "efeito": e} for t, e in eventos]})
-            et.detalhe = (f"trilha: {desc_musica or 'sem música'}{' com arco de tensão' if tensao else ''}; "
-                          f"{len(eventos)} efeitos; {len(ambs)} ambiências; voz limpa (afftdn) e limitador")
+            et.detalhe = (f"motor: {'HyperFrames' if usado == 'hyperframes' else 'reserva (' + motivo_motor + ')'}; "
+                          f"trilha: {desc_musica or 'sem música'}; {len(eventos)} efeitos do roteiro de edição")
+            et.ferramenta = ("HyperFrames local + mixagem do LampWorks" if usado == "hyperframes"
+                             else "FFmpeg (motor de reserva)")
 
     # 9. Thumbnail
     with relatorio.Etapa(pasta, "Thumbnail", "Pillow", reaproveitada=(pasta / "thumb_2.jpg").exists()):
         if not (pasta / "thumb_2.jpg").exists():
-            _etapa(pid, 8)
+            _etapa(pid, "Thumbnail")
             texto_thumb = roteiro.ajustar_thumb(rot.texto_thumb or rot.titulo, m.thumbnail.max_palavras)
             base_thumb = list(imagens)
             if rot.imagem_thumb and Path(rot.imagem_thumb).expanduser().is_file():
@@ -485,7 +484,7 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
     with relatorio.Etapa(pasta, "Metadados", "agente" if (pasta / "metadados_agente.json").exists() else "LampWorks",
                          reaproveitada=meta_arq.exists()):
         if not meta_arq.exists():
-            _etapa(pid, 9)
+            _etapa(pid, "Metadados")
             do_agente = pasta / "metadados_agente.json"
             if do_agente.exists():
                 meta = _ler(do_agente, roteiro.Metadados)
@@ -497,8 +496,9 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
 
     # 11. Checagem (técnica, áudio e VISUAL: nada de cena genérica ou vazia)
     with relatorio.Etapa(pasta, "Checagem", "Quality Control Engine") as et:
-        _etapa(pid, 10)
-        resultado = checagem.checar(video, m.duracao_alvo_s, m.formato, info_leg["cabe_na_tela"],
+        _etapa(pid, "Checagem")
+        clipes = [pasta / "cenas" / f"cena_{k:02d}.mp4" for k in range(n)]
+        resultado = checagem.checar(video, m.duracao_alvo_s, m.formato, True,
                                     largura=largura, altura=altura, fps=fps,
                                     cenas=[{"indice": k, "fonte": creditos.get(str(k), {}).get("fonte", "?"),
                                             "quadro": str(imagens[k])} for k in range(n)],
@@ -511,6 +511,19 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
             falhas = [f"{i['nome']}: {i['detalhe']}" for i in resultado["itens"] if not i["ok"] and i["grave"]]
             _atualizar(pid, duracao_s=resultado["duracao_s"])
             raise ErroProducao("A checagem final encontrou problemas: " + "; ".join(falhas))
+    # 12. QA do vídeo pronto: olha o vídeo (quadros, movimento, leitura, som, referência). P0 reprova.
+    with relatorio.Etapa(pasta, "QA do vídeo", "hyperframes check + medidas do arquivo + folhas") as et:
+        _etapa(pid, "QA do vídeo")
+        from lampworks import qa_video
+
+        qa = qa_video.avaliar(pasta, m.formato, m.producao.referencia_estudo_id)
+        et.arquivos = ["qa_video.json", "QA.md"]
+        et.detalhe = (f"{'aprovado' if qa['aprovado'] else 'REPROVADO'}: P0 {qa['p0']}, P1 {qa['p1']}, "
+                      f"P2 {qa['p2']}")
+        if not qa["aprovado"] and ler_chave("LAMPWORKS_QA_SO_AVISA") != "1":
+            p0 = [n["linha"] for n in qa["notas"] if n["nivel"] == "P0"]
+            _atualizar(pid, duracao_s=resultado["duracao_s"])
+            raise ErroProducao("O QA do vídeo reprovou (P0): " + " | ".join(p0[:6]))
     relatorio.geral(pasta, concluido=True)
     _atualizar(pid, status="pronto", etapa="Pronto", duracao_s=resultado["duracao_s"])
     if p.ideia_id:
@@ -520,6 +533,168 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 ideia.status = "produzida"
                 s.add(ideia)
                 s.commit()
+
+
+def _motor() -> tuple[str, str]:
+    """HyperFrames é o motor padrão (vem dentro do app, sem conta). O clássico só entra se ele faltar."""
+    if (ler_chave("LAMPWORKS_MOTOR") or "").lower() == "classico":
+        return "classico", "LAMPWORKS_MOTOR=classico no .env"
+    try:
+        from lampworks import hyperframes
+
+        st = hyperframes.status()
+        if st.get("pronto"):
+            return "hyperframes", ""
+        return "classico", "HyperFrames não está pronto: " + "; ".join(st.get("faltando", []))[:300]
+    except Exception as e:
+        return "classico", f"HyperFrames indisponível ({type(e).__name__})"
+
+
+def _montar_cenas(pid, pasta, rot, m, estilo, imagens, quadros_3d, durs, largura, altura, fps, so_arte: bool):
+    """Placas das cenas: arte (motor 2D/3D) sempre; as de imagem só no motor de reserva."""
+    from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+    import multiprocessing
+
+    n = len(rot.cenas)
+    pasta_c = pasta / "cenas"
+    pasta_c.mkdir(exist_ok=True)
+    try:
+        paralelas = max(1, int(ler_chave("LAMPWORKS_CENAS_PARALELAS") or min(4, os.cpu_count() or 2)))
+    except ValueError:
+        paralelas = 2
+    _etapa(pid, "Montagem", f"{n} cenas, {paralelas} por vez")
+    pendentes = [k for k in range(n) if not (pasta_c / f"cena_{k:02d}.mp4").exists()]
+    com_arte = [k for k in pendentes if rot.cenas[k].arte and (rot.cenas[k].arte.camadas or k in quadros_3d)]
+    sem_arte = [] if so_arte else [k for k in pendentes if k not in com_arte]
+    if com_arte:
+        ctx = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=min(paralelas, len(com_arte)), mp_context=ctx) as pool:
+            for k in com_arte:  # a curva de câmera do Molde vale onde o roteiro não escolheu outra
+                if "curva" not in rot.cenas[k].arte.model_fields_set:
+                    rot.cenas[k].arte.curva = m.producao.curva_movimento
+            futuros = {k: pool.submit(motor2d.renderizar_em_processo, rot.cenas[k].arte.model_dump_json(),
+                                      largura, altura, durs[k], str(pasta_c / f"cena_{k:02d}.mp4"),
+                                      [str(q) for q in quadros_3d[k]] if k in quadros_3d else None, fps)
+                       for k in com_arte}
+            for k, fut in futuros.items():
+                r2 = fut.result()
+                relatorio.cena(pasta, k, render={"motor": "motor 2D" + (" + 3D" if k in quadros_3d else ""), **r2},
+                               clipe=str(pasta_c / f"cena_{k:02d}.mp4"), duracao_s=round(durs[k], 2),
+                               estado="renderizada")
+
+    def fazer_cena(k: int) -> None:
+        clipe = pasta_c / f"cena_{k:02d}.mp4"
+        parcial = clipe.with_suffix(".tmp.mp4")
+        montagem.render_cena(imagens[k], estilo, largura, altura, durs[k], k, parcial, fps)
+        parcial.rename(clipe)
+        relatorio.cena(pasta, k, render={"motor": f"FFmpeg (estilo {estilo.slug})"},
+                       clipe=str(clipe), duracao_s=round(durs[k], 2), estado="renderizada")
+
+    if sem_arte:
+        with ThreadPoolExecutor(max_workers=paralelas) as pool:
+            list(pool.map(fazer_cena, sem_arte))
+
+
+def _eventos_sfx(edl: list[dict], rot, inicios: list[float], total: float) -> list[tuple[float, str]]:
+    """Efeitos do roteiro de edição, no quadro em que a causa aparece (e os das camadas da arte)."""
+    from lampworks.producao.hf_compositor import SOBREPOSICAO
+
+    eventos: list[tuple[float, str]] = []
+    for i, mo in enumerate(edl):
+        for som in mo.get("som") or []:
+            t = mo["inicio_s"]
+            if som in ("whoosh", "swoosh"):
+                t = mo["inicio_s"]  # a mixagem adianta o whoosh 0,15 s: o pico cai no corte
+            elif som == "riser":
+                t = max(0.0, mo["inicio_s"] - 1.55)  # sobe ATÉ o corte
+            elif som == "pop":
+                t = mo["inicio_s"] + SOBREPOSICAO.get(mo["transicao"], 0) / 2 + 0.85  # quando o número pousa
+            elif som == "impacto":
+                t = mo["inicio_s"] + 0.12
+            eventos.append((round(t, 3), som))
+    for k, c in enumerate(rot.cenas):
+        if c.arte:
+            eventos += [(inicios[k] + cam.atraso_s, cam.som) for cam in c.arte.camadas if cam.som]
+            eventos += [(inicios[k] + s_.em_s, s_.efeito) for s_ in c.arte.sons]
+    return sorted(e for e in eventos if e[0] < total)[:60]
+
+
+def _mixar(pid, p, m, rot, falas, inicios, durs, total, eventos, pasta):
+    """Voz + trilha (com arco de tensão) + ambiências + efeitos do roteiro de edição, em -14 LUFS."""
+    from lampworks.producao import audio as mod_audio
+
+    audio_arq = pasta / "audio.m4a"
+    musica = montagem.escolher_musica(m.clima_musica, f"{pid}-{p.tema}")
+    desc_musica = f"faixa da pasta musicas/: {musica.name}" if musica else ""
+    if musica is None and ler_chave("LAMPWORKS_TRILHA_SINTETIZADA") != "0":
+        musica, desc_musica = mod_audio.trilha_original(m.clima_musica or m.nicho, total, p.tema)
+    ambs = [(inicios[k], durs[k], c.arte.ambiente) for k, c in enumerate(rot.cenas)
+            if c.arte and c.arte.ambiente in mod_audio.AMBIENCIAS]
+    tensao = None
+    if musica is not None and any(c.arte for c in rot.cenas):
+        pontos = [(inicios[k] + durs[k] / 2, (c.arte.intensidade if c.arte else 0.5) ** 1.5 * 1.2)
+                  for k, c in enumerate(rot.cenas)]
+        tensao = (mod_audio.camada_tensao(m.clima_musica or m.nicho, total), mod_audio.envelope(pontos))
+    montagem.trilha([f.arquivo for f in falas], inicios, total, musica, eventos, audio_arq,
+                    ambiencias=ambs, tensao=tensao)
+    return audio_arq, desc_musica, tensao, ambs
+
+
+def _render_hyperframes(pasta, edl, rot, m, estilo, imagens, com_arte, inicios, tempos, total, largura, altura,
+                        fps, audio_arq) -> Path:
+    """Escreve o projeto HyperFrames do vídeo (pasta hf/), confere com `hyperframes check` e renderiza."""
+    from lampworks.producao import hf_compositor
+
+    pasta_c = pasta / "cenas"
+    midias = []
+    for k in range(len(rot.cenas)):
+        placa = pasta_c / f"cena_{k:02d}.mp4"
+        if k in com_arte and placa.exists():
+            midias.append({"tipo": "video", "arquivo": placa, "inicio_s": inicios[k]})
+        else:
+            midias.append({"tipo": "imagem", "arquivo": imagens[k], "inicio_s": inicios[k]})
+    palavras = [(w.texto, round(inicios[k] + montagem.ENTRADA + w.ini, 3), round(inicios[k] + montagem.ENTRADA + w.fim, 3))
+                for k, ws in enumerate(tempos) for w in ws]
+    paleta = [c for c in (m.paleta or []) if isinstance(c, str)]
+    estilo_hf = {"fonte_titulo": "Anton" if estilo.fonte == "Montserrat ExtraBold" else estilo.fonte,
+                 "fonte_legenda": m.legenda.fonte or estilo.fonte,
+                 "cor_texto": estilo.cor_texto, "cor_destaque": estilo.cor_destaque,
+                 "fundo": paleta[-1] if paleta else "#0E0E10", "caixa_alta": m.legenda.caixa_alta,
+                 "por_grupo": 3 if m.formato == "short" else 5}
+    proj = pasta / "hf"
+    hf_compositor.compor(proj, edl, midias, palavras, total, largura, altura, fps, estilo_hf, audio=audio_arq)
+    chk = hf_compositor.verificar(proj)
+    _gravar(pasta / "hf_check.json", chk.get("resultado") or {"saida": chk.get("saida")})
+    return hf_compositor.renderizar(proj, pasta / "video_hf.mp4", fps,
+                                    "high" if m.producao.perfil in ("cinematico", "alta") else "standard")
+
+
+def _render_classico(pasta, rot, m, estilo, tempos, inicios, durs, td, largura, altura, fps) -> Path:
+    """Motor de reserva: cenas em FFmpeg + legendas ASS (só quando o HyperFrames não roda)."""
+    clipes = [pasta / "cenas" / f"cena_{k:02d}.mp4" for k in range(len(rot.cenas))]
+    cfg = legendas.config(estilo, m, altura, largura)
+    ass = pasta / "legendas.ass"
+    legendas.gerar_ass([(ini + montagem.ENTRADA, t) for ini, t in zip(inicios, tempos)], cfg, largura, altura, ass)
+    return montagem.juntar_video(clipes, durs, estilo, td, ass if cfg.animacao != "nenhuma" else None,
+                                 pasta / "video_mudo.mp4", fps, "")
+
+
+def _alvo_de_edicao(m: moldes.MoldeDados) -> "edicao.Alvo":
+    """Metas da edição: as medidas na referência do Molde (reverse-engineer-video) ou as do ofício."""
+    est_id = m.producao.referencia_estudo_id
+    if est_id:
+        try:
+            from lampworks import engenharia_edicao
+
+            return engenharia_edicao.alvo_do_estudo(est_id, m.formato)
+        except Exception:
+            pass
+    alvo = edicao.alvo_padrao(m.formato)
+    if m.producao.ritmo_cena_s:  # ritmo pedido no Molde (ou aprendido numa receita)
+        r = max(0.8, min(8.0, m.producao.ritmo_cena_s * 0.6))
+        alvo.plano_s, alvo.plano_min_s, alvo.plano_max_s = r, max(0.7, r * 0.55), r * 1.7
+        alvo.origem = f"ritmo do Molde ({m.producao.ritmo_cena_s} s por cena)"
+    return alvo
 
 
 def _agendar_sozinho(pid: int) -> None:

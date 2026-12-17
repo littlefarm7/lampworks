@@ -102,6 +102,11 @@ jobs:
           LAMPWORKS_EXIGIR_VENDOR: "1"
         run: pyinstaller packaging/lampworks.spec --noconfirm
 
+      - name: Copiar o que vai embutido para dentro do .app (macOS)
+        if: matrix.alvo == 'macos'
+        # ditto mantém links, permissões e assinaturas do Chrome (o PyInstaller mexeria nas pastas)
+        run: ditto packaging/vendor dist/LampWorks.app/Contents/Resources/vendor
+
       - name: Testar o pacote (sem o FFmpeg do sistema)
         env:
           LAMPWORKS_DADOS: ${{ runner.temp }}/lampworks-teste

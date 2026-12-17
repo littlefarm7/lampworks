@@ -23,7 +23,10 @@ datas += [(os.path.join(RAIZ, "lampworks", "producao", "blender_cena.py"), os.pa
 # gerados por packaging/baixar_dependencias.py. Sem eles o app ainda abre, mas baixa/pede na primeira vez.
 VENDOR = os.path.join(RAIZ, "packaging", "vendor")
 if os.path.isdir(VENDOR):
-    datas += [(VENDOR, "vendor")]
+    # No macOS o PyInstaller reescreve pastas dentro do .app (troca "." por "__dot__" e separa arquivos), o que
+    # quebra o Chrome. Lá o vendor é copiado intacto depois (ditto → Contents/Resources/vendor; ver desktop.yml).
+    if sys.platform != "darwin":
+        datas += [(VENDOR, "vendor")]
 elif os.environ.get("LAMPWORKS_EXIGIR_VENDOR"):
     raise SystemExit("packaging/vendor não existe: rode packaging/baixar_dependencias.py antes")
 for pacote in ("faster_whisper", "piper_tts", "certifi", "rapidocr_onnxruntime"):

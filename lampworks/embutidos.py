@@ -24,7 +24,9 @@ def raiz() -> Path | None:
         candidatos.append(Path(os.environ["LAMPWORKS_EMBUTIDOS"]))
     if getattr(sys, "frozen", False):
         base = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-        candidatos += [base / "vendor", Path(sys.executable).parent / "vendor"]
+        exe = Path(sys.executable).resolve()
+        candidatos += [base / "vendor", exe.parent / "vendor",
+                       exe.parent.parent / "Resources" / "vendor"]  # macOS: LampWorks.app/Contents/Resources/vendor
     candidatos.append(Path(__file__).resolve().parent.parent / "packaging" / "vendor")
     for c in candidatos:
         if c.is_dir():

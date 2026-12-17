@@ -314,6 +314,12 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 alvo = _alvo_de_edicao(m)
                 momentos = edicao.editar(rot.cenas, tempos, m.formato, alvo, rot.edicao)
                 edl = edicao.resolver(momentos, tempos, inicios, total, montagem.ENTRADA)
+                # a última frase na tela precisa de 2 s ou mais: segura o fim (trilha continua, imagem assenta)
+                cauda = edicao.cauda_necessaria(edl, total)
+                if cauda > 0:
+                    total = round(total + cauda, 3)
+                    durs[-1] = round(durs[-1] + cauda, 3)
+                    edl[-1]["fim_s"] = total
                 val = edicao.validar(edl, total, m.formato)
                 if not val["ok"] and rot.edicao:
                     # o roteiro de edição do agente tem problema grave: o Editor refaz as cenas problemáticas
@@ -323,10 +329,14 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                     val["avisos"].append("o roteiro de edição do agente foi refeito pelo Editor (tinha problema grave)")
                 if not val["ok"]:
                     raise ErroProducao("O roteiro de edição não passou: " + "; ".join(val["graves"]))
-                _gravar(edl_arq, {"alvo": alvo.model_dump(), "validacao": val, "momentos": edl})
+                _gravar(edl_arq, {"alvo": alvo.model_dump(), "validacao": val, "momentos": edl, "total_s": total,
+                                  "cauda_s": round(cauda, 3)})
                 (pasta / "edicao.md").write_text(edicao.tabela_md(edl, rot.titulo), encoding="utf-8")
             dado_ed = json.loads(edl_arq.read_text(encoding="utf-8"))
             edl = dado_ed["momentos"]
+            if dado_ed.get("total_s") and dado_ed["total_s"] > total:  # retomada: a cauda do fim já foi decidida
+                durs[-1] = round(durs[-1] + dado_ed["total_s"] - total, 3)
+                total = dado_ed["total_s"]
             et.arquivos = ["edicao.json", "edicao.md"]
             v = dado_ed["validacao"]
             et.detalhe = (f"{v['momentos']} momentos; plano médio {v['plano_medio_s']} s; transições: "
@@ -658,7 +668,8 @@ def _render_hyperframes(pasta, edl, rot, m, estilo, imagens, com_arte, inicios, 
     paleta = [c for c in (m.paleta or []) if isinstance(c, str)]
     estilo_hf = {"fonte_titulo": "Anton" if estilo.fonte == "Montserrat ExtraBold" else estilo.fonte,
                  "fonte_legenda": m.legenda.fonte or estilo.fonte,
-                 "cor_texto": estilo.cor_texto, "cor_destaque": estilo.cor_destaque,
+                 "cor_texto": estilo.cor_texto, "cor_destaque": paleta[0] if paleta else estilo.cor_destaque,
+                 "fundo_cartela": paleta[0] if paleta else estilo.cor_destaque,
                  "fundo": paleta[-1] if paleta else "#0E0E10", "caixa_alta": m.legenda.caixa_alta,
                  "por_grupo": 3 if m.formato == "short" else 5}
     proj = pasta / "hf"

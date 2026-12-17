@@ -12,6 +12,10 @@ O LampWorks **não tem IA paga**. Você (o agente, ex.: Hermes com o Claude) esc
 render, thumbnail, agenda e mostra os resultados.
 
 - Ideias: `cacar_ideias` → `instrucoes_angulos` → (você escreve) `salvar_angulos` → `guardar_ideia(angulo_id, molde_id)`
+- 5.0 (obrigatório): `preparar_skills` → leia hyperframes-pro, editor-de-video e controle-de-qualidade →
+  roteiro + **roteiro de edição** (`roteiro.edicao`, guia em `instrucoes_roteiro.roteiro_de_edicao`) →
+  `produzir_com_roteiro` (motor HyperFrames) → `ver_roteiro_edicao` → `qa_do_video` (ABRA as 3 folhas) →
+  com referência: `estrutura_de_edicao` antes e `critica_cega` + `registrar_critica` depois. P0 = reprovado.
 - Vídeo: `instrucoes_roteiro` → (você escreve roteiro, metadados e a **arte de cada cena**) `planejar_video` →
   `produzir_com_roteiro` → `relatorio_producao` → (se uma cena reprovar) `corrigir_cena` → `agendar_video`
 - Arte: cada cena leva `arte.camadas` (SVGs no viewBox do formato, ou primitivas animadas com `tipo` + `dados`:

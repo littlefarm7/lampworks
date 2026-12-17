@@ -304,7 +304,8 @@ def editar(cenas: list, tempos: list[list], formato: str, alvo: Alvo | None = No
             saida.append(m)
         # fecho: o último plano assenta (sem câmera nervosa) e o texto final fica
         if k == n_cenas - 1 and saida:
-            saida[-1].camera = "pull_out"
+            anterior = saida[-2].camera if len(saida) > 1 else ""
+            saida[-1].camera = "pull_out" if anterior != "pull_out" else "deriva"  # assenta sem repetir o movimento
             saida[-1].curva = "freia"
             da_cena = [m for m in saida if m.cena == k]
             for m in da_cena:  # o fecho só vale se der tempo de ler: tira textos que ficariam pouco
@@ -348,6 +349,20 @@ def resolver(momentos: list[Momento], tempos: list[list], inicios: list[float], 
         saida[0]["inicio_s"] = 0.0
         saida[-1]["fim_s"] = round(total, 3)
     return saida
+
+
+def cauda_necessaria(edl: list[dict], total: float) -> float:
+    """Quanto segurar no fim para a última frase na tela ficar 2 s ou mais (e o tempo de leitura dela)."""
+    from lampworks.producao.hf_compositor import SOBREPOSICAO
+
+    for m in reversed(edl):
+        tx = m.get("texto")
+        if tx or m.get("numero"):
+            entra = m["inicio_s"] + SOBREPOSICAO.get(m["transicao"], 0) / 2 + 0.05
+            palavras = len(tx["conteudo"].split()) if tx else 3
+            precisa = max(2.2, 0.5 + 0.3 * palavras + 0.4)
+            return round(max(0.0, entra + precisa - total), 3)
+    return 0.0
 
 
 def validar(edl: list[dict], total: float, formato: str) -> dict:

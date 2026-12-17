@@ -40,12 +40,14 @@ def _em_entrada(sel: str, t, comp: dict) -> bool:
     m = _re.match(r"#t(\d+)", sel or "")
     if m:
         for tx in comp.get("textos", []):
-            if tx["i"] == int(m.group(1)) and tx["entra"] - 0.05 <= t <= tx["entra"] + 0.35 + 0.08 * tx.get("n", 3):
+            if tx["i"] == int(m.group(1)) and (
+                    tx["entra"] - 0.05 <= t <= tx["entra"] + 0.35 + 0.08 * tx.get("n", 3)
+                    or tx.get("sai", 1e9) - 0.15 <= t <= tx.get("sai", 1e9) + 0.3):  # entrada ou saída
                 return True
     m = _re.match(r"#g(\d+)", sel or "")
     if m:
         for g in comp.get("legendas", []):
-            if g["g"] == int(m.group(1)) and g["ini"] - 0.05 <= t <= g["ini"] + 0.2:
+            if g["g"] == int(m.group(1)) and (g["ini"] - 0.05 <= t <= g["ini"] + 0.2 or g["fim"] - 0.15 <= t <= g["fim"]):
                 return True
     return False
 

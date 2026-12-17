@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 4.2
+# LampWorks 5.0
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -31,6 +31,11 @@ GSAP, Chrome sem tela, o modelo de transcrição (Whisper base), a voz Piper em 
 Funciona sem internet e sem instalar nada. E mais: recorte de fundo, rotoscopia, curvas de câmera e cor medidas na
 referência, receitas passo a passo, estilo próprio (diferente das referências) e roteiro sorteado que o próprio
 agente avalia antes de produzir. Veja [docs/estilo-proprio.md](docs/estilo-proprio.md).
+
+**Novo na 5.0 — edição profissional:** todo vídeo tem roteiro de edição (linha do tempo do editor, palavra a
+palavra), é montado no HyperFrames desde a primeira instalação, segue a estrutura medida da referência
+(reverse-engineer-video) e passa por um QA que olha o vídeo pronto e reprova o que não está no nível.
+Veja [docs/edicao-profissional.md](docs/edicao-profissional.md).
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -284,6 +289,10 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **5.0.0:** roteiro de edição obrigatório com Editor automático, HyperFrames como motor padrão, reverse-engineer-video,
+  QA do vídeo pronto (contraste, área segura, leitura, trecho morto, som, referência) com crítico cego, skills
+  profissionais (HyperFrames, LottieFiles, REV, simcraft) com download por projeto, aba Ideias que copia a estrutura
+  e escreve roteiro novo, mixagem em duas passadas.
 - **4.2.0:** dependências embutidas nos instaladores (funciona offline), recorte, rotoscopia, chroma key, camadas de
   imagem e vídeo, curvas de câmera e cor medidas, receitas de estilo, estilo próprio, pauta sorteada e roteiro
   com autoaprovação.

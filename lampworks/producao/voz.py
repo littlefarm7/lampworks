@@ -183,37 +183,63 @@ def _norm(p: str) -> str:
 
 
 def _casar(ws: list[str], ref: list[Palavra]) -> list[Palavra]:
-    """Casa as palavras do roteiro com as ouvidas (difflib); as que não casam ficam entre as vizinhas casadas.
-    Assim o corte e o texto caem na palavra certa mesmo quando o reconhecimento junta ou separa palavras."""
+    """Casa as palavras do roteiro com as ouvidas LETRA A LETRA (difflib nos caracteres). Aguenta palavra que o
+    reconhecimento separou ("2,5" → "2" ",5"), juntou ou ouviu parecida ("volta" → "revolta", "Esse" → "e se").
+    Os tempos saem sempre em ordem; palavra sem letra casada fica entre as vizinhas, pelo tamanho."""
     import difflib
 
-    a, b = [_norm(w) for w in ws], [_norm(r.texto) for r in ref]
-    tempos: list[tuple[float, float] | None] = [None] * len(ws)
-    for bloco in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
-        for d in range(bloco.size):
-            r = ref[bloco.b + d]
-            tempos[bloco.a + d] = (r.ini, r.fim)
-    ini_total, fim_total = ref[0].ini, ref[-1].fim
-    saida = []
-    i = 0
-    while i < len(ws):
-        if tempos[i] is not None:
-            saida.append(Palavra(ws[i], *tempos[i]))
-            i += 1
+    letras_ref, tempos_ref = [], []
+    for r in ref:
+        n = _norm(r.texto)
+        for i, ch in enumerate(n):
+            letras_ref.append(ch)
+            tempos_ref.append(r.ini + (r.fim - r.ini) * (i + 0.5) / len(n))
+    letras_rot, dono = [], []
+    for k, w in enumerate(ws):
+        for ch in _norm(w):
+            letras_rot.append(ch)
+            dono.append(k)
+    achados: list[list[float]] = [[] for _ in ws]
+    sm = difflib.SequenceMatcher(None, "".join(letras_rot), "".join(letras_ref), autojunk=False)
+    for bloco in sm.get_matching_blocks():
+        if bloco.size < 2 and len(letras_rot) > 8:  # 1 letra solta casada longe engana mais do que ajuda
             continue
-        j = i
-        while j < len(ws) and tempos[j] is None:
+        for d in range(bloco.size):
+            achados[dono[bloco.a + d]].append(tempos_ref[bloco.b + d])
+    ini_total, fim_total = ref[0].ini, ref[-1].fim
+    base: list[tuple[float, float] | None] = []
+    ultimo = ini_total
+    for k in range(len(ws)):
+        if achados[k]:
+            a, b = min(achados[k]), max(achados[k])
+            if a >= ultimo - 0.02:  # só aceita se mantém a ordem
+                base.append((max(a - 0.04, ultimo), b + 0.04))
+                ultimo = b + 0.04
+                continue
+        base.append(None)
+    saida: list[Palavra] = []
+    k = 0
+    while k < len(ws):
+        if base[k] is not None:
+            saida.append(Palavra(ws[k], round(base[k][0], 3), round(base[k][1], 3)))
+            k += 1
+            continue
+        j = k
+        while j < len(ws) and base[j] is None:
             j += 1
         t0 = saida[-1].fim if saida else ini_total
-        t1 = tempos[j][0] if j < len(ws) else fim_total
-        t1 = max(t1, t0 + 0.08 * (j - i))
-        pesos = [len(w) + 2 for w in ws[i:j]]
+        t1 = base[j][0] if j < len(ws) else fim_total
+        t1 = max(t1, t0 + 0.08 * (j - k))
+        pesos = [len(w) + 2 for w in ws[k:j]]
         soma, t = sum(pesos), t0
-        for w, p in zip(ws[i:j], pesos):
-            d = (t1 - t0) * p / soma
+        for w, pso in zip(ws[k:j], pesos):
+            d = (t1 - t0) * pso / soma
             saida.append(Palavra(w, round(t, 3), round(t + d, 3)))
             t += d
-        i = j
+        k = j
+    for x, y in zip(saida, saida[1:]):  # fim de uma palavra não passa do começo da seguinte
+        if x.fim > y.ini:
+            x.fim = y.ini
     return saida
 
 

@@ -197,6 +197,9 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
     cor_txt = estilo.get("cor_texto") or "#FFFFFF"
     acento = estilo.get("cor_destaque") or "#FFD400"
     fundo = estilo.get("fundo") or "#0E0E10"
+    fundo_cartela = estilo.get("fundo_cartela") or acento
+    r_, g_, b_ = (int(fundo_cartela[i:i + 2], 16) for i in (1, 3, 5))
+    tinta_cartela = "#111111" if (0.299 * r_ + 0.587 * g_ + 0.114 * b_) > 140 else "#FFFFFF"
     caixa_alta = estilo.get("caixa_alta", True)
 
     # ---------- planos ----------
@@ -216,8 +219,8 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
                       "trans": m["transicao"] if i else "corte", "cam": m["camera"], "ease": CURVAS[m["curva"]],
                       "base": round(base, 3), "fx": fx, "fy": fy, "visual": m["visual"],
                       "placa": md["tipo"] == "video"})
-        if m["visual"] == "texto":
-            midia_html = f'<div class="solido" style="background:{_esc(fundo)}"></div>'
+        if m["visual"] == "texto":  # cartela: cor de acento cheia (nunca um fundo escuro vazio)
+            midia_html = f'<div class="solido" style="background:{_esc(fundo_cartela)}"></div>'
         elif md["tipo"] == "video":
             inicio_midia = max(0.0, vis_ini - md["inicio_s"])
             midia_html = (f'<video id="v{i}" class="clip" src="{md["src"]}" muted playsinline '
@@ -254,6 +257,9 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
         limite = proxima_entrada.get(i, total) - 0.08
         ultimo = limite >= total - 0.1
         sai = (total - 0.05) if ultimo else min(limite, max(m["fim_s"] - 0.16, entra + leitura))
+        if m["visual"] == "texto" and i + 1 < len(edl):  # texto da cartela sai antes da cartela
+            sob_prox = SOBREPOSICAO.get(edl[i + 1]["transicao"], 0.0)
+            sai = min(sai, edl[i + 1]["inicio_s"] - sob_prox / 2 - 0.3)
         cor = m.get("cor") or acento
         if num:
             valor = num["valor"]
@@ -306,7 +312,10 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
         amostra = fontes_midia[m["cena"]].get("amostra") if m["visual"] != "texto" else None
         claro = m["visual"] != "texto" and _luminancia_regiao(
             amostra, tx0 / W, max(ty0, topo) / H, tx1 / W, min(H, max(ty0, topo) + altura_bloco) / H) > 105
-        html_textos.append(f'<div class="tx{" escuro" if claro else ""}{" esq" if alinhar == "left" else ""}" id="t{i}" style="font-size:{tam}px;left:{tx0}px;width:{tx1 - tx0}px;'
+        cor_tinta = f"color:{tinta_cartela};text-shadow:none;" if m["visual"] == "texto" else ""
+        if m["visual"] == "texto" and tinta_cartela == "#111111":
+            cor = "#FFFFFF" if cor.upper() == acento.upper() else cor  # destaque não some na cartela da mesma cor
+        html_textos.append(f'<div class="tx{" escuro" if claro else ""}{" esq" if alinhar == "left" else ""}" id="t{i}" style="{cor_tinta}font-size:{tam}px;left:{tx0}px;width:{tx1 - tx0}px;'
                            f'top:{max(ty0, topo):.0f}px;text-align:{alinhar};--acento:{_esc(cor)}">'
                            f'{marcador}{"".join(spans)}</div>')
 

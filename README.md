@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 5.0
+# LampWorks 5.1
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -36,6 +36,12 @@ agente avalia antes de produzir. Veja [docs/estilo-proprio.md](docs/estilo-propr
 palavra), é montado no HyperFrames desde a primeira instalação, segue a estrutura medida da referência
 (reverse-engineer-video) e passa por um QA que olha o vídeo pronto e reprova o que não está no nível.
 Veja [docs/edicao-profissional.md](docs/edicao-profissional.md).
+
+**Novo na 5.1 — copiar tudo, menos as palavras:** a aba Ideias mostra os vídeos com player e copia estrutura,
+ritmo, transições, som nos cortes, paleta e cor da referência (o texto é sempre novo). Mídia buscada em vários
+bancos abertos com licença (Openverse, Commons, NASA, The Met, Pexels, Pixabay) com crédito automático, navegador
+para o agente olhar referências, efeitos sonoros reais CC0 e skills de GSAP e motion design.
+Veja [docs/copiar-tudo.md](docs/copiar-tudo.md).
 
 O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de API.
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
@@ -274,6 +280,9 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_PARALELO` | Vídeos produzidos ao mesmo tempo (1 ou 2) | `1` |
 | `LAMPWORKS_PIPER_VOZ` | Voz do Piper (ex.: `pt_BR-faber-medium`) | por idioma |
 | `LAMPWORKS_COTA_UPLOADS` | Limite diário de uploads do seu projeto | `100` |
+| `LAMPWORKS_BUSCA_ABERTA` | `0` desliga a busca nos bancos abertos (Openverse, Commons, NASA, The Met) | `1` |
+| `LAMPWORKS_SFX_REAIS` | `0` usa só efeitos sonoros sintetizados | `1` |
+| `LAMPWORKS_CONTATO` | Contato opcional no cabeçalho das buscas | vazio |
 
 ## Vários canais com segurança
 
@@ -289,6 +298,9 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **5.1.0:** copiar tudo de uma referência (menos as palavras) com player na aba Ideias, mídia de vários bancos
+  abertos com crédito, navegador para referências, efeitos sonoros reais CC0, skills GSAP e motion design, catálogo
+  com 39 skills, legenda em tinta no papel e caixa opaca no resto.
 - **5.0.0:** roteiro de edição obrigatório com Editor automático, HyperFrames como motor padrão, reverse-engineer-video,
   QA do vídeo pronto (contraste, área segura, leitura, trecho morto, som, referência) com crítico cego, skills
   profissionais (HyperFrames, LottieFiles, REV, simcraft) com download por projeto, aba Ideias que copia a estrutura

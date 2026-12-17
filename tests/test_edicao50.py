@@ -56,11 +56,14 @@ def test_editor_respeita_momentos_do_agente_e_numero():
 
 def test_validar_reprova_texto_sem_tempo_e_trecho_morto():
     base = edicao.Momento(cena=0).model_dump()
-    edl = [dict(base, inicio_s=0.0, fim_s=0.5, texto={"conteudo": "UM TEXTO BEM LONGO DEMAIS AQUI", "estilo": "impacto",
-                                                      "posicao": "centro", "destaque": ""}),
-           dict(base, inicio_s=0.5, fim_s=9.0, camera="parada")]
-    val = edicao.validar(edl, 9.0, "short")
-    assert not val["ok"] and len(val["graves"]) == 2
+    tx = {"conteudo": "UM TEXTO BEM LONGO DEMAIS AQUI", "estilo": "impacto", "posicao": "centro", "destaque": ""}
+    edl = [dict(base, inicio_s=0.0, fim_s=0.5, texto=tx),
+           dict(base, inicio_s=0.5, fim_s=9.0, camera="parada", texto=None),
+           dict(base, inicio_s=9.0, fim_s=11.0, camera="push_in", texto=dict(tx, conteudo="FIM"))]
+    edl[0]["fim_s"], edl[1]["inicio_s"] = 0.5, 0.5
+    edl.insert(1, dict(base, inicio_s=0.5, fim_s=0.5, camera="push_in", texto=dict(tx, conteudo="OUTRO")))
+    val = edicao.validar(edl, 11.0, "short")
+    assert not val["ok"] and len(val["graves"]) == 2  # texto sem tempo (o próximo vem em 0,5 s) + trecho morto
 
 
 def test_casar_palavras_com_reconhecimento_diferente():
@@ -91,7 +94,7 @@ def test_compositor_escreve_projeto_dentro_das_regras(tmp_path):
     assert "assets/vendor/gsap.min.js" in html
     dados = json.loads((tmp_path / "hf" / "edicao_compositor.json").read_text())
     assert len(dados["shots"]) == len(edl) and dados["legendas"]
-    assert 'class="leg escuro"' in html  # fundo claro: caixa escura atrás da legenda
+    assert 'class="leg tinta"' in html  # fundo claro e liso (papel): legenda em tinta escura, sem caixa
     # grupos de legenda respeitam tempo de leitura quando a fala deixa
     for g in dados["legendas"]:
         assert g["fim"] > g["ini"]
@@ -241,7 +244,10 @@ def test_copiar_estrutura_plano_a_plano():
              {"inicio_s": 12.0, "papel": "fecho", "transicao": "blur_swap", "camera": "parada", "curva": "freia",
               "texto_na_tela": False}]
     ms = edicao.seguir_estrutura(slots, cenas, tempos, [0.0, 5.2, 10.4], 16.0)
-    assert len(ms) == 3 and ms[0].cena == 0 and ms[0].som == ["impacto"]
-    assert ms[1].transicao in ("whip", "punch_in") and "whoosh" in ms[1].som or "swoosh" in ms[1].som
-    assert ms[1].texto and ms[1].texto.estilo == "revelar"
-    assert ms[2].camera == "deriva"  # parada da referência vira deriva leve
+    assert ms[0].cena == 0 and ms[0].na_palavra == 0 and ms[0].som == ["impacto"]
+    assert {(m.cena, m.na_palavra) for m in ms} >= {(0, 0), (1, 0), (2, 0)}  # toda cena corta junto com a fala
+    copiados = [m for m in ms if m.porque.startswith("copiado")]
+    assert len(copiados) == 3
+    assert any(m.transicao in ("whip", "punch_in") and set(m.som) & {"whoosh", "swoosh"} for m in copiados)
+    assert ms[0].texto and ms[0].texto.conteudo == "TÍTULO"  # o título da cena entra com a cena
+    assert copiados[-1].camera == "deriva"  # parada da referência vira deriva leve

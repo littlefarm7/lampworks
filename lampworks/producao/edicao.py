@@ -331,6 +331,8 @@ def seguir_estrutura(slots: list[dict], cenas: list, tempos: list[list], inicios
     saida: list[Momento] = []
     usados = set()
     ult_enq = ""
+    proximo_texto_livre = -1.0
+    titulos_usados: set[int] = set()
     for n, sl in enumerate(slots):
         t = sl["inicio_s"]
         if n == 0 or not palavras:
@@ -357,18 +359,55 @@ def seguir_estrutura(slots: list[dict], cenas: list, tempos: list[list], inicios
                     porque=f"copiado do plano {n + 1} da referência ({sl.get('papel', '')})")
         if trans in ("whip", "push", "zoom_through"):
             m.som = ["whoosh" if n % 2 else "swoosh"]
-        if sl.get("texto_na_tela"):
+        elif sl.get("som") and n:  # a referência tem som batendo neste corte: copia (variando o tipo)
+            m.som = [("pop", "clique", "swoosh")[n % 3]]
+        t_aqui = inicios[k] + (tempos[k][i].ini if i and tempos[k] else 0.0)
+        if sl.get("texto_na_tela") and t_aqui >= proximo_texto_livre:
             cena = cenas[k]
-            frase = cena.texto_tela.strip() if i == 0 and cena.texto_tela.strip() else ""
+            frase = ""
+            if cena.texto_tela.strip() and k not in titulos_usados:  # o título que o roteiro pediu para a cena
+                frase = cena.texto_tela.strip()
+                titulos_usados.add(k)
             if not frase and tempos[k]:
-                trecho = " ".join(p.texto for p in tempos[k][i:i + 6])
-                frase = _frase_chave(trecho, 4).upper()
+                # a frase em que a palavra está, do começo (nunca um rabo de frase solto)
+                ini_frase = i
+                while ini_frase > 0 and not _PONTO.search(tempos[k][ini_frase - 1].texto):
+                    ini_frase -= 1
+                trecho = " ".join(p.texto for p in tempos[k][ini_frase:ini_frase + 8])
+                frase = _frase_chave(trecho, 5).upper()
             if frase:
                 m.texto = TextoMomento(conteudo=frase[:90], estilo="impacto" if n == 0 else "revelar",
                                        posicao="topo", destaque=_palavra_forte(frase))
+                proximo_texto_livre = t_aqui + 0.5 + 0.3 * len(frase.split()) + 0.6  # o anterior precisa ser lido
         if n == 0:
             m.som = list(dict.fromkeys(m.som + ["impacto"]))
         saida.append(m)
+    # imagem e fala andam juntas: toda cena nova tem um corte no começo dela (com a transição do plano mais perto)
+    for k in range(len(cenas)):
+        if not any(x.cena == k and x.na_palavra == 0 for x in saida):
+            perto = min(slots, key=lambda sl: abs(sl["inicio_s"] - inicios[k])) if slots else {}
+            trans = perto.get("transicao", "corte")
+            saida.append(Momento(cena=k, na_palavra=0, transicao=trans if trans in TRANSICOES else "corte",
+                                 camera="push_in" if k % 2 else "pull_out", curva="suave",
+                                 som=["swoosh" if k % 2 else "whoosh"] if trans in ("whip", "push") else [],
+                                 porque="cena nova: a imagem troca junto com a fala"))
+    saida.sort(key=lambda x: (x.cena, x.na_palavra))
+    # o título que o roteiro deu à cena entra com a cena (no primeiro corte dela), não no meio
+    for k, cena in enumerate(cenas):
+        titulo = cena.texto_tela.strip()
+        if not titulo:
+            continue
+        da_cena = [x for x in saida if x.cena == k]
+        for x in da_cena:
+            if x.texto and x.texto.conteudo == titulo[:90]:
+                x.texto = None
+        primeiro = da_cena[0]
+        primeiro.texto = TextoMomento(conteudo=titulo[:90], estilo="impacto" if k == 0 else "revelar",
+                                      posicao="topo", destaque=_palavra_forte(titulo))
+        fim_leitura = (tempos[k][0].ini if tempos[k] else 0) + 0.5 + 0.3 * len(titulo.split()) + 0.6
+        for x in da_cena[1:]:  # outro texto logo depois atropelaria a leitura do título
+            if x.texto and tempos[k] and tempos[k][min(x.na_palavra, len(tempos[k]) - 1)].ini < fim_leitura:
+                x.texto = None
     return saida
 
 
@@ -412,7 +451,7 @@ def cauda_necessaria(edl: list[dict], total: float) -> float:
         if tx or m.get("numero"):
             entra = m["inicio_s"] + SOBREPOSICAO.get(m["transicao"], 0) / 2 + 0.05
             palavras = len(tx["conteudo"].split()) if tx else 3
-            precisa = max(2.2, 0.5 + 0.3 * palavras + 0.4)
+            precisa = max(2.2, 0.5 + 0.3 * palavras + 0.4) + 0.1 * palavras  # + a entrada palavra a palavra
             return round(max(0.0, entra + precisa - total), 3)
     return 0.0
 
@@ -433,9 +472,12 @@ def validar(edl: list[dict], total: float, formato: str) -> dict:
             avisos.append(f"{m['inicio_s']:.1f}s: plano longo ({dur:.1f} s)")
         tx = m.get("texto")
         if tx:
+            # o texto atravessa cortes: o tempo dele vai até o próximo texto (ou o fim), não só até o fim do plano
+            depois = [x["inicio_s"] for x in edl if x["inicio_s"] > m["inicio_s"] and (x.get("texto") or x.get("numero"))]
+            janela = (depois[0] if depois else total) - m["inicio_s"]
             precisa = 0.5 + 0.3 * len(tx["conteudo"].split())
-            if dur < precisa * 0.7:
-                graves.append(f"{m['inicio_s']:.1f}s: texto '{tx['conteudo'][:30]}' fica {dur:.1f} s e precisa de "
+            if janela < precisa * 0.7:
+                graves.append(f"{m['inicio_s']:.1f}s: texto '{tx['conteudo'][:30]}' fica {janela:.1f} s e precisa de "
                               f"{precisa:.1f} s para ser lido")
     emendas = [m["transicao"] for m in edl[1:] if m["transicao"] not in ("corte", "punch_in")]
     tipos = set(emendas)

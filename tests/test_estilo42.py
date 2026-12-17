@@ -47,7 +47,7 @@ def test_cor_medida_aproxima_do_alvo(tmp_path):
     saida = tmp_path / "b.mp4"
     midia.ffmpeg("-i", str(v), "-vf", filtro, "-c:v", "libx264", "-pix_fmt", "yuv420p", str(saida))
     depois = cor.medir_videos([saida])
-    assert cor.distancia(depois, cor.alvo_valido(alvo)) < cor.distancia(medido, cor.alvo_valido(alvo)) * 0.3
+    assert cor.distancia(depois, cor.alvo_valido(alvo)) < cor.distancia(medido, cor.alvo_valido(alvo)) * 0.7  # corrige com suavidade
     assert cor.filtro_para(medido, {}) == ""
 
 

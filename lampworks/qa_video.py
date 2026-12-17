@@ -37,6 +37,20 @@ def _em_entrada(sel: str, t, comp: dict) -> bool:
         return False
     import re as _re
 
+    m = _re.match(r"#nv?(\d+)", sel or "")  # número grande: aparece (0,18 s) e conta
+    if m:
+        for tx in comp.get("textos", []):
+            if tx["i"] == int(m.group(1)) and tx.get("tipo") == "numero" and (
+                    tx["entra"] - 0.05 <= t <= tx["entra"] + 0.3 or tx["sai"] - 0.05 <= t <= tx["sai"] + 0.2):
+                return True
+    m = _re.match(r"#t(\d+)w(\d+)", sel or "")
+    if m:  # estilo revelar: palavra ainda não dita fica clara DE PROPÓSITO até a voz chegar nela
+        for tx in comp.get("textos", []):
+            if tx["i"] == int(m.group(1)) and tx.get("tipo") == "revelar":
+                falas = tx.get("falas") or []
+                j = int(m.group(2))
+                if j < len(falas) and t <= falas[j] + 0.15:
+                    return True
     m = _re.match(r"#t(\d+)", sel or "")
     if m:
         for tx in comp.get("textos", []):

@@ -470,7 +470,13 @@ async def _pipeline(pid: int, qualidade: str, usar_whisper: bool) -> None:
                 from lampworks import cor
 
                 medido = cor.medir_videos([mudo])
-                filtro_cor = cor.filtro_para(medido, m.producao.cor_medida)
+                alvo_cor = dict(m.producao.cor_medida)
+                desenhadas = sum(1 for c in rot.cenas if c.arte and c.arte.camadas) / max(1, len(rot.cenas))
+                if desenhadas >= 0.5:
+                    # vídeo desenhado: luz e contraste são do design (cartela preta é preta de propósito);
+                    # a cor medida só acerta matiz e saturação
+                    alvo_cor = {k: v for k, v in alvo_cor.items() if k in ("temperatura", "saturacao")}
+                filtro_cor = cor.filtro_para(medido, alvo_cor)
                 relatorio.geral(pasta, cor_medida={"alvo": cor.alvo_valido(m.producao.cor_medida),
                                                    "antes": medido, "filtro": filtro_cor or "nenhum"})
             acabamento = montagem.cadeia_acabamento(m.producao, m.formato, largura, altura, filtro_cor)

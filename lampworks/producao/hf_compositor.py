@@ -122,6 +122,50 @@ def _luminancia_faixa(imagem: Path | None, y0: float, y1: float) -> float:
         return 90.0
 
 
+def _lum(hex_: str) -> float:
+    def c(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b)
+
+
+def cor_legivel(cor: str, fundo: str = "#EEE9E1", minimo: float = 3.3) -> str:
+    """Escurece a cor de acento só o necessário para ter contraste (WCAG) sobre um fundo claro."""
+    r, g, b = (int(cor[i:i + 2], 16) for i in (1, 3, 5))
+    lf = _lum(fundo)
+    for _ in range(30):
+        atual = "#%02X%02X%02X" % (r, g, b)
+        if (lf + 0.05) / (_lum(atual) + 0.05) >= minimo:
+            return atual
+        r, g, b = int(r * 0.92), int(g * 0.92), int(b * 0.92)
+    return "#%02X%02X%02X" % (r, g, b)
+
+
+def _fundo_regiao(imagem, x0: float, y0: float, x1: float, y1: float) -> str:
+    """'liso_claro' (papel, creme: texto vira tinta escura), 'claro' (foto clara: caixa escura) ou 'escuro'."""
+    if imagem is None or not Path(imagem).exists():
+        return "escuro"
+    try:
+        import numpy as np
+
+        with Image.open(imagem) as im:
+            g = np.asarray(im.convert("L").resize((108, 192) if im.height > im.width else (192, 108)),
+                           dtype=np.float32)
+        h, w = g.shape
+        reg = g[int(h * y0):max(int(h * y0) + 1, int(h * y1)), int(w * x0):max(int(w * x0) + 1, int(w * x1))]
+        if not reg.size:
+            return "escuro"
+        claro = float(np.percentile(reg, 70)) > 120
+        # Papel liso de verdade: até o lado mais escuro da região é claro e quase não varia.
+        # Arte animada ou foto com sombra cai em "claro" (caixa escura), que aguenta movimento.
+        if claro and float(np.percentile(reg, 5)) > 175 and float(reg.std()) < 22:
+            return "liso_claro"
+        return "claro" if claro else "escuro"
+    except Exception:
+        return "escuro"
+
+
 def _luminancia_regiao(imagem, x0: float, y0: float, x1: float, y1: float) -> float:
     """Brilho (0–255, percentil 70: o lado claro manda) atrás de um texto."""
     if imagem is None or not Path(imagem).exists():
@@ -140,14 +184,43 @@ def _luminancia_regiao(imagem, x0: float, y0: float, x1: float, y1: float) -> fl
 
 
 def _quadro_de(video: Path, destino: Path, t: float = 0.4) -> Path | None:
+    """Amostra do fundo de um clipe: o lado mais escuro de 4 quadros ao longo dele.
+
+    Arte animada muda durante o plano (câmera, camadas, vinheta). Um quadro só engana a escolha
+    entre "tinta sem caixa" e "caixa escura"; o mínimo por pixel mostra o pior momento.
+    """
     from lampworks import midia
 
     try:
-        midia.ffmpeg("-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-q:v", "4", str(destino),
-                     tempo_limite=60)
-        return destino if destino.exists() else None
+        dur = float(midia.sondar(video).get("duracao_s") or 0.0)
     except Exception:
+        dur = 0.0
+    tempos = [t] if dur <= t + 0.2 else [min(dur - 0.05, max(0.0, dur * f)) for f in (0.08, 0.35, 0.65, 0.92)]
+    quadros = []
+    for j, tj in enumerate(tempos):
+        tmp = destino.with_name(f"{destino.stem}_{j}{destino.suffix}")
+        try:
+            midia.ffmpeg("-ss", f"{tj:.2f}", "-i", str(video), "-frames:v", "1", "-q:v", "4", str(tmp),
+                         tempo_limite=60)
+        except Exception:
+            continue
+        if tmp.exists():
+            quadros.append(tmp)
+    if not quadros:
         return None
+    try:
+        import numpy as np
+
+        pilha = []
+        for q in quadros:
+            with Image.open(q) as im:
+                pilha.append(np.asarray(im.convert("RGB"), dtype=np.uint8))
+        Image.fromarray(np.min(np.stack(pilha), axis=0)).save(destino, quality=88)
+        for q in quadros:
+            q.unlink(missing_ok=True)
+        return destino
+    except Exception:
+        return quadros[0]
 
 
 def _esc(t: str) -> str:
@@ -251,10 +324,13 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
     for i, m in enumerate(edl):
         tx, num = m.get("texto"), m.get("numero")
         sob_in = SOBREPOSICAO.get(m["transicao"], 0.0) if i else 0.0
-        entra = m["inicio_s"] + sob_in / 2 + (0.05 if i else 0.1)
+        entra = m["inicio_s"] + sob_in / 2 + (0.05 if i else 0.0)
         n_palavras = len((tx or {}).get("conteudo", "").split()) if tx else 3
-        leitura = 0.5 + 0.3 * n_palavras + 0.25
+        leitura = max(0.5 + 0.3 * n_palavras + 0.25, 2.15 + 0.07 * n_palavras)  # título fica 2 s+ quando dá
         limite = proxima_entrada.get(i, total) - 0.08
+        troca_cena = next((x["inicio_s"] for x in edl[i + 1:] if x["cena"] != m["cena"]), None)
+        if troca_cena is not None:  # o texto é da cena: nunca atravessa para a próxima
+            limite = min(limite, troca_cena - 0.12)
         ultimo = limite >= total - 0.1
         sai = (total - 0.05) if ultimo else min(limite, max(m["fim_s"] - 0.16, entra + leitura))
         if m["visual"] == "texto" and i + 1 < len(edl):  # texto da cartela sai antes da cartela
@@ -325,9 +401,13 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
             topo = (ty0 + ty1) / 2 - altura_bloco / 2
         alinhar = "left" if tx["posicao"] == "esquerda" else "center"
         amostra = fontes_midia[m["cena"]].get("amostra") if m["visual"] != "texto" else None
-        claro = m["visual"] != "texto" and _luminancia_regiao(
-            amostra, tx0 / W, max(ty0, topo) / H, tx1 / W, min(H, max(ty0, topo) + altura_bloco) / H) > 105
-        cor_tinta = f"color:{tinta_cartela};text-shadow:none;" if m["visual"] == "texto" else ""
+        tipo_fundo = "escuro" if m["visual"] == "texto" else _fundo_regiao(
+            amostra, tx0 / W, max(ty0, topo) / H, tx1 / W, min(H, max(ty0, topo) + altura_bloco) / H)
+        claro = tipo_fundo == "claro"
+        if tipo_fundo == "liso_claro":  # papel/creme: tinta escura direto, sem caixa (como editorial impresso)
+            cor = cor_legivel(cor)
+        cor_tinta = (f"color:{tinta_cartela};text-shadow:none;" if m["visual"] == "texto"
+                     else ("color:#121213;text-shadow:none;" if tipo_fundo == "liso_claro" else ""))
         if m["visual"] == "texto" and tinta_cartela == "#111111":
             cor = "#FFFFFF" if cor.upper() == acento.upper() else cor  # destaque não some na cartela da mesma cor
         if tx.get("rotulo"):
@@ -358,10 +438,19 @@ def compor(pasta: Path, edl: list[dict], midias: list[dict], palavras_globais: l
             palavras_js.append(round(wi, 3))
         legendas.append({"g": g_i, "ini": round(max(0.0, ini), 3), "fim": round(max(ini + 0.2, fim), 3),
                          "ws": palavras_js})
-        plano = next((sh for sh in reversed(shots) if sh["ini"] <= ini + 0.05), shots[0] if shots else None)
-        amostra = fontes_midia[edl[plano["i"]]["cena"]].get("amostra") if plano else None
-        claro = _luminancia_regiao(amostra, lx0 / W, caixa_y[0], lx1 / W, caixa_y[1]) > 120
-        html_leg.append(f'<div class="leg{" escuro" if claro else ""}" id="g{g_i}" style="font-size:{tam}px">'
+        # Todos os planos que aparecem atrás da legenda (inclusive na transição): tinta sem caixa
+        # só se todos forem papel liso; se algum for claro, caixa escura.
+        planos = [sh for sh in shots if sh["ini"] < fim and sh["fim"] > ini] or shots[:1]
+        fundos = [("escuro" if sh["visual"] == "texto" else
+                   _fundo_regiao(fontes_midia[edl[sh["i"]]["cena"]].get("amostra"), lx0 / W, caixa_y[0],
+                                 lx1 / W, caixa_y[1])) for sh in planos]
+        if any(t["tipo"] == "numero" and t["entra"] < fim and t["sai"] > ini for t in textos):
+            fundos.append("claro")  # o número escurece a tela inteira: papel deixa de ser papel
+        fundo_leg = ("liso_claro" if fundos and all(f == "liso_claro" for f in fundos)
+                     else "claro" if any(f in ("claro", "liso_claro") for f in fundos) else "escuro")
+        classe = {"claro": " escuro", "liso_claro": " tinta"}.get(fundo_leg, "")
+        legendas[-1]["tinta"] = fundo_leg == "liso_claro"
+        html_leg.append(f'<div class="leg{classe}" id="g{g_i}" style="font-size:{tam}px">'
                         f'<span class="caixa">{" ".join(spans)}</span></div>')
     brilho = sum(_luminancia_faixa(f.get("amostra"), *caixa_y) for f in fontes_midia) / max(1, len(fontes_midia))
     sombra_forte = brilho > 140
@@ -400,9 +489,10 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:#000;overflow:hidden}}
   paint-order:stroke fill;-webkit-text-stroke:{max(4, int(W * 0.006))}px rgba(0,0,0,.92);
   text-shadow:0 4px {18 if sombra_forte else 10}px rgba(0,0,0,{0.9 if sombra_forte else 0.6})}}
 .lw{{display:inline-block;margin:0 .07em}}
-.leg.escuro .caixa{{background:rgba(8,8,10,.66);padding:.16em .3em .12em;border-radius:.12em;
+.leg.tinta{{color:#121213;-webkit-text-stroke:0;text-shadow:none}}
+.leg.escuro .caixa{{background:rgba(8,8,10,.86);padding:.16em .3em .12em;border-radius:.12em;
   -webkit-box-decoration-break:clone;box-decoration-break:clone}}
-.tx.escuro .linha{{display:table;margin:.06em auto;background:rgba(8,8,10,.62);padding:.26em .3em .22em;line-height:1.12;border-radius:.1em}}
+.tx.escuro .linha{{display:table;margin:.06em auto;background:rgba(8,8,10,.84);padding:.26em .3em .22em;line-height:1.12;border-radius:.1em}}
 .tx.esq.escuro .linha{{margin-left:0}}
 #flash{{position:absolute;inset:0;background:#fff;z-index:90;opacity:0;visibility:hidden}}
 #dip{{position:absolute;inset:0;background:#000;z-index:89;opacity:0;visibility:hidden}}
@@ -415,7 +505,8 @@ html,body{{margin:0;width:{W}px;height:{H}px;background:#000;overflow:hidden}}
         shutil.copyfile(audio, alvo_a)
         audio_html = (f'<audio id="mix" class="clip" src="assets/{alvo_a.name}" data-start="0" '
                       f'data-duration="{total:.3f}" data-track-index="9" data-volume="1"></audio>')
-    dados = {"W": W, "H": H, "total": round(total, 3), "shots": shots, "textos": textos, "legendas": legendas,
+    acento_claro = cor_legivel(acento, "#E2DED6", 4.6)  # legenda é texto pequeno: AA pede 4,5:1 no papel
+    dados = {"W": W, "H": H, "total": round(total, 3), "acento_claro": acento_claro, "shots": shots, "textos": textos, "legendas": legendas,
              "acento": acento, "cor": cor_txt}
     js = _RUNTIME.replace("__DADOS__", json.dumps(dados, ensure_ascii=False))
     pagina = f"""<!doctype html>
@@ -559,6 +650,17 @@ D.shots.forEach((s) => {
 });
 
 D.textos.forEach((t) => {
+  if (t.entra <= 0.001 && t.tipo !== "numero") {  // gancho: pousado no quadro 0 (thumbnail no feed)
+    const box0 = $("t" + t.i);
+    const ws0 = []; for (let j = 0; j < t.n; j++) ws0.push($("t" + t.i + "w" + j));
+    tl.set(box0, {autoAlpha: 1}, 0);
+    tl.set(ws0, {opacity: 1, scale: 1, filter: "none"}, 0);
+    tl.fromTo(ws0, {scale: 1.06}, {scale: 1, duration: 0.5, ease: "expo.out", stagger: 0.03}, 0);
+    const sai0 = Math.max(0.6, t.sai - 0.12);
+    tl.to(ws0, {opacity: 0, filter: BLUR(6), duration: 0.12, ease: "power2.in", stagger: 0.02}, sai0);
+    tl.set(box0, {autoAlpha: 0}, sai0 + 0.12 + ws0.length * 0.02);
+    return;
+  }
   if (t.tipo === "numero") {
     const box = $("n" + t.i), val = $("nv" + t.i);
     const o = {v: 0};
@@ -619,9 +721,10 @@ D.legendas.forEach((g) => {
   tl.fromTo(box, {y: 14}, {y: 0, duration: 0.16, ease: "power3.out"}, g.ini);
   g.ws.forEach((t0, j) => {
     const w = $("g" + g.g + "w" + j);
-    tl.set(w, {color: D.cor, scale: 1}, g.ini);
-    tl.to(w, {color: D.acento, scale: 1.08, duration: 0.08, ease: "power2.out"}, Math.max(g.ini, t0));
-    if (j + 1 < g.ws.length) tl.to(w, {color: D.cor, scale: 1, duration: 0.08}, g.ws[j + 1]);
+    const base = g.tinta ? "#121213" : D.cor;
+    tl.set(w, {color: base, scale: 1}, g.ini);
+    tl.to(w, {color: g.tinta ? D.acento_claro : D.acento, scale: 1.08, duration: 0.08, ease: "power2.out"}, Math.max(g.ini, t0));
+    if (j + 1 < g.ws.length) tl.to(w, {color: base, scale: 1, duration: 0.08}, g.ws[j + 1]);
   });
   tl.to(box, {opacity: 0, duration: 0.1, ease: "power2.in"}, g.fim - 0.1);
   tl.set(box, {autoAlpha: 0}, g.fim);

@@ -16,6 +16,9 @@ render, thumbnail, agenda e mostra os resultados.
   roteiro + **roteiro de edição** (`roteiro.edicao`, guia em `instrucoes_roteiro.roteiro_de_edicao`) →
   `produzir_com_roteiro` (motor HyperFrames) → `ver_roteiro_edicao` → `qa_do_video` (ABRA as 3 folhas) →
   com referência: `estrutura_de_edicao` antes e `critica_cega` + `registrar_critica` depois. P0 = reprovado.
+- 5.1 (copiar tudo): estudo pronto → `molde_que_copia(estudo_id)` → `instrucoes_roteiro` traz `estrutura_de_edicao`
+  → roteiro com texto NOVO na mesma estrutura. Mídia: `buscar_midia` → `baixar_midia` (licença e crédito vêm
+  juntos). Referências: `navegador_ver(url)`. Nunca reaproveite falas, imagens ou música de outro criador.
 - Vídeo: `instrucoes_roteiro` → (você escreve roteiro, metadados e a **arte de cada cena**) `planejar_video` →
   `produzir_com_roteiro` → `relatorio_producao` → (se uma cena reprovar) `corrigir_cena` → `agendar_video`
 - Arte: cada cena leva `arte.camadas` (SVGs no viewBox do formato, ou primitivas animadas com `tipo` + `dados`:

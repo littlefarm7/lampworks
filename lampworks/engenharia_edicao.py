@@ -147,7 +147,8 @@ def estrutura(estudo_id: int) -> dict:
                                                           "temperatura_media", "paleta_geral")},
         "mapa_de_batidas": [{"inicio_rel": round(m["inicio_s"] / total, 4), "duracao_rel": round(m["duracao_s"] / total, 4),
                              "papel": m["papel"], "transicao": m["transicao_entrada"], "camera": m["camera"],
-                             "curva": m["curva"], "texto": m["texto_na_tela"]} for m in mapa],
+                             "curva": m["curva"], "texto": m["texto_na_tela"], "som": bool(m["som_no_corte"])}
+                            for m in mapa],
         "planos": mapa,
         "regra": "Copie a estrutura (ritmo, ordem, transições, câmera, texto, som nos cortes). História, falas, "
                  "imagens e música são novas. Nunca use o material da referência.",
@@ -198,15 +199,40 @@ def alvo_do_estudo(estudo_id: int, formato: str) -> edicao.Alvo:
 
 
 def estrutura_para(estudo_id: int, duracao_alvo_s: float) -> list[dict]:
-    """O mapa de batidas da referência esticado para a duração do vídeo novo: o roteiro novo segue estes slots."""
+    """O mapa de batidas da referência para o vídeo novo. Copia o RITMO (duração dos planos em segundos):
+    com durações parecidas estica na proporção; muito diferentes, usa os tempos reais da referência e guarda o fecho."""
     est = obter(estudo_id)
-    slots = []
-    for b in est["mapa_de_batidas"]:
-        slots.append({"inicio_s": round(b["inicio_rel"] * duracao_alvo_s, 2),
-                      "duracao_s": round(b["duracao_rel"] * duracao_alvo_s, 2), "papel": b["papel"],
-                      "transicao": b["transicao"] if b["transicao"] != "abertura" else "corte",
-                      "camera": b["camera"], "curva": b["curva"], "texto_na_tela": b["texto"]})
-    return slots
+    ref = est["duracao_s"] or 1.0
+    fator = duracao_alvo_s / ref
+    batidas = est["mapa_de_batidas"]
+
+    def slot(b, inicio, duracao):
+        return {"inicio_s": round(inicio, 2), "duracao_s": round(duracao, 2), "papel": b["papel"],
+                "transicao": b["transicao"] if b["transicao"] != "abertura" else "corte", "camera": b["camera"],
+                "curva": b["curva"], "texto_na_tela": b["texto"], "som": bool(b.get("som"))}
+
+    if 0.7 <= fator <= 1.4:
+        return [slot(b, b["inicio_rel"] * duracao_alvo_s, b["duracao_rel"] * duracao_alvo_s) for b in batidas]
+    fecho = batidas[-1]
+    d_fecho = min(fecho["duracao_rel"] * ref, duracao_alvo_s * 0.3)
+    saida, t = [], 0.0
+    for b in batidas[:-1]:
+        d = b["duracao_rel"] * ref
+        if t + d > duracao_alvo_s - d_fecho:
+            break
+        saida.append(slot(b, t, d))
+        t += d
+    if fator > 1.4:  # vídeo mais longo: repete o miolo no mesmo ritmo
+        miolo = [b for b in batidas[1:-1]] or batidas
+        k = 0
+        while t < duracao_alvo_s - d_fecho - 0.5 and miolo:
+            b = miolo[k % len(miolo)]
+            d = b["duracao_rel"] * ref
+            saida.append(slot(b, t, min(d, duracao_alvo_s - d_fecho - t)))
+            t += d
+            k += 1
+    saida.append(slot(fecho, max(t, duracao_alvo_s - d_fecho), d_fecho))
+    return saida
 
 
 def ficha_md(est: dict) -> str:

@@ -52,7 +52,7 @@ def alvo_valido(alvo: dict | None) -> dict:
     return saida
 
 
-def filtro_para(medido: dict, alvo: dict, forca: float = 1.0) -> str:
+def filtro_para(medido: dict, alvo: dict, forca: float = 0.6) -> str:
     """Filtro FFmpeg que leva 'medido' até 'alvo'. forca 0..1 (1 = corrige tudo, até os limites)."""
     alvo = alvo_valido(alvo)
     if not alvo:
@@ -60,20 +60,21 @@ def filtro_para(medido: dict, alvo: dict, forca: float = 1.0) -> str:
     partes = []
     if "temperatura" in alvo:
         soma_rb = max(0.15, 2 * medido.get("luz", 0.5))
-        t = float(np.clip((alvo["temperatura"] - medido.get("temperatura", 0)) / soma_rb * forca, -0.15, 0.15))
+        t = float(np.clip((alvo["temperatura"] - medido.get("temperatura", 0)) / soma_rb * forca, -0.08, 0.08))
         if abs(t) > 0.004:
             partes.append(f"colorchannelmixer=rr={1 + t:.3f}:bb={1 - t:.3f}")
     eq = {}
     c = 1.0
     if "contraste" in alvo and medido.get("contraste", 0) > 0.01:
-        c = float(np.clip(1 + (alvo["contraste"] / medido["contraste"] - 1) * forca, 0.7, 1.5))
+        # limites estreitos: a média de uma referência que alterna fundos claros e escuros não pode esmagar o preto
+        c = float(np.clip(1 + (alvo["contraste"] / medido["contraste"] - 1) * forca, 0.88, 1.18))
         eq["contrast"] = c
     if "luz" in alvo:
         # eq aplica o contraste em volta do meio-cinza; o brilho corrige o que sobra
         luz_depois = 0.5 + c * (medido.get("luz", 0.5) - 0.5)
-        eq["brightness"] = float(np.clip((alvo["luz"] - luz_depois) * forca, -0.15, 0.15))
+        eq["brightness"] = float(np.clip((alvo["luz"] - luz_depois) * forca, -0.06, 0.06))
     if "saturacao" in alvo and medido.get("saturacao", 0) > 0.01:
-        eq["saturation"] = float(np.clip(1 + (alvo["saturacao"] / medido["saturacao"] - 1) * forca, 0.4, 1.6))
+        eq["saturation"] = float(np.clip(1 + (alvo["saturacao"] / medido["saturacao"] - 1) * forca, 0.75, 1.3))
     mudou = {k: v for k, v in eq.items() if abs(v - (0 if k == "brightness" else 1)) > 0.01}
     if mudou:
         partes.append("eq=" + ":".join(f"{k}={v:.3f}" for k, v in mudou.items()))

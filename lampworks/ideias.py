@@ -21,7 +21,9 @@ CACHE = timedelta(hours=24)
 MULTIPLICADOR_MINIMO = 3.0
 MINIMO_VIDEOS_CANAL = 5
 LIMITE_SHORT_S = 180
-IDIOMAS = {"pt": "Português", "en": "Inglês", "es": "Espanhol"}
+IDIOMAS = {"pt": "Português", "en": "Inglês", "es": "Espanhol", "fr": "Francês", "de": "Alemão",
+           "it": "Italiano", "ja": "Japonês", "ko": "Coreano", "hi": "Hindi", "ru": "Russo",
+           "ar": "Árabe", "tr": "Turco", "id": "Indonésio"}
 
 __all__ = ["cacar", "guardar_ideia", "ResultadoCaca", "SemChave",
            "CotaEsgotada", "ErroYouTube"]

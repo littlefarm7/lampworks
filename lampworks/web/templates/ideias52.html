@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block titulo %}Ideias{% endblock %}
+{% macro idade(d) -%}
+{%- if d < 1 %}hoje{% elif d < 2 %}há 1 dia{% elif d < 7 %}há {{ d }} dias{% elif d < 14 %}há 1 semana{% elif d < 30 %}há {{ d // 7 }} semanas{% elif d < 60 %}há 1 mês{% elif d < 365 %}há {{ d // 30 }} meses{% elif d < 730 %}há 1 ano{% else %}há {{ d // 365 }} anos{% endif -%}
+{%- endmacro %}
+{% macro duracao(s) -%}
+{%- if s >= 3600 %}{{ s // 3600 }}:{{ '%02d' % (s % 3600 // 60) }}:{{ '%02d' % (s % 60) }}{% else %}{{ s // 60 }}:{{ '%02d' % (s % 60) }}{% endif -%}
+{%- endmacro %}
+{% macro num(n) -%}
+{%- if n >= 1000000 %}{{ ('%.1f' % (n / 1000000)).replace('.0', '').replace('.', ',') }} mi{% elif n >= 1000 %}{{ ('%.1f' % (n / 1000)).replace('.0', '').replace('.', ',') }} mil{% else %}{{ n }}{% endif -%}
+{%- endmacro %}
+{% block conteudo %}
+<div class="ideias52">
+  <section class="ideias-principal">
+    <div class="cab-ideias"><h1>Ideias</h1>{% include "_cota.html" %}</div>
+    {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+    {% if not pode_cacar %}
+    <div class="aviso alerta" role="status">{{ icone('tv') }} Para caçar, <a href="/canais/vincular">vincule um canal do YouTube</a>. A busca usa o login do canal e é grátis.</div>
+    {% endif %}
+
+    <div class="barra-caca">
+      <details class="menu-suspenso">
+        <summary class="pilula-escura">Ideias salvas e gravadas ({{ guardadas|length }}) {{ icone('seta_baixo') }}</summary>
+        <div class="menu-lista">
+          {% for i in guardadas %}
+          <div class="menu-linha"><span>{{ i.titulo }}</span><small>{{ {"pronta": "pronta", "em_producao": "em produção", "produzida": "gravada"}.get(i.status, "sem molde") }}</small></div>
+          {% else %}<p class="meta">Nenhuma ainda.</p>{% endfor %}
+          <a class="meta" href="/ideias/simples">Busca simples e ângulos antigos</a>
+        </div>
+      </details>
+
+      <details class="menu-suspenso">
+        <summary class="pilula-clara">{% if atual %}{{ atual.nome }} ({{ cards|length }}){% else %}Caçadas salvas{% endif %} {{ icone('seta_baixo') }}</summary>
+        <div class="menu-lista">
+          {% for c in salvas %}
+          <a class="menu-linha{% if atual and c.id == atual.id %} ativo{% endif %}" href="/ideias?c={{ c.id }}">
+            <span>{{ c.nome }}</span><small>{{ {"pronta": "", "cacando": "caçando…", "erro": "erro"}.get(c.estado, "") }}</small></a>
+          {% else %}<p class="meta">Nenhuma caçada ainda.</p>{% endfor %}
+        </div>
+      </details>
+
+      <form class="pedido-caca" hx-post="/ideias/cacada" hx-target="#progresso" hx-swap="innerHTML">
+        <span class="ponto-agente" aria-hidden="true"></span>
+        <input name="pedido" required maxlength="300" autocomplete="off" aria-label="Pedido da caçada"
+               placeholder="Caçar ideias: ex. 15 vídeos com outlier alto sobre automação em inglês">
+        <button class="botao vermelho" type="submit">Caçar</button>
+      </form>
+
+      {% if atual %}
+      <form method="post" action="/ideias/cacada/{{ atual.id }}/excluir" onsubmit="return confirm('Excluir esta caçada?')">
+        <button class="pilula-escura" type="submit">Excluir esta caçada</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="linha-ordem">
+      {% if atual %}<p class="meta">{{ atual.pedido }}</p>{% else %}<span></span>{% endif %}
+      <select aria-label="Ordenar" onchange="location.href='/ideias?{% if atual %}c={{ atual.id }}&{% endif %}ordem='+this.value">
+        {% for k, rot in ordens.items() %}<option value="{{ k }}" {{ 'selected' if k == ordem }}>{{ rot }}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div id="progresso">{% if andamento %}{% with p=andamento %}{% include "_cacada_progresso.html" %}{% endwith %}{% endif %}</div>
+
+    {% if cards %}
+    <div class="grade-outliers">
+      {% for v in cards %}
+      <article class="outlier">
+        <div class="selos">
+          <span class="selo-outlier">{{ ('%.1f' % v.multiplicador).replace('.', ',') }}x</span>
+          <span>{{ num(v.inscritos) }} inscritos</span><span>{{ num(v.views) }} views</span>
+          <details class="menu-card">
+            <summary aria-label="Ações">{{ icone('seta_baixo') }}</summary>
+            <div class="menu-lista direita">
+              {% if v.id in na_fila %}<span class="na-fila">✓ Na fila de produção</span>
+              {% else %}<button type="button" class="menu-linha" hx-post="/fila/adicionar/{{ v.id }}" hx-swap="outerHTML">Adicionar à fila</button>{% endif %}
+              <button type="button" class="menu-linha" hx-post="/anotacoes" hx-vals='{"texto": {{ v.titulo|tojson }}}' hx-target="#anotacoes" hx-swap="outerHTML">Guardar nas anotações</button>
+              <button type="button" class="menu-linha" hx-post="/ideias/angulos/{{ v.id }}" hx-target="#angulos-{{ v.id }}">Criar ideias novas com o Hermes</button>
+              <a class="menu-linha" href="{{ v.url }}" target="_blank" rel="noopener">Abrir no YouTube {{ icone('externo') }}</a>
+              {% include "_copiar_tudo.html" %}
+            </div>
+          </details>
+        </div>
+        <details class="ver-video">
+          <summary class="thumb"><img src="{{ v.thumbnail }}" alt="Assistir aqui" loading="lazy" onerror="this.style.visibility='hidden'">
+            {% if v.duracao_s %}<span class="duracao">{{ duracao(v.duracao_s) }}</span>{% endif %}<span class="tocar" aria-hidden="true">▶</span></summary>
+          <div class="player {{ 'vertical' if v.short }}"><iframe src="https://www.youtube-nocookie.com/embed/{{ v.id }}" title="{{ v.titulo }}"
+            loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+        </details>
+        <h4>{{ v.titulo }}</h4>
+        <p class="meta">{{ v.canal }} · {{ idade(v.idade_dias) }}</p>
+        {% if v.id in na_fila %}<span class="na-fila">✓ Na fila de produção</span>{% else %}
+        <button type="button" class="botao pequeno add-fila" hx-post="/fila/adicionar/{{ v.id }}" hx-swap="outerHTML">{{ icone('mais') }} Adicionar à fila</button>{% endif %}
+        <div id="angulos-{{ v.id }}" class="angulos"></div>
+      </article>
+      {% endfor %}
+    </div>
+    {% elif atual and atual.estado == "pronta" %}
+    <div class="cartao vazio grande"><p>Nenhum vídeo passou nos filtros desta caçada. Afrouxe o outlier ou a faixa de inscritos.</p></div>
+    {% elif not andamento %}
+    <div class="cartao vazio grande">
+      <p><strong>Peça uma caçada numa frase.</strong></p>
+      <p class="meta">"caça 15 ideias do nicho saúde e cuidado de gatos em inglês com outlier alto"<br>
+        "10 ideias de gatos em português de canais de até 5 mil inscritos"<br>
+        "8 shorts sobre receitas fit com outlier de 20x dos últimos 3 meses"</p>
+      <p class="meta">Outlier = views do vídeo ÷ média do próprio canal. Canal pequeno com vídeo gigante = ideia com potencial.</p>
+    </div>
+    {% endif %}
+
+    {% if recentes %}
+    <div class="recentes meta">Buscas recentes:
+      {% for b in recentes %}<a class="pilula" href="/ideias/simples?nicho={{ b.nicho | urlencode }}">{{ b.nicho }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% include "_guardadas.html" %}
+    {% if pesquisas_web %}
+    <section class="cartao">
+      <h3>Pesquisas do Hermes na web</h3>
+      <p class="sub">O Hermes pesquisa com as ferramentas dele e o LampWorks calcula os outliers. Não usa a API do YouTube.</p>
+      <ul class="lista-simples">{% for b in pesquisas_web %}<li><a href="/ideias/pesquisa?nicho={{ b.nicho | urlencode }}">{{ b.nicho }}</a> <span class="meta">{{ b.fonte }}, {{ b.quando | data_local }}</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </section>
+
+  {% include "_anotacoes.html" %}
+</div>
+{% endblock %}

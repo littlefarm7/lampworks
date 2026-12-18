@@ -352,7 +352,29 @@ def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
         "roteiro_de_edicao": guia_edicao(molde),
         "imagens": ("Opcional: se você tiver imagens próprias (ou geradas por uma ferramenta sua), ponha o caminho "
                     "em cenas[].imagem e roteiro.imagem_thumb. Cena sem arte e sem imagem reprova na checagem."),
+        **_molde_livre(molde),
     }
+
+
+def _molde_livre(molde: MoldeDados) -> dict:
+    """5.2: o molde em texto livre (aba Moldes) e o anúncio do produto, quando existem."""
+    saida: dict = {}
+    livre = {"objetivo": molde.objetivo, "estilo_da_edicao": molde.estilo_edicao_texto,
+             "estilo_da_thumbnail": molde.estilo_thumb, "observacoes": molde.observacoes}
+    livre = {k: v for k, v in livre.items() if v}
+    if livre:
+        saida["molde_em_texto"] = {**livre, "regra": "Siga isto à risca; vale mais que os padrões acima quando conflitar."}
+    if molde.produto or molde.link_afiliado:
+        quando = (f"comece o anúncio por volta de {molde.anuncio_produto_s // 60}:{molde.anuncio_produto_s % 60:02d} "
+                  "e feche com ele no encerramento" if molde.anuncio_produto_s else "anuncie no encerramento")
+        saida["produto"] = {
+            "nome": molde.produto, "preco": molde.produto_preco, "link": molde.link_afiliado,
+            "quando": quando,
+            "como": ("Anúncio natural, ligado ao assunto do vídeo (o problema que o produto resolve), 15–30 s, sem "
+                     "promessa falsa. Para as cenas do anúncio, chame capturar_pagina_produto(molde_id) e use a "
+                     "captura da página de vendas como cenas[].imagem. Ponha o link no início da descrição."),
+        }
+    return saida
 
 
 def guia_edicao(molde: MoldeDados) -> dict:

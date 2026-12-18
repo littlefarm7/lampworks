@@ -31,18 +31,22 @@ from lampworks.provedores.chaves import POR_NOME, estado_chaves, testar_chave
 
 AQUI = Path(__file__).parent
 
+# 5.2: as 4 abas do dia a dia ficam no topo, grandes; o resto fica em "Mais".
+PRINCIPAL = [
+    ("ideias", "Ideias", "/ideias", "lampada"),
+    ("moldes", "Moldes", "/moldes", "peca"),
+    ("upload", "Upload", "/upload", "caixa"),
+    ("painel", "Painel", "/painel", "barras"),
+]
 MENU = [
     ("comecar", "Começar", "/comecar", "bandeira"),
     ("dashboard", "Início", "/", "casa"),
     ("hermes", "Hermes", "/hermes", "agente"),
     ("canais", "Canais", "/canais", "tv"),
-    ("moldes", "Moldes", "/moldes", "camadas"),
-    ("ideias", "Ideias", "/ideias", "lupa"),
     ("producao", "Vídeos", "/producao", "play"),
     ("estudio", "Estúdio", "/estudio", "camadas"),
     ("lab", "Lab", "/lab", "frasco"),
-    ("upload", "Publicação", "/upload", "nuvem"),
-    ("analytics", "Resultados", "/analytics", "barras"),
+    ("analytics", "Resultados", "/analytics", "tendencia"),
     ("configuracoes", "Ajustes", "/configuracoes", "engrenagem"),
 ]
 
@@ -91,7 +95,7 @@ def create_app() -> FastAPI:
     templates.env.filters["brl"] = _brl
     templates.env.filters["compacto"] = _compacto
     templates.env.filters["data_local"] = _data_local
-    templates.env.globals.update(menu=MENU, versao=__version__)
+    templates.env.globals.update(menu=MENU, principal=PRINCIPAL, versao=__version__)
 
     obter_engine()  # cria o banco na primeira vez
 
@@ -172,7 +176,7 @@ def create_app() -> FastAPI:
 
     # ---------- Ideias ----------
 
-    @app.get("/ideias", response_class=HTMLResponse)
+    @app.get("/ideias/simples", response_class=HTMLResponse)
     def pagina_ideias(request: Request):
         return pagina(request, "ideias.html", "ideias",
                       pode_cacar=ideias.pode_cacar(), pesquisas_web=_pesquisas_web(),
@@ -285,7 +289,7 @@ def create_app() -> FastAPI:
         a, res = referencia.obter(analise_id), referencia.resultado(analise_id)
         return {"id": analise_id, "nome": a.nome_original, **res} if a and res else None
 
-    @app.get("/moldes", response_class=HTMLResponse)
+    @app.get("/moldes/classico", response_class=HTMLResponse)
     def lista_moldes(request: Request, salvo: int = 0):
         itens = []
         for m in moldes.listar():
@@ -744,7 +748,8 @@ def create_app() -> FastAPI:
     def _volta(url: str, erro: str = ""):
         from urllib.parse import quote
 
-        return RedirectResponse(url + (f"?erro={quote(erro)}" if erro else ""), status_code=303)
+        sep = "&" if "?" in url else "?"
+        return RedirectResponse(url + (f"{sep}erro={quote(erro)}" if erro else ""), status_code=303)
 
     def _ctx_fila():
         from lampworks.db import Canal, Producao
@@ -762,7 +767,7 @@ def create_app() -> FastAPI:
         return {"pubs": pubs, "canais_por_id": canais_, "producoes": prods, "fusos": fusos,
                 "resumo_up": upload.resumo(), "uso": cota.uso_hoje()}
 
-    @app.get("/upload", response_class=HTMLResponse)
+    @app.get("/upload/publicacoes", response_class=HTMLResponse)
     def pagina_upload(request: Request, erro: str = ""):
         return pagina(request, "upload.html", "upload", canais=[c for c in google_oauth.canais() if c.ativo],
                       erro=erro, **_ctx_fila())
@@ -833,7 +838,7 @@ def create_app() -> FastAPI:
         except upload.ErroUpload as e:
             return _volta(f"/producao/{pid}", str(e))
         trabalhos.iniciar_tudo()
-        return _volta("/upload")
+        return _volta("/upload?aba=agendados")
 
     def _pub_ou_404(pub_id: int):
         pub = upload.obter(pub_id)
@@ -857,8 +862,8 @@ def create_app() -> FastAPI:
         try:
             upload.reagendar(pub_id, _quando(quando, prod.molde_id if prod else None))
         except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
-            return _volta("/upload", str(e))
-        return _volta("/upload")
+            return _volta("/upload?aba=agendados", str(e))
+        return _volta("/upload?aba=agendados")
 
     @app.post("/upload/{pub_id}/cancelar")
     def cancelar_pub(pub_id: int):
@@ -866,8 +871,8 @@ def create_app() -> FastAPI:
         try:
             upload.cancelar(pub_id)
         except (upload.ErroUpload, google_oauth.ErroLogin, cota.CotaEsgotada) as e:
-            return _volta("/upload", str(e))
-        return _volta("/upload")
+            return _volta("/upload?aba=agendados", str(e))
+        return _volta("/upload?aba=agendados")
 
     @app.post("/upload/{pub_id}/tentar")
     def tentar_pub(pub_id: int):
@@ -877,7 +882,7 @@ def create_app() -> FastAPI:
 
             atualizar_pub(pub_id, status="na_fila", erro="", adiado_ate=None)
             trabalhos.iniciar_tudo()
-        return _volta("/upload")
+        return _volta("/upload?aba=agendados")
 
     @app.get("/upload/{pub_id}/thumb")
     def thumb_pub(pub_id: int):
@@ -1021,5 +1026,8 @@ def create_app() -> FastAPI:
             raise HTTPException(500, str(e))
         return FileResponse(caminho, media_type="video/mp4")
 
+    from lampworks.web import rotas52
+
+    rotas52.registrar(app, templates, pagina, _volta, _quando)
     return app
 

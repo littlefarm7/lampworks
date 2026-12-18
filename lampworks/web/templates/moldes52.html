@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block titulo %}Moldes{% endblock %}
+{% block conteudo %}
+<div class="moldes52{% if aberto %} com-painel{% endif %}">
+  <section>
+    <header class="cab-moldes"><h1>Moldes</h1><span class="meta">{{ lista|length }} {{ 'canal' if lista|length == 1 else 'canais' }}</span>
+      <div class="botoes"><a class="botao pequeno" href="/estilos">{{ icone('camadas') }} 14 estilos</a>
+        <a class="botao pequeno" href="/aprender">{{ icone('play') }} Aprender com vídeo</a>
+        <a class="botao pequeno" href="/moldes/novo">Formulário completo</a></div></header>
+    {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+    {% if salvo and not aberto %}<div class="aviso ok" role="status">{{ icone('check') }} Molde salvo.</div>{% endif %}
+    {% if not lista %}
+    <div class="cartao vazio grande">
+      <p>Nenhum Molde ainda. Crie um aqui, preencha o formulário completo, aprenda com um vídeo que você admira ou peça ao Hermes.</p>
+      {{ pedido(pedido_molde, "Ou peça ao Hermes") }}
+    </div>
+    {% endif %}
+    <div class="grade-moldes">
+      {% for m, d in lista %}
+      <a class="cartao-molde{% if aberto and m.id == aberto.id %} ativo{% endif %}" href="/moldes?m={{ m.id }}" style="--cor: {{ d.cor }}">
+        <span class="icone-molde">{{ d.icone or d.nome_canal[:1]|upper }}</span>
+        <strong>{{ d.nome_canal }}</strong>
+        <small>{{ d.nicho or "sem nicho" }}</small>
+        <small>{{ d.idioma }}{% for c in d.canais_irmaos %} + {{ c.idioma }}{% endfor %} · {{ "Short" if d.formato == "short" else "Longo" }}</small>
+      </a>
+      {% endfor %}
+      <details class="cartao-molde novo">
+        <summary>{{ icone('mais') }} Novo molde</summary>
+        <form method="post" action="/moldes/rapido" class="pilha">
+          <input name="nome_canal" required maxlength="80" placeholder="Nome do canal" aria-label="Nome do canal">
+          <input name="nicho" maxlength="120" placeholder="Nicho" aria-label="Nicho">
+          <button class="botao pequeno vermelho" type="submit">Criar</button>
+          <a class="meta" href="/moldes/novo">Formulário completo</a>
+        </form>
+      </details>
+    </div>
+    <div class="cartao conversa-molde">
+      <h3>{{ icone('agente') }} Ou crie conversando com o Hermes</h3>
+      <p class="sub">Mande o nicho e uns links de canal e de vídeo. Ele preenche tudo, procura músicas com licença e deixa pronto aqui.</p>
+      {{ pedido(pedido_criar) }}
+    </div>
+  </section>
+
+  {% if aberto %}
+  <aside class="painel-molde" aria-label="Molde {{ d.nome_canal }}">
+    <div class="cab-painel">
+      <span class="icone-molde" style="--cor: {{ d.cor }}">{{ d.icone or d.nome_canal[:1]|upper }}</span>
+      <h2>{{ d.nome_canal }}</h2>
+      <nav class="setas">
+        <a class="mini" href="/moldes?m={{ anterior }}" aria-label="Molde anterior">{{ icone('esq') }}</a>
+        <a class="mini" href="/moldes?m={{ proximo }}" aria-label="Próximo molde">{{ icone('dir') }}</a>
+        <details class="menu-suspenso"><summary class="mini" aria-label="Mais">⋮</summary>
+          <div class="menu-lista direita">
+            <a class="menu-linha" href="/moldes/{{ aberto.id }}">Editar tudo (voz, legenda, cores, horários)</a>
+            <a class="menu-linha" href="/moldes/{{ aberto.id }}/versoes">Versões</a>
+            <a class="menu-linha" href="/moldes/{{ aberto.id }}/exportar">Exportar</a>
+          </div></details>
+        <a class="mini" href="/moldes" aria-label="Fechar">{{ icone('x') }}</a>
+      </nav>
+    </div>
+    {% if salvo %}<p class="salvo">Salvo ✓</p>{% endif %}
+    <form method="post" action="/moldes/{{ aberto.id }}/livre" class="campos-livres"
+          hx-post="/moldes/{{ aberto.id }}/livre" hx-trigger="change delay:400ms" hx-target="#estado-salvo">
+      <div class="linha-campos">
+        <label class="campo-curto">Ícone<input name="icone" value="{{ d.icone }}" maxlength="8" placeholder="🐱"></label>
+        <label class="campo-curto">Cor<input type="color" name="cor" value="{{ d.cor }}"></label>
+        <span id="estado-salvo" class="meta" aria-live="polite"></span>
+      </div>
+      {% for k, rot, dica in campos %}
+      <label><span class="rotulo-campo">{{ rot }}</span>
+        {% if k in ("produto", "produto_preco", "link_afiliado", "nicho") %}
+        <input name="{{ k }}" value="{{ d[k] }}" placeholder="{{ dica }}" maxlength="{{ 300 if k == 'link_afiliado' else 200 }}">
+        {% else %}
+        <textarea name="{{ k }}" rows="{{ 4 if k == 'estilo_edicao_texto' else 3 }}" placeholder="{{ dica }}">{{ d[k] }}</textarea>
+        {% endif %}
+      </label>
+      {% if k == "link_afiliado" %}
+      <label><span class="rotulo-campo">Anúncio do produto começa em</span>
+        <input name="anuncio_produto" value="{% if d.anuncio_produto_s %}{{ d.anuncio_produto_s // 60 }}:{{ '%02d' % (d.anuncio_produto_s % 60) }}{% endif %}" placeholder="3:00 (vazio = só no fim)">
+        <small class="meta">Com o link, o Hermes captura a página de vendas e faz cenas mostrando o produto.</small></label>
+      {% endif %}
+      {% endfor %}
+      <noscript><button class="botao vermelho" type="submit">Salvar</button></noscript>
+    </form>
+    <div class="info-molde">
+      <p class="meta">Voz: {{ d.voz.provedor }}{% if d.voz.voz %} · {{ d.voz.voz }}{% endif %} · {{ d.formato }} de ~{{ d.duracao_alvo_s // 60 }}:{{ '%02d' % (d.duracao_alvo_s % 60) }} · idioma {{ d.idioma }}</p>
+      <p class="meta">Canais ligados: {% for c in canais %}{{ c.nome }}{% if not loop.last %}, {% endif %}{% else %}nenhum (<a href="/canais">ligar em Canais</a>){% endfor %}</p>
+    </div>
+    <details class="cartao"><summary><strong>Ajustar conversando com o Hermes</strong></summary>{{ pedido(pedido_ajuste) }}</details>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

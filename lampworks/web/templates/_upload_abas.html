@@ -1,0 +1,122 @@
+{% from "_icones.html" import icone, pedido %}
+<div id="abas-upload">
+  <div class="cab-upload">
+    <nav class="abas" role="tablist">
+      <a role="tab" href="/upload?aba=producao" class="{{ 'ativo' if aba == 'producao' }}" aria-selected="{{ 'true' if aba == 'producao' else 'false' }}">Produção <small>{{ itens|length }}</small></a>
+      <a role="tab" href="/upload?aba=fila" class="{{ 'ativo' if aba == 'fila' }}" aria-selected="{{ 'true' if aba == 'fila' else 'false' }}">Fila de Upload <small>{{ fila|length }}</small></a>
+      <a role="tab" href="/upload?aba=agendados" class="{{ 'ativo' if aba == 'agendados' }}" aria-selected="{{ 'true' if aba == 'agendados' else 'false' }}">Agendados <small>{{ agendados|length }}</small></a>
+    </nav>
+    {% if aba == "producao" and itens %}
+    <form method="post" action="/upload/produzir-tudo"><button class="botao vermelho" type="submit">▶ Produzir tudo</button></form>
+    {% endif %}
+    <div class="contador-dia" title="Uploads de hoje. A cota do YouTube volta à meia-noite (horário do Pacífico).">
+      <span class="bolinhas">{% for i in range(contador.total) %}<i class="{{ 'cheia' if i < contador.usados }}"></i>{% endfor %}</span>
+      <strong>{{ contador.usados }}/{{ contador.total }}</strong><small>hoje · {{ contador.zera }}</small>
+    </div>
+  </div>
+
+  {% if aba == "producao" %}
+  {% if itens %}
+  <ul class="linhas-producao">
+    {% for it in itens %}
+    <li>
+      <img src="{{ it.thumbnail }}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <div class="info"><strong>{{ it.titulo }}</strong><small>{{ it.canal }} · {{ ('%.1f' % it.multiplicador).replace('.', ',') }}x</small></div>
+      {% if it.estado in ("escolha_molde", "pronto", "erro") %}
+      <form method="post" action="/upload/item/{{ it.id }}/molde" class="escolha-molde">
+        <select name="molde_id" onchange="this.form.submit()" aria-label="Molde">
+          <option value="">Escolha um molde</option>
+          {% for m, d in moldes_ %}<option value="{{ m.id }}" {{ 'selected' if it.molde_id == m.id }}>{{ d.icone }} {{ d.nome_canal }}</option>{% endfor %}
+        </select>
+      </form>
+      {% else %}
+      {% set dm = moldes_por_id.get(it.molde_id) %}<span class="molde-fixo">{{ dm.icone if dm }} {{ dm.nome_canal if dm else '' }}</span>
+      {% endif %}
+      <span class="estado {{ it.estado }}">{{ estados.get(it.estado, it.estado) }}{% if it.erro %}: {{ it.erro }}{% endif %}</span>
+      <form method="post" action="/upload/item/{{ it.id }}/produzir">
+        <button class="redondo" type="submit" aria-label="Produzir este" {{ 'disabled' if it.estado not in ('pronto', 'erro') }}>▶</button></form>
+      <form method="post" action="/upload/item/{{ it.id }}/remover"><button class="mini" type="submit" aria-label="Tirar">{{ icone('x') }}</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if pendentes_hermes %}
+  <div class="cartao hermes-aviso">
+    <p><strong>{{ pendentes_hermes }} vídeo(s) com o Hermes.</strong> Ele escreve roteiro novo, roteiro de edição, thumbnail e
+      metadados para cada um e o LampWorks faz voz, imagens, edição e render. Se o Hermes estiver fechado, cole isto nele:</p>
+    {{ pedido(pedido_produzir) }}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="cartao vazio grande"><p>Nada em produção. Na aba <a href="/ideias">Ideias</a>, abra um vídeo e clique em "Adicionar à fila".</p></div>
+  {% endif %}
+
+  {% elif aba == "fila" %}
+  {% if fila %}
+  <div class="grade-fila">
+    {% for f in fila %}
+    <article class="cartao-fila">
+      <div class="thumb-fila"><img src="/upload/fila/{{ f.id }}/thumb/{{ f.thumb }}" alt="" loading="lazy">{% if f.duracao %}<span class="duracao">{{ f.duracao }}</span>{% endif %}</div>
+      <form class="meta-fila" hx-post="/upload/fila/{{ f.id }}/meta" hx-trigger="change delay:400ms" hx-target="#salvo-{{ f.id }}">
+        <label class="titulo-fila"><textarea name="titulo" maxlength="100" rows="2" aria-label="Título"
+          oninput="this.closest('label').querySelector('.conta').textContent=this.value.length+'/100'">{{ f.titulo }}</textarea>
+          <small class="conta">{{ f.n_titulo }}/100</small></label>
+        {% if f.thumbs|length > 1 %}
+        <fieldset class="trocar-thumb"><legend>Trocar thumb</legend>
+          {% for n in f.thumbs %}<label><input type="radio" name="thumb" value="{{ n }}" {{ 'checked' if n == f.thumb }}><img src="/upload/fila/{{ f.id }}/thumb/{{ n }}" alt="Thumb {{ n }}"></label>{% endfor %}
+        </fieldset>
+        {% endif %}
+        <details><summary>Original, descrição e tags</summary>
+          {% if f.original %}<p class="meta">Original: <a href="{{ f.original }}" target="_blank" rel="noopener">{{ f.titulo_original }}</a></p>{% endif %}
+          <label>Descrição (SEO) <small class="conta">{{ f.n_descricao }}/5000</small>
+            <textarea name="descricao" rows="6" maxlength="5000" oninput="this.closest('label').querySelector('.conta').textContent=this.value.length+'/5000'">{{ f.descricao }}</textarea></label>
+          <label>Tags (separe por vírgula) <small class="conta">{{ f.n_tags }}/500</small>
+            <textarea name="tags" rows="2" oninput="this.closest('label').querySelector('.conta').textContent=this.value.length+'/500'">{{ f.tags }}</textarea></label>
+        </details>
+        <span id="salvo-{{ f.id }}" class="meta" aria-live="polite"></span>
+      </form>
+      <form method="post" action="/upload/fila/{{ f.id }}/enviar" class="enviar-fila"
+            onsubmit="return confirm('Enviar para o YouTube no canal e horário escolhidos?')">
+        <select name="canal_id" required aria-label="Canal">
+          {% for c in canais %}<option value="{{ c.id }}" {{ 'selected' if c.molde_id == f.molde_id }}>{{ c.nome }}</option>{% endfor %}
+        </select>
+        <input type="date" name="data" aria-label="Dia">
+        <input type="time" name="hora" value="17:00" aria-label="Hora">
+        <small class="meta">Sem dia: o próximo horário do molde.</small>
+        <div class="botoes-fila">
+          <button class="botao" type="submit" formaction="/upload/fila/{{ f.id }}/tirar" formnovalidate
+                  onclick="return confirm('Tirar da fila? O vídeo continua salvo em Vídeos.')">Tirar da fila</button>
+          <button class="botao vermelho" type="submit" {{ 'disabled' if not canais }}>Upload</button>
+        </div>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="cartao vazio grande"><p>Nenhum vídeo pronto esperando. Quando a produção termina, ele aparece aqui com thumb, título, descrição e tags.</p></div>
+  {% endif %}
+
+  {% else %}
+  {% if agendados %}
+  <div class="grade-agendados">
+    {% for a in agendados %}
+    <article class="cartao-agendado">
+      <div class="thumb-fila">{% if a.tem_thumb %}<img src="/upload/{{ a.id }}/thumb" alt="" loading="lazy">{% endif %}</div>
+      <strong>{{ a.titulo }}</strong>
+      <small class="meta">{{ a.canal }} · Programado · {{ a.quando | data_local }}</small>
+      <span class="status {{ a.status }}">{{ {"na_fila": "na fila", "enviando": "enviando", "agendado": "agendado", "publicado": "publicado"}.get(a.status, a.status) }}</span>
+      {% if a.erro %}<small class="res erro">{{ a.erro }}</small>{% endif %}
+      <div class="botoes-fila">
+        {% if a.youtube_id %}<a class="botao pequeno" href="https://studio.youtube.com/video/{{ a.youtube_id }}/edit" target="_blank" rel="noopener">Studio {{ icone('externo') }}</a>{% endif %}
+        {% if a.status in ("na_fila", "agendado") %}
+        <form method="post" action="/upload/{{ a.id }}/cancelar" onsubmit="return confirm('Cancelar? Se já foi enviado, o vídeo fica privado no YouTube.')">
+          <button class="botao pequeno perigo" type="submit">Apagar</button></form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="cartao vazio grande"><p>Nada agendado ainda.</p></div>
+  {% endif %}
+  {% endif %}
+</div>

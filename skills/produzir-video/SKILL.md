@@ -67,3 +67,13 @@ faz a voz, a trilha original, os efeitos sonoros, as legendas, a edição e a ch
   `comparar_com_referencia`.
 - Fatos do roteiro: pesquise, registre com fonte (`registrar_conhecimento`) e marque incertezas ("cerca de").
 - Avaliação final: `qa_tecnico` + `amostrar_quadros` (olhe) + `avaliar_por_dimensao` com evidências.
+
+## Fila da aba Upload (5.2)
+Quando a pessoa clicar em "Produzir tudo" (ou pedir "produza a fila"):
+1. `fila_de_producao` → cada item traz `molde_em_texto` (nicho, objetivo, estilo da edição, estilo da thumb,
+   produto, observações), o vídeo original e a `ideia_id`.
+2. Para cada item: `instrucoes_roteiro(molde_id, ideia_id=...)`. Siga `molde_em_texto` à risca; com `produto`,
+   anuncie no minuto pedido e no fim, com cenas da página de vendas (`capturar_pagina_produto`).
+3. Roteiro NOVO na mesma estrutura do original (nunca tradução), roteiro de edição, thumbnail no estilo descrito
+   com arte própria, metadados → `produzir_item(item_id, roteiro, metadados)`.
+4. Não faça upload sozinho: o vídeo pronto vai para a Fila de Upload e a pessoa escolhe canal, dia e hora.

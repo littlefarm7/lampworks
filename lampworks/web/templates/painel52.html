@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_grafico.html" import grafico %}
+{% block titulo %}Painel{% endblock %}
+{% macro num(n) -%}
+{%- if n >= 1000000 %}{{ ('%.1f' % (n / 1000000)).replace('.0', '').replace('.', ',') }} mi{% elif n >= 1000 %}{{ ('%.1f' % (n / 1000)).replace('.0', '').replace('.', ',') }} mil{% else %}{{ n }}{% endif -%}
+{%- endmacro %}
+{% block conteudo %}
+<div class="painel52">
+  {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+  {% if ok %}<div class="aviso ok" role="status">{{ ok }}</div>{% endif %}
+
+  <div class="totais">
+    <div class="total"><small>Últimos 28 dias</small><strong>{{ r.t28.total | brl }}</strong>
+      <span class="meta">AdSense {{ r.t28.adsense | brl }} · Vendas {{ r.t28.vendas | brl }}</span></div>
+    <div class="total"><small>Últimos 7 dias</small><strong>{{ r.t7.total | brl }}</strong>
+      <span class="meta">AdSense {{ r.t7.adsense | brl }} · Vendas {{ r.t7.vendas | brl }}</span></div>
+    <div class="acoes-painel">
+      <form method="post" action="/analytics/atualizar"><button class="botao pequeno" type="submit">Atualizar números</button></form>
+      <details class="menu-suspenso"><summary class="botao pequeno">Vendas</summary>
+        <div class="menu-lista direita vendas-menu">
+          {% if kiwify %}
+          <form method="post" action="/painel/vendas/kiwify"><button class="menu-linha" type="submit">Importar da Kiwify (90 dias)</button></form>
+          {% else %}<a class="menu-linha" href="/configuracoes">Ligar a Kiwify (chaves em Ajustes)</a>{% endif %}
+          <form method="post" action="/painel/vendas/csv" enctype="multipart/form-data" class="pilha">
+            <label class="meta">CSV exportado (Kiwify, Hotmart, Eduzz…)<input type="file" name="arquivo" accept=".csv,text/csv" required></label>
+            <button class="botao pequeno" type="submit">Importar arquivo</button>
+          </form>
+          <a class="menu-linha" href="/analytics">Lançar venda ou parceria à mão</a>
+          <p class="meta">A venda entra no canal cujo Molde vende aquele produto (campo "Produto que é vendido").</p>
+        </div></details>
+    </div>
+  </div>
+
+  <form class="periodos" method="get" action="/painel">
+    <span class="meta">Período (todos)</span>
+    {% for p in periodos %}
+    <a class="chip-periodo{% if not r.mes and not r.de and r.periodo == p %} ativo{% endif %}" href="/painel?periodo={{ p }}">{{ p }} dias</a>
+    {% endfor %}
+    <select name="mes" onchange="this.form.submit()" aria-label="Mês">
+      <option value="">Mês…</option>
+      {% for m in meses %}<option value="{{ m }}" {{ 'selected' if r.mes == m }}>{{ m[5:] }}/{{ m[:4] }}</option>{% endfor %}
+    </select>
+    <input type="date" name="de" value="{{ r.de }}" aria-label="De"><input type="date" name="ate" value="{{ r.ate }}" aria-label="Até">
+    <button class="botao pequeno" type="submit">Ver</button>
+  </form>
+
+  {% if not r.cartoes %}
+  <div class="cartao vazio grande"><p>Vincule seus canais em <a href="/canais/vincular">Canais</a>. Cada canal ganha um cartão aqui com views, horas, inscritos, receita e vendas.</p></div>
+  {% else %}
+  <div class="grade-canais">
+    {% for c in r.cartoes %}
+    <article class="cartao-canal">
+      <header>
+        {% if c.thumbnail %}<img class="avatar-canal" src="{{ c.thumbnail }}" alt="">{% else %}<span class="avatar-canal">{{ c.nome[:1] }}</span>{% endif %}
+        <div><strong>{{ c.nome }}</strong><small>{{ num(c.inscritos) }} inscritos</small></div>
+        <a class="mini" href="https://studio.youtube.com/channel/{{ c.youtube_id }}/analytics" target="_blank" rel="noopener" aria-label="Abrir no Studio">{{ icone('externo') }}</a>
+        <select aria-label="Período deste canal" onchange="var u=new URL(location.href); if(this.value){u.searchParams.set('c{{ c.id }}', this.value)} else {u.searchParams.delete('c{{ c.id }}')}; location.href=u">
+          <option value="">Igual ao topo</option>
+          {% for p in periodos %}<option value="{{ p }}" {{ 'selected' if c.periodo == p }}>{{ p }} dias</option>{% endfor %}
+        </select>
+      </header>
+      <div class="quatro">
+        <div><small>Visualizações</small><strong>{{ num(c.views) }}</strong></div>
+        <div><small>Tempo de exibição (h)</small><strong>{{ ('%.1f' % c.horas).replace('.', ',') if c.horas < 1000 else num(c.horas|int) }}</strong></div>
+        <div><small>Inscritos</small><strong>{{ '+' if c.inscritos_ganhos >= 0 }}{{ c.inscritos_ganhos }}</strong></div>
+        <div><small>Receita estimada</small><strong>{{ c.receita | brl }}</strong></div>
+      </div>
+      {{ grafico(c.grafico, "Visualizações de " ~ c.nome) }}
+      <p class="meta comparacao">{{ c.rotulo }}{% if c.variacao is not none %} · {{ ('%.1f' % (c.variacao|abs)).replace('.', ',') }}% a {{ 'mais' if c.variacao >= 0 else 'menos' }} do que no período anterior{% endif %}</p>
+      <div class="vendas-canal">
+        {% for chave, rot in [("total", "Vendas · total"), ("d30", "30 dias"), ("d7", "7 dias"), ("periodo", "Período")] %}
+        <div><small>{{ rot }}</small><strong>{{ c.vendas[chave].n }}</strong><span class="meta">{{ c.vendas[chave].brl | brl }}</span></div>
+        {% endfor %}
+      </div>
+      {% if not c.tem_dados %}<p class="meta">Sem números neste período. Clique em "Atualizar números".</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if r.vendas_sem_canal.n %}
+  <p class="meta">{{ r.vendas_sem_canal.n }} venda(s) ({{ r.vendas_sem_canal.brl | brl }}) sem canal: confira o nome do produto nos Moldes.</p>
+  {% endif %}
+</div>
+{% endblock %}

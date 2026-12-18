@@ -134,6 +134,15 @@ class MoldeDados(BaseModel):
     thumbnail: RegrasThumb = RegrasThumb()
     produto: str = Field("", max_length=200)
     link_afiliado: str = Field("", max_length=300)
+    # 5.2: o molde em texto livre (o Hermes lê tudo isto antes de escrever)
+    objetivo: str = Field("", max_length=800)
+    estilo_edicao_texto: str = Field("", max_length=2000)
+    estilo_thumb: str = Field("", max_length=1200)
+    produto_preco: str = Field("", max_length=160)
+    anuncio_produto_s: int = Field(0, ge=0, le=3600)  # 0 = só no fim; >0 = segundo em que o anúncio começa
+    observacoes: str = Field("", max_length=2000)
+    icone: str = Field("", max_length=8)
+    cor: str = Field("#FF3B5C", max_length=7)
     palavras_proibidas: list[str] = Field(default_factory=list)
     postagem: Postagem = Postagem()
     feito_para_criancas: bool = False
@@ -168,6 +177,11 @@ class MoldeDados(BaseModel):
     def _proibidas(cls, v):
         return [p.strip() for p in v if p.strip()][:100]
 
+    @field_validator("cor")
+    @classmethod
+    def _cor(cls, v):
+        return v.upper() if re.fullmatch(r"#[0-9A-Fa-f]{6}", v or "") else "#FF3B5C"
+
     @field_validator("link_afiliado")
     @classmethod
     def _link(cls, v):
@@ -183,6 +197,22 @@ class MoldeDados(BaseModel):
         if self.idioma in idiomas or len(set(idiomas)) != len(idiomas):
             raise ValueError("cada canal irmão precisa de um idioma diferente do principal")
         return self
+
+
+def _minutos(texto: str) -> int:
+    """'3:00', '3', '180s' ou '' -> segundos (0 = sem anúncio no meio)."""
+    t = (texto or "").strip().lower().replace("min", "").strip()
+    if not t:
+        return 0
+    try:
+        if ":" in t:
+            m, _, seg = t.partition(":")
+            return max(0, min(3600, int(m) * 60 + int(seg or 0)))
+        if t.endswith("s"):
+            return max(0, min(3600, int(float(t[:-1]))))
+        return max(0, min(3600, int(float(t.replace(",", ".")) * 60)))
+    except ValueError:
+        return 0
 
 
 def padrao(nome_canal: str = "Meu canal", idioma: str = "pt", **extra) -> MoldeDados:
@@ -366,6 +396,10 @@ def de_formulario(form: dict) -> dict:
         "thumbnail": {"max_palavras": numero("thumb_max_palavras", 4),
                       "elemento": g("thumb_elemento", "objeto"), "cores": _lista(g("thumb_cores"))},
         "produto": g("produto"), "link_afiliado": g("link_afiliado"),
+        "objetivo": g("objetivo"), "estilo_edicao_texto": g("estilo_edicao_texto"),
+        "estilo_thumb": g("estilo_thumb"), "produto_preco": g("produto_preco"),
+        "anuncio_produto_s": _minutos(g("anuncio_produto")), "observacoes": g("observacoes"),
+        "icone": g("icone"), "cor": g("cor", "#FF3B5C"),
         "palavras_proibidas": _lista(g("palavras_proibidas")),
         "postagem": {"por_semana": numero("por_semana", 7), "horarios": _lista(g("horarios")),
                      "fuso": g("fuso", "America/Sao_Paulo")},

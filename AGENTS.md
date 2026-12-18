@@ -16,6 +16,10 @@ render, thumbnail, agenda e mostra os resultados.
   roteiro + **roteiro de edição** (`roteiro.edicao`, guia em `instrucoes_roteiro.roteiro_de_edicao`) →
   `produzir_com_roteiro` (motor HyperFrames) → `ver_roteiro_edicao` → `qa_do_video` (ABRA as 3 folhas) →
   com referência: `estrutura_de_edicao` antes e `critica_cega` + `registrar_critica` depois. P0 = reprovado.
+- 5.2 (abas Ideias/Moldes/Upload/Painel): `cacar_em_frase` → `ver_cacada` → `adicionar_a_fila`; quando a pessoa
+  clicar em "Produzir tudo": `fila_de_producao` → para cada item `instrucoes_roteiro(molde_id, ideia_id)` (traz
+  `molde_em_texto` e `produto`) → `produzir_item`. Molde por conversa: `salvar_molde_livre`. Anúncio: 
+  `capturar_pagina_produto`. Painel: `painel_canais`, `importar_vendas`. Upload só com o "sim" da pessoa.
 - 5.1 (copiar tudo): estudo pronto → `molde_que_copia(estudo_id)` → `instrucoes_roteiro` traz `estrutura_de_edicao`
   → roteiro com texto NOVO na mesma estrutura. Mídia: `buscar_midia` → `baixar_midia` (licença e crédito vêm
   juntos). Referências: `navegador_ver(url)`. Nunca reaproveite falas, imagens ou música de outro criador.

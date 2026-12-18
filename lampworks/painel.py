@@ -15,7 +15,7 @@ from lampworks import cota, google_oauth
 from lampworks.db import Canal, CustoIA, MetricaDia, Producao, Publicacao, ReceitaManual, agora, sessao
 
 ANALYTICS = "https://youtubeanalytics.googleapis.com/v2/reports"
-DIAS = 65  # 30 dias + 30 anteriores (para a variação) + atraso do Analytics
+DIAS = 400  # 5.2: 365 dias no Painel + atraso do Analytics (a comparação usa o que houver)
 
 
 class ErroPainel(Exception):
@@ -236,3 +236,98 @@ def resumo(mes: str | None = None) -> dict:
         "custo_por_video": cst["videos"], "custo_por_tarefa": {k: round(v, 4) for k, v in cst["por_tarefa"].items()},
         "sem_canal_brl": round(cst["por_canal"].get(None, 0.0), 4),
     }
+
+
+# ---------- 5.2: Painel por período (todos os canais lado a lado) ----------
+
+PERIODOS = {"7": 7, "28": 28, "30": 30, "90": 90, "365": 365}
+
+
+def intervalo(periodo: str = "28", mes: str | None = None, de: str | None = None,
+              ate: str | None = None) -> tuple[date, date, str]:
+    """Período escolhido nos chips, no mês ou nas datas. O Analytics fecha com 2 dias de atraso: termina ontem."""
+    ontem = date.today() - timedelta(days=1)
+    if de and ate:
+        try:
+            a, b = date.fromisoformat(de), date.fromisoformat(ate)
+            if a <= b:
+                return a, b, f"{a.strftime('%d/%m/%Y')} a {b.strftime('%d/%m/%Y')}"
+        except ValueError:
+            pass
+    if mes:
+        a, b = _mes(mes)
+        return a, min(b, ontem), a.strftime("%m/%Y")
+    n = PERIODOS.get(str(periodo), 28)
+    return ontem - timedelta(days=n - 1), ontem, f"últimos {n} dias"
+
+
+def _soma_receita(ms, vendas_c, a: date, b: date) -> tuple[float, float]:
+    ads = sum(m.receita_brl or 0 for m in ms if a <= m.dia <= b)
+    ven = sum(v for d, v in vendas_c if a <= d <= b)
+    return ads, ven
+
+
+def periodo(periodo: str = "28", mes: str | None = None, de: str | None = None, ate: str | None = None,
+            por_canal: dict[int, str] | None = None) -> dict:
+    """Topo (28 e 7 dias: AdSense + vendas) e um cartão por canal no período escolhido.
+
+    por_canal: período próprio de um cartão ({canal_id: "7"}); sem ele, "igual ao topo".
+    """
+    from lampworks.db import Venda
+
+    inicio, fim, rotulo = intervalo(periodo, mes, de, ate)
+    ontem = date.today() - timedelta(days=1)
+    with sessao() as s:
+        canais = list(s.exec(select(Canal).where(Canal.youtube_id != None).order_by(Canal.nome)))  # noqa: E711
+        metricas = list(s.exec(select(MetricaDia)))
+        vendas_tab = list(s.exec(select(Venda)))
+        manuais = list(s.exec(select(ReceitaManual).where(ReceitaManual.tipo == "venda")))
+    vendas_por_canal: dict = {}
+    for v in vendas_tab:
+        vendas_por_canal.setdefault(v.canal_id, []).append((v.dia, v.valor_brl))
+    for r in manuais:
+        vendas_por_canal.setdefault(r.canal_id, []).append((r.dia, r.valor_brl))
+
+    def topo(dias: int) -> dict:
+        a = ontem - timedelta(days=dias - 1)
+        ads = sum(m.receita_brl or 0 for m in metricas if a <= m.dia <= ontem)
+        ven = sum(v for lst in vendas_por_canal.values() for d, v in lst if a <= d <= ontem)
+        return {"total": round(ads + ven, 2), "adsense": round(ads, 2), "vendas": round(ven, 2)}
+
+    cartoes = []
+    for c in canais:
+        p_c = (por_canal or {}).get(c.id)
+        a, b, rot = intervalo(p_c, None, None, None) if p_c else (inicio, fim, rotulo)
+        dur = (b - a).days + 1
+        a0, b0 = a - timedelta(days=dur), a - timedelta(days=1)
+        ms = [m for m in metricas if m.canal_id == c.id]
+        no = [m for m in ms if a <= m.dia <= b]
+        ant = [m for m in ms if a0 <= m.dia <= b0]
+        views, views_ant = sum(m.views for m in no), sum(m.views for m in ant)
+        ads, ven = _soma_receita(ms, vendas_por_canal.get(c.id, []), a, b)
+        vs = vendas_por_canal.get(c.id, [])
+
+        def vendas_em(x: date | None, y: date) -> dict:
+            sel = [v for d, v in vs if (x is None or x <= d) and d <= y]
+            return {"n": len(sel), "brl": round(sum(sel), 2)}
+
+        serie = {m.dia: m.views for m in no}
+        dias = [a + timedelta(days=i) for i in range(dur)]
+        cartoes.append({
+            "id": c.id, "nome": c.nome, "thumbnail": c.thumbnail, "inscritos": c.inscritos,
+            "youtube_id": c.youtube_id, "monetizado": c.monetizado, "periodo": p_c or "",
+            "rotulo": rot, "views": views, "horas": round(sum(m.minutos for m in no) / 60, 1),
+            "inscritos_ganhos": sum(m.inscritos_ganhos - m.inscritos_perdidos for m in no),
+            "receita": round(ads + ven, 2), "adsense": round(ads, 2), "vendas_periodo_brl": round(ven, 2),
+            "variacao": _variacao(views, views_ant), "tem_dados": bool(no),
+            "serie": [(d.isoformat(), serie.get(d, 0)) for d in dias],
+            "vendas": {"total": vendas_em(None, date.today()),
+                       "d30": vendas_em(date.today() - timedelta(days=29), date.today()),
+                       "d7": vendas_em(date.today() - timedelta(days=6), date.today()),
+                       "periodo": vendas_em(a, b)},
+        })
+    sem_canal = [v for d, v in vendas_por_canal.get(None, []) if inicio <= d <= fim]
+    return {"inicio": inicio.isoformat(), "fim": fim.isoformat(), "rotulo": rotulo, "periodo": str(periodo),
+            "mes": mes or "", "de": de or "", "ate": ate or "",
+            "t28": topo(28), "t7": topo(7), "cartoes": cartoes,
+            "vendas_sem_canal": {"n": len(sem_canal), "brl": round(sum(sem_canal), 2)}}

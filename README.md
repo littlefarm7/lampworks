@@ -1,6 +1,6 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 5.1
+# LampWorks 5.2
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
@@ -36,6 +36,12 @@ agente avalia antes de produzir. Veja [docs/estilo-proprio.md](docs/estilo-propr
 palavra), é montado no HyperFrames desde a primeira instalação, segue a estrutura medida da referência
 (reverse-engineer-video) e passa por um QA que olha o vídeo pronto e reprova o que não está no nível.
 Veja [docs/edicao-profissional.md](docs/edicao-profissional.md).
+
+**Novo na 5.2 — as 4 abas do dia a dia:** Ideias (caçada pedida numa frase, barrinha com 5 etapas, caçadas
+salvas, selo de outlier e anotações com divisões coloridas), Moldes (campos em texto livre, produto com anúncio no
+minuto escolhido), Upload (Produção → Fila de Upload → Agendados, "Produzir tudo", contador do dia) e Painel
+(28 e 7 dias com AdSense + vendas, cartão por canal, vendas da Kiwify ou CSV). Tema escuro por padrão.
+Veja [docs/abas-principais.md](docs/abas-principais.md).
 
 **Novo na 5.1 — copiar tudo, menos as palavras:** a aba Ideias mostra os vídeos com player e copia estrutura,
 ritmo, transições, som nos cortes, paleta e cor da referência (o texto é sempre novo). Mídia buscada em vários
@@ -283,6 +289,8 @@ Todos aceitam `--json` para uso por agentes de IA.
 | `LAMPWORKS_BUSCA_ABERTA` | `0` desliga a busca nos bancos abertos (Openverse, Commons, NASA, The Met) | `1` |
 | `LAMPWORKS_SFX_REAIS` | `0` usa só efeitos sonoros sintetizados | `1` |
 | `LAMPWORKS_CONTATO` | Contato opcional no cabeçalho das buscas | vazio |
+| `LAMPWORKS_UPLOADS_DIA` | Uploads por dia no contador da aba Upload | `6` |
+| `KIWIFY_CLIENT_ID`, `KIWIFY_CLIENT_SECRET`, `KIWIFY_ACCOUNT_ID` | Vendas da Kiwify no Painel (opcional) | vazio |
 
 ## Vários canais com segurança
 
@@ -298,6 +306,9 @@ Todos aceitam `--json` para uso por agentes de IA.
 
 ## Versões
 
+- **5.2.0:** 4 abas principais (Ideias, Moldes, Upload, Painel): caçada em frase com etapas e caçadas salvas,
+  anotações com divisões, molde em texto livre com anúncio do produto, Produção → Fila de Upload → Agendados com
+  "Produzir tudo" e contador do dia, Painel com AdSense + vendas (Kiwify ou CSV) por canal, tema escuro.
 - **5.1.0:** copiar tudo de uma referência (menos as palavras) com player na aba Ideias, mídia de vários bancos
   abertos com crédito, navegador para referências, efeitos sonoros reais CC0, skills GSAP e motion design, catálogo
   com 39 skills, legenda em tinta no papel e caixa opaca no resto.

@@ -14,7 +14,7 @@
   <script>
     // tema: o escolhido pela pessoa; na primeira vez, o do sistema
     (function () {
-      var t = localStorage.getItem("lw-tema") || (matchMedia("(prefers-color-scheme: light)").matches ? "claro" : "escuro");
+      var t = localStorage.getItem("lw-tema") || "escuro";  // 5.2: escuro por padrão (como a referência)
       document.documentElement.dataset.tema = t;
     })();
     function lwTema(t) {
@@ -52,7 +52,15 @@
         <img class="escuro" src="/static/marca/simbolo-escuro.svg" alt="" width="30" height="30">
         <img class="claro" src="/static/marca/simbolo-claro.svg" alt="" width="30" height="30">
         <span>LampWorks</span></a>
-      <nav aria-label="Menu">
+      <nav class="principal" aria-label="Abas principais">
+        {% for chave, rotulo, url, ic in principal %}
+        <a href="{{ url }}" class="aba-principal{% if chave == ativo %} ativo{% endif %}"{% if chave == ativo %} aria-current="page"{% endif %}>
+          {{ icone(ic) }}<span>{{ rotulo }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+      <nav aria-label="Mais">
+        <span class="rotulo-menu">Mais</span>
         {% for chave, rotulo, url, ic in menu %}
         <a href="{{ url }}" class="item{% if chave == ativo %} ativo{% endif %}"{% if chave == ativo %} aria-current="page"{% endif %}>
           {{ icone(ic) }}<span>{{ rotulo }}</span>

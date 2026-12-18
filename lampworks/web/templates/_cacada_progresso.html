@@ -1,0 +1,23 @@
+{% if erro %}
+<div class="aviso erro" role="alert">{{ erro }}</div>
+{% elif p %}
+<div class="progresso-caca{% if p.estado == 'erro' %} com-erro{% endif %}"
+     {% if p.estado == "cacando" %}hx-get="/ideias/cacada/{{ p.id }}/progresso" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <div class="cab-caca"><strong><span class="ponto-agente" aria-hidden="true"></span> Caçando: {{ p.pedido }}</strong><span class="tempo">{{ p.tempo }}</span></div>
+  <div class="trilho"><span style="width: {{ p.porcentagem }}%"></span></div>
+  <ol class="etapas">
+    {% for e in p.etapas %}
+    <li class="{% if loop.index < p.etapa or p.estado == 'pronta' %}feita{% elif loop.index == p.etapa %}atual{% endif %}">
+      <span class="bola">{% if loop.index < p.etapa or p.estado == 'pronta' %}✓{% else %}{{ loop.index }}{% endif %}</span>{{ e }}</li>
+    {% endfor %}
+  </ol>
+  <p class="meta">{% if p.estado == "erro" %}{{ p.erro }}{% else %}{{ p.texto }}{% endif %}</p>
+  {% if p.estado == "cacando" %}
+  <button type="button" class="botao pequeno" hx-post="/ideias/cacada/{{ p.id }}/cancelar" hx-target="closest .progresso-caca" hx-swap="outerHTML">Cancelar</button>
+  {% endif %}
+</div>
+{% if novo %}
+<div class="toast" role="status">Caçada pedida ✓ <span class="meta">Acompanhe na barrinha</span>
+  <button type="button" class="link" hx-post="/ideias/cacada/{{ p.id }}/cancelar" hx-target="#progresso">Desfazer</button></div>
+{% endif %}
+{% endif %}

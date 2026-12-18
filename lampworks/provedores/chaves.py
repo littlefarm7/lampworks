@@ -38,6 +38,13 @@ CHAVES: list[Chave] = [
     Chave("GOOGLE_CLIENT_SECRET_FILE", "Arquivo OAuth do Google", "YouTube",
           "O arquivo client_secret.json. Envie pelo assistente em Canais > Vincular canal.",
           "https://console.cloud.google.com/apis/credentials", tipo="arquivo"),
+    Chave("KIWIFY_CLIENT_ID", "Kiwify: client_id", "Vendas",
+          "Opcional. Para o Painel somar as vendas do produto de cada canal. Kiwify > Apps > API.",
+          "https://dashboard.kiwify.com.br/apps/api"),
+    Chave("KIWIFY_CLIENT_SECRET", "Kiwify: client_secret", "Vendas",
+          "Opcional. Fica só no arquivo .env do seu computador.", "https://dashboard.kiwify.com.br/apps/api"),
+    Chave("KIWIFY_ACCOUNT_ID", "Kiwify: account_id", "Vendas",
+          "Opcional. O ID da conta que aparece na mesma tela da API.", "https://dashboard.kiwify.com.br/apps/api"),
 ]
 
 POR_NOME = {c.nome: c for c in CHAVES}
@@ -120,7 +127,19 @@ async def _testar_client_secret(_c: httpx.AsyncClient, v: str) -> Resultado:
     return Resultado(True, "Arquivo OAuth do Google válido.")
 
 
+async def _testar_kiwify(cliente: httpx.AsyncClient, _valor: str) -> Resultado:
+    ids = [ler_chave(k) for k in ("KIWIFY_CLIENT_ID", "KIWIFY_CLIENT_SECRET", "KIWIFY_ACCOUNT_ID")]
+    if not all(ids):
+        return Resultado(False, "Preencha client_id, client_secret e account_id da Kiwify.")
+    r = await cliente.post("https://public-api.kiwify.com/v1/oauth/token",
+                           data={"client_id": ids[0], "client_secret": ids[1]})
+    if r.status_code < 400 and r.json().get("access_token"):
+        return Resultado(True, "Kiwify conectada.")
+    return Resultado(False, "A Kiwify recusou as chaves.")
+
+
 TESTES = {
+    "KIWIFY_CLIENT_ID": _testar_kiwify, "KIWIFY_CLIENT_SECRET": _testar_kiwify, "KIWIFY_ACCOUNT_ID": _testar_kiwify,
     "PEXELS_API_KEY": _testar_pexels,
     "PIXABAY_API_KEY": _testar_pixabay,
     "YOUTUBE_API_KEY": _testar_youtube,

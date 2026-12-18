@@ -173,6 +173,7 @@ class Producao(SQLModel, table=True):
     status: str = Field(default="na_fila", index=True)
     etapa: str = ""
     auto_agendar: bool = False  # agenda sozinho quando ficar pronto
+    fora_da_fila: bool = False  # 5.2: "Tirar da fila" na aba Upload (o vídeo continua salvo)
     pasta: str = ""
     erro: str = ""
     custo_brl: float = 0.0
@@ -391,6 +392,72 @@ def _engine_para(url: str) -> Engine:
     SQLModel.metadata.create_all(engine)
     _migrar(engine)
     return engine
+
+
+class Cacada(SQLModel, table=True):
+    """5.2: caçada pedida em uma frase, com etapas e resultado salvo."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    pedido: str = ""
+    nome: str = ""  # ex.: "Gatos 19/10"
+    filtros: str = "{}"  # JSON: nicho, idioma, quantidade, outlier_min, max_inscritos, formato
+    etapa: int = 0  # 1 pedido recebido … 5 carregando na página
+    estado: str = Field(default="na_fila", index=True)  # na_fila, cacando, pronta, erro, cancelada
+    texto: str = ""  # frase de estado ("Verificando outliers de 12 canais")
+    video_ids: str = "[]"  # JSON, na ordem do maior outlier
+    erro: str = ""
+    criada_em: datetime = Field(default_factory=agora)
+    terminada_em: Optional[datetime] = None
+
+
+class ItemProducao(SQLModel, table=True):
+    """5.2: aba Upload > Produção. Um vídeo de referência + o molde escolhido."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    video_id: str = Field(index=True)  # VideoYT (referência)
+    titulo: str = ""
+    thumbnail: str = ""
+    canal: str = ""
+    multiplicador: float = 0.0
+    molde_id: Optional[int] = Field(default=None, index=True)
+    estado: str = Field(default="escolha_molde", index=True)
+    # escolha_molde, pronto, aguardando_hermes, produzindo, na_fila_upload, erro, removido
+    producao_id: Optional[int] = Field(default=None, index=True)
+    ideia_id: Optional[int] = Field(default=None, index=True)
+    erro: str = ""
+    criado_em: datetime = Field(default_factory=agora)
+    atualizado_em: datetime = Field(default_factory=agora)
+
+
+class Divisao(SQLModel, table=True):
+    """5.2: Anotações > divisão (nome + cor)."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nome: str
+    cor: str = "#FF3B5C"
+    ordem: int = 0
+
+
+class Anotacao(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    texto: str
+    divisao_id: Optional[int] = Field(default=None, index=True)
+    ordem: int = 0
+    criada_em: datetime = Field(default_factory=agora)
+
+
+class Venda(SQLModel, table=True):
+    """5.2: venda importada (Kiwify por API ou CSV) ou lançada à mão."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    externo_id: str = Field(default="", index=True)
+    fonte: str = "kiwify"  # kiwify, csv, manual
+    produto: str = ""
+    valor_brl: float = 0.0  # líquido para você
+    status: str = "paga"
+    dia: date = Field(index=True)
+    canal_id: Optional[int] = Field(default=None, index=True)
+    criada_em: datetime = Field(default_factory=agora)
 
 
 def _migrar(engine: Engine) -> None:

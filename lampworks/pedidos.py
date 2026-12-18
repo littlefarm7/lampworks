@@ -38,3 +38,22 @@ def molde_de_video() -> str:
 def angulos(titulo: str) -> str:
     return (f"Crie 5 ideias a partir do vídeo viral \"{titulo}\" (use instrucoes_angulos e salvar_angulos do "
             "LampWorks): mesmo tema, mesmo estilo e mesma estrutura de edição; roteiro, fatos e título sempre novos.")
+
+
+def criar_molde_por_conversa() -> str:
+    return ("Crie um molde pra mim no LampWorks, do nicho <nicho>, inspirado no seguinte canal > <link>. "
+            "Quero a edição parecida com este vídeo > <link>, mais dinâmica, música alegre de fundo. "
+            "Preencha nicho, objetivo, estilo da edição, estilo da thumbnail, produto e observações "
+            "(salvar_molde_livre) e procure as músicas com licença.")
+
+
+def ajustar_molde(canal: str) -> str:
+    return (f"Ajuste o molde \"{canal}\" no LampWorks: passe todas as thumbs para o mesmo estilo, sem humanos, "
+            "seguindo o padrão deste vídeo > <link>. Atualize estilo da thumbnail e observações "
+            "(salvar_molde_livre).")
+
+
+def produzir_fila() -> str:
+    return ("Produza os vídeos da fila do LampWorks: leia fila_de_producao, escreva para cada um roteiro NOVO, "
+            "roteiro de edição, thumbnail e metadados seguindo o molde em texto, e envie com produzir_item. "
+            "Me avise quando estiverem na fila de upload.")

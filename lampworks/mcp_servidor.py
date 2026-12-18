@@ -1460,6 +1460,174 @@ def criar_servidor() -> MCPServer:
 
         return await anyio.to_thread.run_sync(lambda: skills_catalogo.preparar(tipo_projeto, com_referencia))
 
+    # ---------- 5.2: caçada em frase, fila de produção, anotações, molde em texto, vendas ----------
+
+    @srv.tool(description="Caça ideias com um pedido em frase, como a pessoa escreveria: \"caça 15 ideias do nicho "
+                          "saúde e cuidado de gatos em inglês com outlier alto\" ou \"10 ideias de gatos em português de "
+                          "canais de até 5 mil inscritos\". Entende quantidade, nicho, idioma, outlier, inscritos, "
+                          "formato e idade. Roda em segundo plano: acompanhe com ver_cacada. Gasta cota do YouTube.",
+              annotations=LEITURA_WEB)
+    def cacar_em_frase(pedido: str) -> dict:
+        from lampworks import cacada
+
+        try:
+            c = cacada.pedir(pedido)
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"cacada": cacada.progresso(c), "filtros_entendidos": json.loads(c.filtros),
+                "depois": "Chame ver_cacada(id) até estado 'pronta'."}
+
+    @srv.tool(description="Estado e resultado de uma caçada (etapas 1–5 e os vídeos, do maior outlier).",
+              annotations=LEITURA)
+    def ver_cacada(cacada_id: int) -> dict:
+        from lampworks import cacada
+
+        c = cacada.obter(cacada_id)
+        if c is None:
+            return {"erro": "Caçada não encontrada."}
+        return {"cacada": cacada.progresso(c), "videos": cacada.videos(c) if c.estado == "pronta" else []}
+
+    @srv.tool(description="Põe um vídeo de uma caçada na aba Upload > Produção (o 'Adicionar à fila' da página). "
+                          "molde_id opcional já escolhe o molde.", annotations=ESCRITA)
+    def adicionar_a_fila(video_id: str, molde_id: int | None = None) -> dict:
+        from lampworks import central
+
+        try:
+            it = central.adicionar(video_id)
+            if molde_id is not None:
+                it = central.escolher_molde(it.id, molde_id)
+        except ValueError as e:
+            return {"erro": str(e)}
+        return {"item_id": it.id, "estado": it.estado}
+
+    @srv.tool(description="Os vídeos que a pessoa mandou produzir (botão 'Produzir tudo'). Para cada item: molde em "
+                          "texto (nicho, objetivo, estilo da edição, estilo da thumb, produto, observações), o vídeo "
+                          "original e a ideia_id. Para cada um: instrucoes_roteiro(molde_id, ideia_id=...) → roteiro "
+                          "NOVO + roteiro de edição + metadados → produzir_item(item_id, roteiro, metadados).",
+              annotations=LEITURA)
+    def fila_de_producao() -> dict:
+        from lampworks import central
+
+        p = central.pendentes()
+        return {"itens": p, "total": len(p),
+                "regra": ("Modelar = mesma estrutura, tema e tipo de gancho do original; roteiro, falas, fatos, título "
+                          "e arte NOVOS (nunca tradução do roteiro de outra pessoa). Thumbnail no ESTILO descrito, "
+                          "arte própria.")}
+
+    @srv.tool(description="Produz um item da fila (aba Upload > Produção) com o roteiro e os metadados que você "
+                          "escreveu. O item passa para 'Produzindo' e, pronto, aparece na Fila de Upload.",
+              annotations=ESCRITA)
+    def produzir_item(item_id: int, roteiro: dict, metadados: dict | None = None) -> dict:
+        from lampworks import central
+        from lampworks.db import ItemProducao, sessao
+
+        with sessao() as s:
+            it = s.get(ItemProducao, item_id)
+        if it is None or it.estado == "removido":
+            return {"erro": "Item não encontrado."}
+        if it.estado not in ("aguardando_hermes", "pronto", "erro") or not it.molde_id:
+            return {"erro": f"O item está em '{it.estado}'."}
+        if it.ideia_id is None:
+            it = central.produzir(item_id)
+        r = produzir_com_roteiro(it.molde_id, roteiro, metadados, ideia_id=it.ideia_id)
+        if "erro" in r:
+            return r
+        central.vincular(item_id, r["video"]["id"])
+        return {**r, "item_id": item_id}
+
+    @srv.tool(description="Preenche o molde em texto livre (o que aparece na aba Moldes): nicho, objetivo, "
+                          "estilo_edicao_texto, estilo_thumb, produto, produto_preco, link_afiliado, "
+                          "anuncio_produto ('3:00' ou vazio), observacoes, icone (emoji), cor (#RRGGBB). Sem molde_id, "
+                          "cria um molde novo com nome_canal.", annotations=ESCRITA)
+    def salvar_molde_livre(campos: dict, molde_id: int | None = None, nome_canal: str = "") -> dict:
+        from pydantic import ValidationError
+
+        from lampworks import moldes, vendas
+
+        permitidos = {"nicho", "objetivo", "estilo_edicao_texto", "estilo_thumb", "produto", "produto_preco",
+                      "link_afiliado", "observacoes", "icone", "cor", "idioma", "formato", "duracao_alvo_s",
+                      "clima_musica", "tom_voz", "publico"}
+        limpo = {k: v for k, v in (campos or {}).items() if k in permitidos}
+        if "anuncio_produto" in (campos or {}):
+            limpo["anuncio_produto_s"] = moldes._minutos(str(campos["anuncio_produto"]))
+        try:
+            if molde_id is None:
+                if not nome_canal:
+                    return {"erro": "Informe nome_canal para criar um molde."}
+                m = moldes.criar(moldes.mesclar_campos(moldes.padrao(nome_canal[:80]), limpo), "criado pelo Hermes")
+            else:
+                if moldes.obter(molde_id) is None:
+                    return {"erro": "Molde não encontrado."}
+                m = moldes.atualizar_campos(molde_id, limpo)
+        except ValidationError as e:
+            return {"erro": "; ".join(moldes.erros_legiveis(e))}
+        vendas.religar()
+        return {"molde_id": m.id, "campos_ignorados": sorted(set(campos or {}) - permitidos - {"anuncio_produto"})}
+
+    @srv.tool(description="Captura a página de vendas do produto do molde (link_afiliado) no navegador embutido e "
+                          "guarda como imagem para as cenas do anúncio (cenas[].imagem). É a página da própria pessoa.",
+              annotations=LEITURA_WEB)
+    async def capturar_pagina_produto(molde_id: int) -> dict:
+        import shutil
+
+        from lampworks import moldes, navegador
+        from lampworks.config import pasta_dados
+
+        m = moldes.obter(molde_id)
+        if m is None:
+            return {"erro": "Molde não encontrado."}
+        d = moldes.dados_de(m)
+        if not d.link_afiliado:
+            return {"erro": "O molde não tem link da página de vendas."}
+        try:
+            r = await anyio.to_thread.run_sync(lambda: navegador.ver(d.link_afiliado, 1080, 1920))
+        except navegador.ErroNavegador as e:
+            return {"erro": str(e)}
+        origem = r.get("captura") or r.get("png") or r.get("arquivo")
+        if not origem:
+            return {"erro": "A página não gerou captura."}
+        destino = pasta_dados() / "midia" / "produto" / f"molde-{molde_id}.png"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(origem, destino)
+        destino.with_suffix(".json").write_text(json.dumps({
+            "fonte": "página do próprio produto", "url": d.link_afiliado, "licenca": "proprio",
+            "credito": ""}, ensure_ascii=False), encoding="utf-8")
+        return {"imagem": str(destino), "titulo": r.get("titulo", ""), "texto": (r.get("texto") or "")[:3000]}
+
+    @srv.tool(description="Anotações da aba Ideias: lista as divisões e ideias, ou adiciona uma ideia (texto) e/ou uma "
+                          "divisão nova (nome e cor).", annotations=ESCRITA)
+    def anotacoes_ideias(texto: str = "", divisao: str = "", cor: str = "") -> dict:
+        from lampworks import anotacoes
+
+        did = None
+        if divisao:
+            existente = next((g for g in anotacoes.tudo() if g["id"] and g["nome"].lower() == divisao.lower()), None)
+            did = existente["id"] if existente else anotacoes.nova_divisao(divisao, cor).id
+        if texto:
+            anotacoes.adicionar(texto, did)
+        return {"divisoes": [{"id": g["id"], "nome": g["nome"] or "(sem divisão)", "cor": g["cor"],
+                              "ideias": [n["texto"] for n in g["notas"]]} for g in anotacoes.tudo()]}
+
+    @srv.tool(description="Importa as vendas da Kiwify (chaves no .env) para o Painel; cada venda vai para o canal "
+                          "cujo molde vende aquele produto.", annotations=LEITURA_WEB)
+    def importar_vendas(dias: int = 90) -> dict:
+        from lampworks import vendas
+
+        try:
+            return vendas.importar_kiwify(max(1, min(dias, 365)))
+        except vendas.ErroVendas as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="O Painel: totais de 28 e 7 dias (AdSense + vendas) e um cartão por canal no período "
+                          "(7, 28, 30, 90 ou 365 dias, ou mes=AAAA-MM).", annotations=LEITURA)
+    def painel_canais(periodo: str = "28", mes: str = "") -> dict:
+        from lampworks import painel
+
+        r = painel.periodo(periodo, mes or None)
+        for c in r["cartoes"]:
+            c.pop("serie", None)
+        return r
+
     return srv
 
 

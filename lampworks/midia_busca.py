@@ -25,7 +25,7 @@ from lampworks.config import ler_chave, pasta_dados
 def _ua() -> dict:
     """Identificação genérica; o contato (se a pessoa quiser pôr) vem do .env, nunca de dados do projeto."""
     contato = (ler_chave("LAMPWORKS_CONTATO") or "").strip()
-    return {"User-Agent": "LampWorks/5.1 (open-source video tool)" + (f" contato: {contato}" if contato else "")}
+    return {"User-Agent": "LampWorks/5.2 (open-source video tool)" + (f" contato: {contato}" if contato else "")}
 TIPOS = ("imagem", "video", "audio")
 OK_LICENCAS = ("cc0", "pdm", "pd", "by", "by-sa", "pexels", "pixabay", "nasa", "met-cc0")
 PRECISA_CREDITO = ("by", "by-sa")

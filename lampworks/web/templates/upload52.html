@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Upload{% endblock %}
+{% block conteudo %}
+<div class="upload52">
+  {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+  {% if ok %}<div class="aviso ok" role="status">{{ ok }}</div>{% endif %}
+  {% if not canais %}<div class="aviso alerta">Para publicar, vincule primeiro um canal do YouTube. <a href="/canais/vincular">Vincular canal</a></div>{% endif %}
+  {% include "_upload_abas.html" %}
+  <details class="cartao info-dobra"><summary><strong>Por que o vídeo ficou privado?</strong></summary>
+  <p class="sub">Regra do Google: projetos do Google Cloud que ainda não passaram pela auditoria do YouTube só enviam vídeos privados. O agendamento funciona, mas o vídeo só fica público depois da auditoria (grátis) ou se você mudar no YouTube Studio.</p></details>
+  <p class="meta rodape-upload"><a href="/upload/publicacoes">Lista antiga de publicações</a> · <a href="/producao">Todos os vídeos</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% from "_icones.html" import icone %}
+<aside class="anotacoes" id="anotacoes" aria-label="Anotações">
+  <div class="cab-notas">
+    <h3>Anotações</h3>
+    <details class="nova-divisao">
+      <summary class="pilula-escura">{{ icone('mais') }} Divisão</summary>
+      <form hx-post="/anotacoes/divisao" hx-target="#anotacoes" hx-swap="outerHTML" class="form-divisao">
+        <input name="nome" required maxlength="40" placeholder="Ex.: Gamedev" aria-label="Nome da divisão">
+        <input type="color" name="cor" value="#B062FF" aria-label="Cor">
+        <button class="botao pequeno vermelho" type="submit">Criar</button>
+      </form>
+    </details>
+  </div>
+  <form hx-post="/anotacoes" hx-target="#anotacoes" hx-swap="outerHTML" class="nova-nota">
+    <input name="texto" maxlength="300" autocomplete="off" placeholder="✎ Escreva uma ideia e aperte Enter" aria-label="Nova ideia">
+  </form>
+  {% for g in notas %}
+  {% if g.id or g.notas %}
+  <section class="divisao" data-divisao="{{ g.id or '' }}" style="--cor: {{ g.cor or 'var(--texto-3)' }}"
+           ondragover="event.preventDefault(); this.classList.add('soltar')" ondragleave="this.classList.remove('soltar')"
+           ondrop="lwSoltar(event, this)">
+    {% if g.id %}
+    <div class="titulo-divisao">
+      <span>{{ g.nome }}</span>
+      <form hx-post="/anotacoes/divisao/{{ g.id }}/apagar" hx-target="#anotacoes" hx-swap="outerHTML"
+            hx-confirm="Apagar a divisão? As ideias dela voltam para o topo.">
+        <button class="mini" type="submit" aria-label="Apagar divisão">{{ icone('x') }}</button></form>
+    </div>
+    {% endif %}
+    {% for n in g.notas %}
+    <div class="nota" draggable="true" data-id="{{ n.id }}" ondragstart="event.dataTransfer.setData('text/plain', '{{ n.id }}')">
+      <span class="num">{{ n.numero }}</span><p>{{ n.texto }}</p>
+      <form hx-post="/anotacoes/{{ n.id }}/apagar" hx-target="#anotacoes" hx-swap="outerHTML">
+        <button class="mini" type="submit" aria-label="Apagar">{{ icone('x') }}</button></form>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% endfor %}
+  <script>
+    function lwSoltar(ev, alvo) {
+      ev.preventDefault(); alvo.classList.remove("soltar");
+      var id = ev.dataTransfer.getData("text/plain"); if (!id) return;
+      var notas = Array.from(alvo.querySelectorAll(".nota")).filter(function (n) { return n.dataset.id !== id; });
+      var pos = notas.findIndex(function (n) { var r = n.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+      htmx.ajax("POST", "/anotacoes/" + id + "/mover", {target: "#anotacoes", swap: "outerHTML",
+        values: {divisao_id: alvo.dataset.divisao, posicao: pos < 0 ? notas.length : pos}});
+    }
+  </script>
+</aside>

@@ -13,7 +13,8 @@ def cliente():
     return TestClient(create_app())
 
 
-def test_dashboard_vazio_sem_dados_falsos(cliente):
+def test_dashboard_vazio_sem_dados_falsos(cliente, tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "sem-hermes"))  # começa do zero, sem o Hermes do sistema
     r = cliente.get("/")
     assert r.status_code == 200
     assert "Início" in r.text
@@ -270,14 +271,14 @@ from lampworks.producao import fila as mod_fila  # noqa: E402
 
 
 def test_producao_sem_molde(cliente):
-    assert "crie primeiro um Molde" in cliente.get("/producao").text
+    assert "crie primeiro um Molde" in cliente.get("/producao/classico").text
 
 
 def test_producao_demo_pela_tela(cliente, monkeypatch):
     monkeypatch.setenv("LAMPWORKS_VOZ_FORCADA", "teste")
     monkeypatch.setenv("LAMPWORKS_QUALIDADE", "teste")
     m = mod_moldes.criar(mod_moldes.padrao("Canal Demo", duracao_alvo_s=25))
-    r = cliente.get("/producao")
+    r = cliente.get("/producao/classico")
     assert "Fazer vídeo de demonstração" in r.text and "Copiar" in r.text and "Canal Demo" in r.text
     r = cliente.post("/producao/criar", data={"molde_id": str(m.id)}, follow_redirects=True)
     assert "Vídeo na fila" in r.text and "A produção está parada" in r.text
@@ -459,7 +460,7 @@ def test_ffmpeg_embutido(tmp_path, monkeypatch):
 
 def test_roteiro_colado(cliente):
     m = mod_moldes.criar(mod_moldes.padrao("Canal X"))
-    p = cliente.get("/producao").text
+    p = cliente.get("/producao/classico").text
     assert "Avançado: colar um roteiro pronto" in p
     roteiro = json.dumps({"titulo": "Colado", "texto_thumb": "UAU", "cenas": [
         {"narracao": "Frase colada.", "visual": "v", "busca_banco": "sea", "texto_tela": "", "duracao_s": 3}]})

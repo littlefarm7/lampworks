@@ -25,7 +25,6 @@
           {% for i in guardadas %}
           <div class="menu-linha"><span>{{ i.titulo }}</span><small>{{ {"pronta": "pronta", "em_producao": "em produção", "produzida": "gravada"}.get(i.status, "sem molde") }}</small></div>
           {% else %}<p class="meta">Nenhuma ainda.</p>{% endfor %}
-          <a class="meta" href="/ideias/simples">Busca simples e ângulos antigos</a>
         </div>
       </details>
 
@@ -109,7 +108,7 @@
 
     {% if recentes %}
     <div class="recentes meta">Buscas recentes:
-      {% for b in recentes %}<a class="pilula" href="/ideias/simples?nicho={{ b.nicho | urlencode }}">{{ b.nicho }}</a>{% endfor %}
+      {% for b in recentes %}<span class="pilula">{{ b.nicho }}</span>{% endfor %}
     </div>
     {% endif %}
     {% include "_guardadas.html" %}

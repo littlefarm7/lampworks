@@ -5,6 +5,7 @@
       <a role="tab" href="/upload?aba=producao" class="{{ 'ativo' if aba == 'producao' }}" aria-selected="{{ 'true' if aba == 'producao' else 'false' }}">Produção <small>{{ itens|length }}</small></a>
       <a role="tab" href="/upload?aba=fila" class="{{ 'ativo' if aba == 'fila' }}" aria-selected="{{ 'true' if aba == 'fila' else 'false' }}">Fila de Upload <small>{{ fila|length }}</small></a>
       <a role="tab" href="/upload?aba=agendados" class="{{ 'ativo' if aba == 'agendados' }}" aria-selected="{{ 'true' if aba == 'agendados' else 'false' }}">Agendados <small>{{ agendados|length }}</small></a>
+      <a role="tab" href="/upload?aba=videos" class="{{ 'ativo' if aba == 'videos' }}" aria-selected="{{ 'true' if aba == 'videos' else 'false' }}">Vídeos <small>{{ videos|length }}</small></a>
     </nav>
     {% if aba == "producao" and itens %}
     <form method="post" action="/upload/produzir-tudo"><button class="botao vermelho" type="submit">▶ Produzir tudo</button></form>
@@ -95,7 +96,7 @@
   <div class="cartao vazio grande"><p>Nenhum vídeo pronto esperando. Quando a produção termina, ele aparece aqui com thumb, título, descrição e tags.</p></div>
   {% endif %}
 
-  {% else %}
+  {% elif aba == "agendados" %}
   {% if agendados %}
   <div class="grade-agendados">
     {% for a in agendados %}
@@ -117,6 +118,24 @@
   </div>
   {% else %}
   <div class="cartao vazio grande"><p>Nada agendado ainda.</p></div>
+  {% endif %}
+
+  {% elif aba == "videos" %}
+  {% if videos %}
+  <ul class="linhas-producao videos-legado">
+    {% for v in videos %}
+    <li>
+      <span class="meta">#{{ v.id }}</span>
+      <div class="info"><strong><a href="/producao/{{ v.id }}">{{ v.titulo }}</a></strong><small>{{ v.etapa or '—' }}{% if v.erro %} · {{ v.erro[:80] }}{% endif %}</small></div>
+      <span class="estado {{ v.status }}">{{ v.status }}</span>
+      <a class="botao pequeno" href="/producao/{{ v.id }}/estudio">Abrir no Estúdio</a>
+      <span></span><span></span>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="meta rodape-upload">A produção nova (6.0), por cena e por motor, fica na aba <a href="/producao">Produção</a> · <a href="/producao/classico">fila de vídeos do fluxo 5.x</a></p>
+  {% else %}
+  <div class="cartao vazio grande"><p>Nenhum vídeo do fluxo 5.x ainda.</p></div>
   {% endif %}
   {% endif %}
 </div>

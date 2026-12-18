@@ -199,16 +199,17 @@ def registrar(app: FastAPI, templates, pagina, volta, quando_de) -> None:
                 "moldes_por_id": {x.id: d for x, d in lista_moldes}, "estados": central.ESTADOS,
                 "contador": central.contador(), "canais": [c for c in google_oauth.canais() if c.ativo],
                 "pendentes_hermes": sum(1 for i in itens if i.estado == "aguardando_hermes"),
-                "pedido_produzir": pedidos.produzir_fila()}
+                "pedido_produzir": pedidos.produzir_fila(),
+                "videos": __import__("lampworks.producao", fromlist=["listar"]).listar(60)}
 
     @app.get("/upload", response_class=HTMLResponse)
     def upload_pagina(request: Request, aba: str = "producao", erro: str = "", ok: str = ""):
-        aba = aba if aba in ("producao", "fila", "agendados") else "producao"
+        aba = aba if aba in ("producao", "fila", "agendados", "videos") else "producao"
         return pagina(request, "upload52.html", "upload", erro=erro, ok=ok, **_ctx_upload(aba))
 
     @app.get("/upload/aba/{aba}", response_class=HTMLResponse)
     def upload_aba(request: Request, aba: str):
-        aba = aba if aba in ("producao", "fila", "agendados") else "producao"
+        aba = aba if aba in ("producao", "fila", "agendados", "videos") else "producao"
         return templates.TemplateResponse(request, "_upload_abas.html", _ctx_upload(aba))
 
     @app.post("/upload/item/{iid}/molde")
@@ -294,23 +295,16 @@ def registrar(app: FastAPI, templates, pagina, volta, quando_de) -> None:
 
     @app.get("/painel", response_class=HTMLResponse)
     def painel_pagina(request: Request, periodo: str = "28", mes: str = "", de: str = "", ate: str = "",
-                      erro: str = "", ok: str = ""):
-        if mes and not re.fullmatch(r"\d{4}-\d{2}", mes):
-            mes = ""
+                      erro: str = "", ok: str = "", atualizado: int = 0):
+        from lampworks.web import numeros
+
         por_canal = {}
         for k, v in request.query_params.items():
             if k.startswith("c") and k[1:].isdigit() and v in painel.PERIODOS:
                 por_canal[int(k[1:])] = v
-        res = painel.periodo(periodo, mes or None, de or None, ate or None, por_canal)
-        for c in res["cartoes"]:
-            c["grafico"] = graficos.linha(c["serie"], largura=420, altura=150) if any(v for _, v in c["serie"]) else None
-        from datetime import date
-
-        hoje = date.today()
-        meses = [(f"{(hoje.year * 12 + hoje.month - 1 - i) // 12}-{(hoje.month - 1 - i) % 12 + 1:02d}") for i in range(12)]
-        return pagina(request, "painel52.html", "painel", r=res, erro=erro, ok=ok, meses=meses,
-                      periodos=list(painel.PERIODOS), kiwify=vendas.configurado(),
-                      canais_total=len(google_oauth.canais()), por_canal=por_canal)
+        return pagina(request, "numeros.html", "numeros",
+                      **numeros.contexto(mes=mes, periodo=periodo, de=de, ate=ate, por_canal=por_canal,
+                                         erro=erro, ok=ok, atualizado=atualizado))
 
     @app.post("/painel/vendas/kiwify")
     def painel_kiwify():

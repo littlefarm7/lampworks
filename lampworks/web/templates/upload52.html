@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}Upload{% endblock %}
 {% block conteudo %}
+<header class="topo">
+  <div><h1>Publicação</h1><p class="sub">Produção, fila de upload, agendados e os vídeos do fluxo 5.x (com o Estúdio) num só lugar.</p></div>
+  <div class="linha-botoes"><a class="botao" href="/producao">Produção 6.0</a></div>
+</header>
 <div class="upload52">
   {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
   {% if ok %}<div class="aviso ok" role="status">{{ ok }}</div>{% endif %}
@@ -8,6 +12,6 @@
   {% include "_upload_abas.html" %}
   <details class="cartao info-dobra"><summary><strong>Por que o vídeo ficou privado?</strong></summary>
   <p class="sub">Regra do Google: projetos do Google Cloud que ainda não passaram pela auditoria do YouTube só enviam vídeos privados. O agendamento funciona, mas o vídeo só fica público depois da auditoria (grátis) ou se você mudar no YouTube Studio.</p></details>
-  <p class="meta rodape-upload"><a href="/upload/publicacoes">Lista antiga de publicações</a> · <a href="/producao">Todos os vídeos</a></p>
+  <p class="meta rodape-upload"><a href="/upload?aba=videos">Vídeos do fluxo 5.x e Estúdio</a> · <a href="/producao">Produção 6.0 (por projeto)</a></p>
 </div>
 {% endblock %}

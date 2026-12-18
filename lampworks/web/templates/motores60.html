@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titulo %}Motores{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Motores</h1>
+    <p class="sub">O LampWorks coordena motores reais: o que está instalado neste computador, a versão, o CLI/MCP e o que falta. Sem o motor principal, o plano B (FFmpeg/HyperFrames) entra sozinho.</p>
+  </div>
+  <div class="linha-botoes"><a class="botao" href="/producao">Ir para Produção</a></div>
+</header>
+
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<div class="grade-motores">
+  {% for m in motores %}
+  <article class="cartao motor-card" id="motor-{{ m.motor }}">
+    <header class="cab-motor">
+      <div>
+        <h2>{{ m.titulo or m.motor }}</h2>
+        <p class="meta">{{ m.motor }}{% if m.versao %} · {{ m.versao }}{% endif %}</p>
+      </div>
+      {% if m.instalado %}<span class="estado pronto">instalado</span>{% else %}<span class="estado erro">não instalado</span>{% endif %}
+    </header>
+    <p>{{ m.descricao }}</p>
+    <dl class="dl-simples">
+      <div><dt>CLI</dt><dd>{{ m.cli or '—' }}</dd></div>
+      <div><dt>MCP</dt><dd>{{ 'sim' if m.mcp else 'não' }}{% if m.mcp_comando %} ({{ m.mcp_comando | join(' ') }}){% endif %}</dd></div>
+      {% if m.licenca %}<div><dt>Licença</dt><dd>{{ m.licenca }}</dd></div>{% endif %}
+      {% if m.versao_fixa %}<div><dt>Versão fixa</dt><dd>{{ m.versao_fixa }}</dd></div>{% endif %}
+    </dl>
+    {% if m.capacidades %}
+    <p class="meta">Capacidades: {{ m.capacidades.capacidades | join(', ') }}</p>
+    <p class="meta">Operações: {{ m.capacidades.operacoes | join(', ') }}</p>
+    {% endif %}
+    {% if m.aviso %}<p class="meta">{{ m.aviso }}</p>{% endif %}
+    {% if m.faltando %}
+    <div class="aviso alerta"><strong>Falta:</strong> {{ m.faltando | join('; ') }}</div>
+    {% endif %}
+    <div class="linha-botoes">
+      {% if m.site %}<a class="botao pequeno" href="{{ m.site }}" target="_blank" rel="noopener">Site oficial {{ icone('externo') }}</a>{% endif %}
+      {% if not m.instalado and externos.get(m.motor) %}
+      <form method="post" action="/motores/instalar/{{ m.motor }}"
+            onsubmit="return confirm('Instalar {{ externos[m.motor].titulo }} {{ externos[m.motor].versao }}? Baixa cerca de {{ externos[m.motor].tamanho_mb }} MB da release oficial (versão fixa, conferida por SHA-256) para a pasta do LampWorks.')">
+        <button class="botao primario pequeno" type="submit">Instalar {{ externos[m.motor].titulo }} ({{ externos[m.motor].tamanho_mb }} MB)</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<section class="cartao">
+  <h3>Como a instalação funciona</h3>
+  <p class="sub">FilmCraft, EffectCraft e AniCraft são projetos em alfa: o LampWorks baixa o pacote oficial da versão fixa ({{ 'FilmCraft 0.21.1, EffectCraft 0.26.0, AniCraft 0.3.0' }}), confere o SHA-256 e guarda em <code>ferramentas/</code> na pasta de dados. Nada é instalado sem a sua confirmação. O Blender vem do site oficial (4.2 LTS recomendado; o do sistema serve). O FFmpeg já vem com o LampWorks e é a reserva de todos os motores.</p>
+</section>
+{% endblock %}

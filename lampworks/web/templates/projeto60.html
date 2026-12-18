@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block titulo %}{{ projeto.titulo }} · Produção{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <p class="meta"><a href="/producao">← Produção</a> · {{ projeto.id }}</p>
+    <h1>{{ projeto.titulo }}</h1>
+    <p class="sub">{{ 'Short vertical' if projeto.formato == 'short' else 'Vídeo longo horizontal' }} · {{ projeto.resolucao[0] }}×{{ projeto.resolucao[1] }} · {{ projeto.fps }} fps · Motores instalados: {{ motores_instalados | join(', ') }}</p>
+  </div>
+  <div class="linha-botoes">
+    {% if projeto.cenas %}<form method="post" action="/producao/p/{{ projeto.id }}/produzir-tudo"><button class="botao primario" type="submit">Produzir tudo</button></form>{% endif %}
+    {% if projeto.cenas %}<form method="post" action="/producao/p/{{ projeto.id }}/montar"><button class="botao" type="submit">Montar vídeo final</button></form>{% endif %}
+  </div>
+</header>
+
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<div class="lista-cenas60">
+  {% for c in projeto.cenas %}
+  <article class="cartao cena60" id="cena-{{ c.n }}">
+    <header class="cab-cena">
+      <div>
+        <h2>Cena {{ '%02d' % c.n }} — {{ c.motor_usado or c.motor or 'sem motor' }}</h2>
+        <p class="meta">
+          <span class="estado {{ c.status }}">{{ c.status }}</span>
+          {% if c.linguagem %} · linguagem {{ c.linguagem }}{% endif %}
+          {% if c.versoes %} · versão atual v{{ c.versao_atual }} de {{ c.versoes }}{% endif %}
+          {% if c.motor_usado and c.motor and c.motor_usado != c.motor %} · plano B (pedido: {{ c.motor }}){% endif %}
+          {% if c.nota is not none %} · nota {{ c.nota }}{% if c.aprovada is not none %} · {{ 'aprovada' if c.aprovada else 'reprovada' }}{% endif %}{% endif %}
+        </p>
+      </div>
+      <form method="post" action="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/produzir">
+        <button class="botao primario" type="submit">{% if c.versoes %}Produzir de novo{% else %}Produzir cena{% endif %}</button>
+      </form>
+    </header>
+    {% if c.erro %}<div class="aviso erro" role="alert">Último erro: {{ c.erro }}</div>{% endif %}
+
+    <div class="cena60-corpo">
+      <div class="cena60-previa">
+        {% if c.tem_folha %}
+        <a href="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/folha" target="_blank" rel="noopener" title="Abrir a folha de quadros em tamanho real">
+          <img src="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/folha" alt="Folha de quadros da cena {{ c.n }}" loading="lazy">
+        </a>
+        <p class="meta">Folha de quadros (6 quadros) · abra antes de dar a nota do QA visual.</p>
+        {% else %}
+        <div class="sem-previa">Sem prévia ainda. Produza a cena para gerar a folha de quadros.</div>
+        {% endif %}
+      </div>
+
+      <div class="cena60-info">
+        {% if c.ficha %}
+        <p><strong>O que ver:</strong> {{ c.ficha.o_que_ver or c.ficha.objetivo }}</p>
+        <p class="meta">Motor: {{ c.ficha.motor }} · Plano B: {{ c.ficha.plano_b }} · Busca: {{ c.ficha.busca or '—' }} · {{ c.ficha.duracao_s }} s</p>
+        {% if c.ficha.camera or c.ficha.movimento %}<p class="meta">Câmera: {{ c.ficha.camera }}{% if c.ficha.movimento %} · Movimento: {{ c.ficha.movimento }}{% endif %}</p>{% endif %}
+        {% if c.ficha.paleta %}<p class="paleta">{% for cor in c.ficha.paleta %}<span style="background: {{ cor }}"></span>{% endfor %}</p>{% endif %}
+        {% else %}
+        <p class="meta">Esta cena ainda não tem ficha de direção visual.</p>
+        {% endif %}
+
+        <details class="cartao info-dobra">
+          <summary><strong>Editar ficha de direção visual</strong></summary>
+          <form method="post" action="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/dirigir" class="pilha">
+            <label>O que o espectador precisa ver<input name="o_que_ver" value="{{ c.ficha.o_que_ver if c.ficha else '' }}" maxlength="600"></label>
+            <label>Objetivo<input name="objetivo" value="{{ c.ficha.objetivo if c.ficha else '' }}" maxlength="400"></label>
+            <div class="linha-campos">
+              <label>Linguagem
+                <select name="linguagem">
+                  {% for l in linguagens %}<option value="{{ l }}" {{ 'selected' if c.ficha and c.ficha.linguagem == l }}>{{ l }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Motor
+                <select name="motor">
+                  {% for m in motores_cena %}<option value="{{ m }}" {{ 'selected' if c.ficha and c.ficha.motor == m }}>{{ m }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Plano B
+                <select name="plano_b">
+                  {% for m in motores_cena %}<option value="{{ m }}" {{ 'selected' if c.ficha and c.ficha.plano_b == m }}>{{ m }}</option>{% endfor %}
+                </select>
+              </label>
+            </div>
+            <div class="linha-campos">
+              <label>Busca (inglês)<input name="busca" value="{{ c.ficha.busca if c.ficha else '' }}" maxlength="200"></label>
+              <label>Duração (s)<input name="duracao_s" value="{{ c.ficha.duracao_s if c.ficha else 4 }}" inputmode="decimal" class="campo-curto"></label>
+              <label>Texto na tela<input name="texto" value="{{ c.ficha.texto if c.ficha else '' }}" maxlength="200"></label>
+            </div>
+            <div class="linha-campos">
+              <label>Câmera<input name="camera" value="{{ c.ficha.camera if c.ficha else '' }}" maxlength="120"></label>
+              <label>Movimento<input name="movimento" value="{{ c.ficha.movimento if c.ficha else '' }}" maxlength="200"></label>
+              <label>Luz<input name="luz" value="{{ c.ficha.luz if c.ficha else '' }}" maxlength="120"></label>
+            </div>
+            <div class="linha-campos">
+              <label>Som<input name="som" value="{{ c.ficha.som if c.ficha else '' }}" maxlength="200"></label>
+              <label>Paleta (hex, vírgula)<input name="paleta" value="{{ c.ficha.paleta | join(', ') if c.ficha and c.ficha.paleta else '' }}"></label>
+            </div>
+            <label>Dados do motor (JSON: cena_3d, operacoes, midia…)<textarea name="dados" rows="3">{{ c.ficha.dados | tojson if c.ficha else '{}' }}</textarea></label>
+            <button class="botao" type="submit">Salvar ficha</button>
+          </form>
+        </details>
+
+        {% if c.versoes %}
+        <details class="cartao info-dobra" open>
+          <summary><strong>QA visual e reconstrução</strong></summary>
+          <form method="post" action="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/avaliar" class="linha-campos">
+            <label>Nota (0–10)<input name="nota" type="number" min="0" max="10" value="{{ c.nota if c.nota is not none else 5 }}" class="campo-curto"></label>
+            <label>Aprovada?
+              <select name="aprovado">
+                <option value="nao" {{ 'selected' if not c.aprovada }}>Reprovada</option>
+                <option value="sim" {{ 'selected' if c.aprovada }}>Aprovada</option>
+              </select>
+            </label>
+            <label class="largo">Problemas (separe por ;)<input name="problemas" maxlength="400" placeholder="ex.: parece slide; sem movimento real"></label>
+            <button class="botao" type="submit">Registrar QA</button>
+          </form>
+          <p class="meta">Critérios: {% for cr in criterios %}{{ cr }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+          <form method="post" action="/producao/p/{{ projeto.id }}/cena/{{ c.n }}/reconstruir" class="linha-campos">
+            <label>Motivo<input name="motivo" maxlength="300" placeholder="ex.: assunto não aparece; trocar técnica"></label>
+            <label>Nova linguagem
+              <select name="linguagem"><option value="">(automática)</option>{% for l in linguagens %}<option value="{{ l }}">{{ l }}</option>{% endfor %}</select>
+            </label>
+            <label>Novo motor
+              <select name="motor"><option value="">(próximo disponível)</option>{% for m in motores_cena %}<option value="{{ m }}">{{ m }}</option>{% endfor %}</select>
+            </label>
+            <button class="botao" type="submit">Reconstruir (nova versão)</button>
+          </form>
+        </details>
+
+        <details class="cartao info-dobra">
+          <summary><strong>Versões ({{ c.historico | length }})</strong></summary>
+          <table class="tabela">
+            <thead><tr><th>Versão</th><th>Motor</th><th>Status</th><th>Nota</th><th>Motivo</th></tr></thead>
+            <tbody>
+              {% for v in c.historico %}
+              <tr>
+                <td>v{{ v.numero }}{% if v.numero == c.versao_atual %} <small class="meta">atual</small>{% endif %}</td>
+                <td>{{ v.motor or '—' }}</td>
+                <td><span class="estado {{ v.status }}">{{ v.status }}</span></td>
+                <td>{{ v.nota if v.nota is not none else '—' }}</td>
+                <td class="meta">{{ v.motivo or '' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<details class="cartao info-dobra">
+  <summary><strong>Adicionar cena com ficha de direção visual</strong></summary>
+  <form method="post" action="/producao/p/{{ projeto.id }}/cena/{{ projeto.cenas | length + 1 }}/dirigir" class="pilha">
+    <label>O que o espectador precisa ver<input name="o_que_ver" required maxlength="600" placeholder="ex.: baleia-azul de verdade ao lado de um mergulhador"></label>
+    <label>Objetivo<input name="objetivo" maxlength="400"></label>
+    <div class="linha-campos">
+      <label>Linguagem
+        <select name="linguagem">{% for l in linguagens %}<option value="{{ l }}" {{ 'selected' if l == 'arquivo' }}>{{ l }}</option>{% endfor %}</select>
+      </label>
+      <label>Motor
+        <select name="motor">{% for m in motores_cena %}<option value="{{ m }}" {{ 'selected' if m == 'arquivo' }}>{{ m }}</option>{% endfor %}</select>
+      </label>
+      <label>Plano B
+        <select name="plano_b">{% for m in motores_cena %}<option value="{{ m }}" {{ 'selected' if m == 'ffmpeg' }}>{{ m }}</option>{% endfor %}</select>
+      </label>
+    </div>
+    <div class="linha-campos">
+      <label>Busca (inglês)<input name="busca" maxlength="200" placeholder="ex.: blue whale diver underwater"></label>
+      <label>Duração (s)<input name="duracao_s" value="4" inputmode="decimal" class="campo-curto"></label>
+      <label>Texto na tela<input name="texto" maxlength="200"></label>
+    </div>
+    <label>Câmera<input name="camera" value="aproximar devagar" maxlength="120"></label>
+    <label>Movimento<input name="movimento" maxlength="200" placeholder="o que se mexe dentro do plano (movimento real)"></label>
+    <div class="linha-campos">
+      <label>Luz<input name="luz" maxlength="120"></label>
+      <label>Som<input name="som" maxlength="200"></label>
+      <label>Paleta (hex, vírgula)<input name="paleta" placeholder="#0b3d5c, #9fd3e8"></label>
+    </div>
+    <label>Dados do motor (JSON, opcional)<textarea name="dados" rows="2">{}</textarea></label>
+    <button class="botao primario" type="submit">Salvar cena</button>
+  </form>
+</details>
+
+{% if projeto.final %}
+<section class="cartao">
+  <div class="cab"><h3>Vídeo final</h3><span class="meta">montado com {{ projeto.final.motor }} · {{ projeto.final.arquivo }}</span></div>
+  <video controls preload="metadata" src="/producao/p/{{ projeto.id }}/final" style="width: 100%; max-width: 720px; border-radius: 8px; background: #000;"></video>
+  {% if projeto.montagem and projeto.montagem.erro_filmcraft %}<p class="meta">FilmCraft não concluiu: {{ projeto.montagem.erro_filmcraft }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

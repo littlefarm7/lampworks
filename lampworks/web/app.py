@@ -31,22 +31,21 @@ from lampworks.provedores.chaves import POR_NOME, estado_chaves, testar_chave
 
 AQUI = Path(__file__).parent
 
-# 5.2: as 4 abas do dia a dia ficam no topo, grandes; o resto fica em "Mais".
+# 6.0: 6 abas principais (Produção, Ideias, Moldes, Publicação, Números e Motores); o resto fica em "Mais".
+# Início, Resultados e Painel viraram uma tela só (Números); Vídeos e Estúdio vivem dentro de Publicação.
 PRINCIPAL = [
+    ("producao", "Produção", "/producao", "play"),
     ("ideias", "Ideias", "/ideias", "lampada"),
     ("moldes", "Moldes", "/moldes", "peca"),
-    ("upload", "Upload", "/upload", "caixa"),
-    ("painel", "Painel", "/painel", "barras"),
+    ("upload", "Publicação", "/upload", "caixa"),
+    ("numeros", "Números", "/painel", "barras"),
+    ("motores", "Motores", "/motores", "camadas"),
 ]
 MENU = [
     ("comecar", "Começar", "/comecar", "bandeira"),
-    ("dashboard", "Início", "/", "casa"),
     ("hermes", "Hermes", "/hermes", "agente"),
     ("canais", "Canais", "/canais", "tv"),
-    ("producao", "Vídeos", "/producao", "play"),
-    ("estudio", "Estúdio", "/estudio", "camadas"),
     ("lab", "Lab", "/lab", "frasco"),
-    ("analytics", "Resultados", "/analytics", "tendencia"),
     ("configuracoes", "Ajustes", "/configuracoes", "engrenagem"),
 ]
 
@@ -103,31 +102,16 @@ def create_app() -> FastAPI:
         return templates.TemplateResponse(request, nome, {"ativo": ativo, **ctx})
 
     def _passos() -> list[dict]:
-        from lampworks import hermes
+        from lampworks.web import numeros
 
-        canais_ = [c for c in google_oauth.canais() if c.ativo]
-        lista = moldes.listar()
-        return [
-            {"titulo": "Ligar o Hermes", "feito": hermes.instalado(), "url": "/hermes",
-             "texto": "O Hermes (com o Claude) é quem pensa e escreve. Um clique liga ele ao LampWorks."},
-            {"titulo": "Vincular o canal do YouTube", "feito": bool(canais_), "url": "/canais/vincular",
-             "texto": "Um assistente guia você no Google. É grátis e leva uns 10 minutos, uma vez só."},
-            {"titulo": "Criar o Molde do canal", "feito": bool(lista), "url": "/moldes/novo",
-             "texto": "O Molde guarda o jeito do canal: nicho, voz, estilo, legendas e horários."},
-        ]
+        return numeros.passos()
 
     @app.get("/", response_class=HTMLResponse)
-    def dashboard(request: Request):
-        passos = _passos()
-        res = painel.resumo()
-        canais_top = sorted(res["canais"], key=lambda c: -c["inscritos"])[:4]
-        lista = moldes.listar()
-        d0 = moldes.dados_de(lista[0]) if lista else None
-        return pagina(request, "dashboard.html", "dashboard",
-                      resumo=resumo_painel(), passos=passos, painel=res, canais_top=canais_top,
-                      g_views=graficos.linha(res["serie_total"]),
-                      pedidos_hermes=pedidos.gerais(d0.nome_canal if d0 else "", d0.nicho if d0 else "")[:3],
-                      primeira_vez=not all(p["feito"] for p in passos))
+    def dashboard(request: Request, erro: str = "", ok: str = "", atualizado: int = 0):
+        from lampworks.web import numeros
+
+        return pagina(request, "numeros.html", "numeros",
+                      **numeros.contexto(erro=erro, ok=ok, atualizado=atualizado))
 
     @app.get("/comecar", response_class=HTMLResponse)
     def comecar(request: Request):
@@ -408,8 +392,9 @@ def create_app() -> FastAPI:
         with sessao_db() as s:
             return list(s.exec(select(IdeiaDB).where(IdeiaDB.status == "pronta")))
 
-    @app.get("/producao", response_class=HTMLResponse)
+    @app.get("/producao/classico", response_class=HTMLResponse)
     def pagina_producao(request: Request, criados: int = 0, erro: str = ""):
+        """Fluxo 5.x de vídeos (legado): a tela principal de Produção agora é por projeto (6.0)."""
         lista = moldes.listar()
         d0 = moldes.dados_de(lista[0]) if lista else None
         return pagina(request, "producao.html", "producao", lista_moldes=lista,
@@ -432,7 +417,7 @@ def create_app() -> FastAPI:
             raise HTTPException(400, str(e) or "Escolha o Molde.")
         criados = 1
         trabalhos.iniciar_tudo()
-        return RedirectResponse(f"/producao?criados={criados}", status_code=303)
+        return RedirectResponse(f"/producao/classico?criados={criados}", status_code=303)
 
     @app.post("/producao/roteiro")
     async def produzir_roteiro_colado(molde_id: int = Form(...), roteiro_json: str = Form(...),
@@ -447,16 +432,16 @@ def create_app() -> FastAPI:
             producao.criar(molde_id, roteiro_pronto=rot, metadados_prontos=meta)
         except ValidationError as e:
             erros = "; ".join(f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()[:4])
-            return _volta("/producao", f"Roteiro em formato inválido ({erros}).")
+            return _volta("/producao/classico", f"Roteiro em formato inválido ({erros}).")
         except ValueError as e:
-            return _volta("/producao", str(e))
+            return _volta("/producao/classico", str(e))
         trabalhos.iniciar_tudo()
-        return RedirectResponse("/producao?criados=1", status_code=303)
+        return RedirectResponse("/producao/classico?criados=1", status_code=303)
 
     @app.post("/producao/ligar")
     def ligar_fila():
         trabalhos.iniciar_tudo()
-        return RedirectResponse("/producao", status_code=303)
+        return RedirectResponse("/producao/classico", status_code=303)
 
     def _producao_ou_404(pid: int):
         p = producao.obter(pid)
@@ -726,7 +711,7 @@ def create_app() -> FastAPI:
     @app.post("/producao/{pid}/cancelar")
     def cancelar(pid: int):
         fila.cancelar(pid)
-        return RedirectResponse("/producao", status_code=303)
+        return RedirectResponse("/producao/classico", status_code=303)
 
     # ---------- Upload ----------
 
@@ -894,18 +879,11 @@ def create_app() -> FastAPI:
     # ---------- Painel (Analytics) e custos ----------
 
     @app.get("/analytics", response_class=HTMLResponse)
-    def pagina_analytics(request: Request, mes: str = "", erro: str = "", atualizado: int = 0):
-        from datetime import date
+    def pagina_analytics(request: Request, mes: str = "", erro: str = "", ok: str = "", atualizado: int = 0):
+        from lampworks.web import numeros
 
-        if mes and not re.fullmatch(r"\d{4}-\d{2}", mes):
-            mes = ""
-        res = painel.resumo(mes or None)
-        for c in res["canais"]:
-            c["grafico"] = graficos.linha(c["serie"], largura=480, altura=180)
-        canais_ = google_oauth.canais()
-        return pagina(request, "analytics.html", "analytics", r=res, erro=erro, atualizado=atualizado,
-                      canais=canais_, nomes={c.id: c.nome for c in canais_},
-                      manuais=painel.receitas_manuais(), hoje=date.today().isoformat())
+        return pagina(request, "numeros.html", "numeros",
+                      **numeros.contexto(mes=mes, erro=erro, ok=ok, atualizado=atualizado))
 
     @app.post("/analytics/atualizar")
     def atualizar_analytics():
@@ -1026,8 +1004,9 @@ def create_app() -> FastAPI:
             raise HTTPException(500, str(e))
         return FileResponse(caminho, media_type="video/mp4")
 
-    from lampworks.web import rotas52
+    from lampworks.web import rotas52, rotas60
 
     rotas52.registrar(app, templates, pagina, _volta, _quando)
+    rotas60.registrar(app, templates, pagina)
     return app
 

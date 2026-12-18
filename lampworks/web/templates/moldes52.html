@@ -6,7 +6,7 @@
     <header class="cab-moldes"><h1>Moldes</h1><span class="meta">{{ lista|length }} {{ 'canal' if lista|length == 1 else 'canais' }}</span>
       <div class="botoes"><a class="botao pequeno" href="/estilos">{{ icone('camadas') }} 14 estilos</a>
         <a class="botao pequeno" href="/aprender">{{ icone('play') }} Aprender com vídeo</a>
-        <a class="botao pequeno" href="/moldes/novo">Formulário completo</a></div></header>
+        <a class="botao pequeno" href="/moldes/novo">Campos avançados</a></div></header>
     {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
     {% if salvo and not aberto %}<div class="aviso ok" role="status">{{ icone('check') }} Molde salvo.</div>{% endif %}
     {% if not lista %}
@@ -30,7 +30,6 @@
           <input name="nome_canal" required maxlength="80" placeholder="Nome do canal" aria-label="Nome do canal">
           <input name="nicho" maxlength="120" placeholder="Nicho" aria-label="Nicho">
           <button class="botao pequeno vermelho" type="submit">Criar</button>
-          <a class="meta" href="/moldes/novo">Formulário completo</a>
         </form>
       </details>
     </div>
@@ -51,7 +50,7 @@
         <a class="mini" href="/moldes?m={{ proximo }}" aria-label="Próximo molde">{{ icone('dir') }}</a>
         <details class="menu-suspenso"><summary class="mini" aria-label="Mais">⋮</summary>
           <div class="menu-lista direita">
-            <a class="menu-linha" href="/moldes/{{ aberto.id }}">Editar tudo (voz, legenda, cores, horários)</a>
+            <a class="menu-linha" href="/moldes/{{ aberto.id }}">Campos avançados (voz, legenda, cores, horários)</a>
             <a class="menu-linha" href="/moldes/{{ aberto.id }}/versoes">Versões</a>
             <a class="menu-linha" href="/moldes/{{ aberto.id }}/exportar">Exportar</a>
           </div></details>

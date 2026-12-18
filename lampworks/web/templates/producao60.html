@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block titulo %}Produção{% endblock %}
+{% block conteudo %}
+<header class="topo">
+  <div>
+    <h1>Produção</h1>
+    <p class="sub">Projetos audiovisuais por cena: cada cena tem uma ficha de direção visual, um motor real, versões e nota do QA visual.</p>
+  </div>
+  <div class="linha-botoes">
+    <a class="botao" href="/motores">Motores</a>
+    <a class="botao" href="/producao/classico">Vídeos do fluxo 5.x</a>
+  </div>
+</header>
+
+{% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="aviso ok" role="status">{{ icone('check') }} {{ ok }}</div>{% endif %}
+
+<section class="cartao">
+  <div class="cab"><h3>Novo projeto</h3><span class="meta">Motores prontos: {{ motores_prontos | join(', ') }}</span></div>
+  <form method="post" action="/producao/novo" class="linha-botoes">
+    <label>Título<input name="titulo" required maxlength="160" placeholder="Ex.: A última foto da Voyager"></label>
+    <label>Formato
+      <select name="formato">
+        <option value="longo">Longo (horizontal 1920×1080)</option>
+        <option value="short">Short (vertical 1080×1920)</option>
+      </select>
+    </label>
+    <button class="botao primario" type="submit">Criar projeto</button>
+  </form>
+  <p class="meta">Depois de criar, adicione cenas com a ficha de direção visual (linguagem, o que ver, motor e plano B). Sem o motor principal, o plano B entra sozinho e fica registrado.</p>
+</section>
+
+{% if projetos %}
+<div class="grade-projetos">
+  {% for p in projetos %}
+  <article class="cartao-projeto">
+    <header>
+      <div>
+        <a href="/producao/p/{{ p.id }}"><strong>{{ p.titulo }}</strong></a>
+        <small class="meta">{{ p.id }} · {{ p.formato }} · {{ p.resolucao[0] }}×{{ p.resolucao[1] }} · {{ p.fps }} fps</small>
+      </div>
+      {% if p.final %}<span class="estado pronto">final: {{ p.final.motor }}</span>{% else %}<span class="estado">não montado</span>{% endif %}
+    </header>
+    {% if p.cenas %}
+    <ul class="cenas-resumo">
+      {% for c in p.cenas %}
+      <li>
+        <span class="cena-num">Cena {{ '%02d' % c.n }}</span>
+        <span class="estado {{ c.status }}">{{ c.status }}</span>
+        <span class="meta">{{ c.motor_usado or c.motor or 'sem motor' }}{% if c.versoes %} · v{{ c.versao_atual }} · {{ c.versoes }} versão(ões){% endif %}{% if c.nota is not none %} · nota {{ c.nota }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="meta">Nenhuma cena ainda.</p>
+    {% endif %}
+    <a class="botao pequeno" href="/producao/p/{{ p.id }}">Abrir projeto</a>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="cartao vazio grande">
+  <p>Nenhum projeto audiovisual ainda. Crie o primeiro acima: cada cena vira uma ficha de direção visual e é produzida por um motor real (arquivo, Blender, EffectCraft, AniCraft, HyperFrames ou FFmpeg).</p>
+</div>
+{% endif %}
+{% endblock %}

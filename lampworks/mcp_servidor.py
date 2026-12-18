@@ -453,9 +453,11 @@ def criar_servidor() -> MCPServer:
         trabalhos.iniciar_tudo()
         return {"video": _producao(p), "depois": "Acompanhe com relatorio_producao(video_id)."}
 
-    @srv.tool(description="Motores de produção disponíveis neste computador: SVG (2D), Blender (3D), voz, "
-                          "trilha sintetizada e efeitos sonoros.", annotations=LEITURA)
+    @srv.tool(description="Motores de produção disponíveis neste computador (6.0): arquivo, ativos3d, blender, "
+                          "effectcraft, anicraft, filmcraft, ffmpeg e hyperframes — instalado? versão? CLI? MCP? o que "
+                          "falta e capacidades. Traz também o motor 2D SVG, voz, trilha e efeitos sonoros.", annotations=LEITURA)
     def motores_disponiveis() -> dict:
+        from lampworks import motores
         from lampworks.producao import audio, motor3d
 
         try:
@@ -463,9 +465,11 @@ def criar_servidor() -> MCPServer:
             svg = True
         except ImportError:
             svg = False
+        r = motores.resumo()
         return {"motor_2d_svg": svg, "motor_3d_blender": motor3d.disponivel(),
                 "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS),
-                "vozes": ["edge", "piper"]}
+                "vozes": ["edge", "piper"], "motores": r["motores"], "prontos": r["prontos"],
+                "faltando": r["faltando"], "regra": r["regra"], "instalacao": r["instalacao"]}
 
     # ---------- Storyboard, revisão e avaliação ----------
 
@@ -1627,6 +1631,192 @@ def criar_servidor() -> MCPServer:
         for c in r["cartoes"]:
             c.pop("serie", None)
         return r
+
+    # ---------- 6.0: motores reais, direção visual, projeto audiovisual e QA visual ----------
+
+    @srv.tool(description="Instala um motor externo (filmcraft, effectcraft ou anicraft) na pasta do LampWorks: "
+                          "versão fixa, baixada da release oficial e conferida por SHA-256. AÇÃO NO COMPUTADOR: "
+                          "sem confirmado=true devolve o pedido (tamanho, versão, URL); mostre à pessoa e só chame "
+                          "de novo com confirmado=true depois do 'sim' dela.", annotations=PUBLICO)
+    async def instalar_motor(motor: str, confirmado: bool = False) -> dict:
+        from lampworks import motores
+
+        try:
+            pedido = motores.instalar_motor_externo(motor, confirmar=False)
+            if not confirmado:
+                return _confirmar("instalar_motor", **pedido)
+            return await anyio.to_thread.run_sync(lambda: motores.instalar_motor_externo(motor, confirmar=True))
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Cria um projeto audiovisual vazio (6.0). As cenas entram depois com dirigir_cena ou "
+                          "de uma vez com projeto_de_roteiro.", annotations=ESCRITA)
+    def criar_projeto_audiovisual(titulo: str, formato: str = "longo", fps: int = 30,
+                                  largura: int | None = None, altura: int | None = None) -> dict:
+        from lampworks import projeto
+
+        try:
+            return projeto.criar(titulo, formato=formato, fps=fps, largura=largura, altura=altura).resumo()
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Lista os projetos audiovisuais (6.0) com cenas, versões, notas do QA e montagem.",
+              annotations=LEITURA)
+    def listar_projetos() -> dict:
+        from lampworks import projeto
+
+        return {"projetos": [p.resumo() for p in projeto.listar()]}
+
+    @srv.tool(description="Mostra um projeto audiovisual: resumo, ficha de cada cena, histórico de versões e erros.",
+              annotations=LEITURA)
+    def ver_projeto(projeto_id: str) -> dict:
+        from lampworks import projeto
+
+        try:
+            p = projeto.exigir(projeto_id)
+        except Exception as e:
+            return {"erro": str(e)}
+        r = p.resumo()
+        for c in r["cenas"]:
+            c["ficha"] = p.ficha(c["n"])
+            c["historico"] = p.versoes(c["n"])
+        return r
+
+    @srv.tool(description="Cria um projeto audiovisual a partir de um roteiro (mesmo formato de produzir_com_roteiro): "
+                          "cada cena vira uma ficha de direção visual (cenas[].direcao quando presente; senão uma "
+                          "sugestão a partir do visual). Depois revise com dirigir_cena e produza com produzir_cena.",
+              annotations=ESCRITA)
+    def projeto_de_roteiro(roteiro: dict, titulo: str = "", formato: str = "longo", fps: int = 30) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.projeto_de_roteiro(roteiro, titulo=titulo, formato=formato, fps=fps)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Salva a ficha de direção visual de uma cena: objetivo, o_que_ver, linguagem (arquivo, "
+                          "reconstrucao_3d, animacao_2d, motion_graphics, hibrida), camera, movimento, luz, paleta, "
+                          "duracao_s, som, motor, plano_b, busca (em inglês), texto e dados (cena_3d, operacoes...). "
+                          "Regra: assunto real → arquivo ou 3D; dado → gráfico/motion; nunca formas genéricas no lugar "
+                          "do objeto. Use campos={...} para atualizar só alguns campos da ficha atual.",
+              annotations=ESCRITA)
+    def dirigir_cena(projeto_id: str, cena: int, ficha: dict | None = None,
+                     campos: dict | None = None) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.dirigir_cena(projeto_id, cena, ficha, **(campos or {}))
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Produz uma cena do projeto com o motor da ficha (ou o plano B, se o principal faltar ou "
+                          "falhar; a tentativa fica registrada). Cria uma versão nova sem apagar as anteriores e "
+                          "devolve o caminho da folha de quadros. Depois chame previa_cena e ABRA a folha.",
+              annotations=ESCRITA)
+    def produzir_cena(projeto_id: str, cena: int, ficha: dict | None = None,
+                      motor: str | None = None) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.produzir_cena(projeto_id, cena, ficha=ficha, motor=motor)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Produz todas as cenas do projeto que têm ficha e ainda não foram aprovadas.",
+              annotations=ESCRITA)
+    def produzir_projeto(projeto_id: str) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.produzir_tudo(projeto_id)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Devolve a prévia e a folha de quadros da versão atual da cena, com os critérios do QA visual. "
+                          "ABRA a folha de quadros (imagem) e avalie com avaliar_cena; se reprovar, use "
+                          "reconstruir_cena.", annotations=LEITURA)
+    def previa_cena(projeto_id: str, cena: int, versao: int | None = None) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.previa_cena(projeto_id, cena, versao=versao)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Registra a nota do QA visual da cena (0 a 10) e se aprovou. critérios: assunto_visivel, "
+                          "variedade, profundidade, luz, movimento_real, sem_repeticao_generica (ex.: {'assunto_visivel': "
+                          "'ok', 'variedade': 'falha'}). Reprovada → reconstruir_cena.", annotations=ESCRITA)
+    def avaliar_cena(projeto_id: str, cena: int, nota: int, aprovado: bool,
+                     problemas: list[str] | None = None, evidencias: list[str] | None = None,
+                     criterios: dict | None = None, versao: int | None = None) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.avaliar_cena(projeto_id, cena, nota, aprovado, problemas=problemas,
+                                                 evidencias=evidencias, criterios=criterios, versao=versao)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Reconstrói uma cena reprovada com outra técnica/motor (linguagem, motor, ou o próximo "
+                          "disponível), cria uma versão NOVA (a anterior nunca é apagada) e compara as versões. "
+                          "Use motivo para registrar o porquê.", annotations=ESCRITA)
+    def reconstruir_cena(projeto_id: str, cena: int, linguagem: str | None = None, motor: str | None = None,
+                         motivo: str = "", ficha: dict | None = None, dados: dict | None = None) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.reconstruir_cena(projeto_id, cena, linguagem=linguagem, motor=motor, motivo=motivo,
+                                                     ficha=ficha, dados=dados)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Pede para a cena parar antes da próxima operação do motor.", annotations=ESCRITA)
+    def cancelar_cena(projeto_id: str, cena: int) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.cancelar_cena(projeto_id, cena)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Monta o vídeo final do projeto: usa o FilmCraft (se instalado) para montagem, cor e "
+                          "export; se não estiver instalado ou falhar, a reserva em FFmpeg monta sozinha e o motivo "
+                          "fica registrado. Devolve o motor usado e o caminho do final.mp4.", annotations=ESCRITA)
+    def montar_no_filmcraft(projeto_id: str, perfil: str = "padrao", forcar_ffmpeg: bool = False) -> dict:
+        from lampworks import producao_projeto
+
+        try:
+            return producao_projeto.montar(projeto_id, perfil=perfil, forcar_ffmpeg=forcar_ffmpeg)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Procura ativos 3D livres: HDRI, textura ou modelo no Poly Haven (CC0) e modelos da NASA "
+                          "3D Resources. Devolve licença e crédito; não baixa nada.", annotations=LEITURA_WEB)
+    def buscar_ativos3d(consulta: str, tipo: str = "modelo", limite: int = 8) -> dict:
+        from lampworks.motores import ativos3d as mod_ativos
+
+        try:
+            return mod_ativos.buscar(consulta, tipo, limite=limite)
+        except Exception as e:
+            return {"erro": str(e)}
+
+    @srv.tool(description="Baixa um ativo 3D (HDRI, textura ou modelo) com o .json de licença e crédito para os "
+                          "assets de uma cena do projeto. Use motores_disponiveis antes de escolher o Blender.",
+              annotations=LEITURA_WEB)
+    def adquirir_ativo3d(projeto_id: str, cena: int, consulta: str, tipo: str = "modelo",
+                         destino: str | None = None, resolucao: str = "1k") -> dict:
+        from lampworks import motores, projeto
+
+        try:
+            proj = projeto.exigir(projeto_id)
+            cena_dir = proj.cena_dir(int(cena))
+            cena_dir.mkdir(parents=True, exist_ok=True)
+            res = motores.obter("ativos3d").executar(cena_dir, [{
+                "op": "adquirir", "consulta": consulta, "tipo": tipo,
+                "destino": destino or "assets/ativo", "resolucao": resolucao}])
+            return res[0] if res else {"erro": "sem resposta do motor ativos3d"}
+        except Exception as e:
+            return {"erro": str(e)}
 
     return srv
 

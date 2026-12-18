@@ -34,10 +34,24 @@ EMBUTIDAS = {
                               "para_que": "diretor de qualidade: olha o vídeo pronto e reprova o que não está no nível"},
     "roteirista": {"origem": "LampWorks", "licenca": "do LampWorks", "para_que": "roteiro original com estrutura"},
     "produzir-video": {"origem": "LampWorks", "licenca": "do LampWorks", "para_que": "fluxo completo da produção"},
+    "lampworks-direcao-visual": {"origem": "LampWorks", "licenca": "do LampWorks",
+                                 "para_que": "ficha de direção visual por cena: linguagem, motor, plano B (6.0)"},
+    "lampworks-blender": {"origem": "LampWorks", "licenca": "do LampWorks",
+                          "para_que": "reconstrução 3D no Blender por cena_3d declarativa (6.0)"},
+    "lampworks-effectcraft": {"origem": "LampWorks", "licenca": "do LampWorks",
+                              "para_que": "composição, VFX e motion graphics no EffectCraft por operações (6.0)"},
+    "lampworks-filmcraft": {"origem": "LampWorks", "licenca": "do LampWorks",
+                            "para_que": "montagem e export final no FilmCraft, com reserva em FFmpeg (6.0)"},
+    "lampworks-ativos": {"origem": "LampWorks", "licenca": "do LampWorks",
+                         "para_que": "ativos 3D (Poly Haven/NASA) e arquivo real com licença e crédito (6.0)"},
+    "lampworks-qa-visual": {"origem": "LampWorks", "licenca": "do LampWorks",
+                            "para_que": "QA visual por cena na folha de quadros; reprovada → reconstruir (6.0)"},
 }
 SEMPRE = ("hyperframes-pro", "motion-design", "editor-de-video", "controle-de-qualidade", "roteirista",
           "produzir-video", "gsap-core", "gsap-timeline", "gsap-performance", "mg-motion-effects",
-          "mg-reference-to-motion", "mg-motion-brief-writer")
+          "mg-reference-to-motion", "mg-motion-brief-writer",
+          "lampworks-direcao-visual", "lampworks-blender", "lampworks-effectcraft", "lampworks-filmcraft",
+          "lampworks-ativos", "lampworks-qa-visual")
 TIPOS = {"short": ["motion"], "longo": ["motion"], "explicativo": ["explicativo", "motion"], "dados": ["dados"],
          "personagem": ["motion"], "voz_propria": ["voz_propria"], "falado": ["falado"], "3d": ["3d"],
          "efeitos": ["efeitos"], "motion": ["motion"]}
@@ -142,5 +156,6 @@ def preparar(tipo_projeto: str = "short", com_referencia: bool = False, baixar_f
         except Exception as e:  # sem internet ou arquivo mudado: o projeto segue com as embutidas
             falhas.append({"nome": b["nome"], "erro": str(e)[:200]})
     return {"tipo": tipo_projeto, "embutidas": instaladas, "do_catalogo": baixadas, "falhas": falhas,
-            "leia_primeiro": ["hyperframes-pro", "editor-de-video", "controle-de-qualidade"]
+            "leia_primeiro": ["lampworks-direcao-visual", "lampworks-qa-visual", "hyperframes-pro",
+                              "editor-de-video", "controle-de-qualidade"]
             + (["reverse-engineer-video"] if com_referencia else [])}

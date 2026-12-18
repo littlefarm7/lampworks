@@ -78,6 +78,37 @@ def dirigir_cena(pid: str, n: int, ficha: dict | None = None, **campos) -> dict:
             "motor_efetivo": val["motor"], "proximo": "produzir_cena"}
 
 
+def projeto_de_roteiro(rot, titulo: str = "", formato: str = "longo", fps: int = 30,
+                       largura: int | None = None, altura: int | None = None) -> dict:
+    """Cria um projeto audiovisual a partir de um Roteiro e dirige cada cena (ficha → cenas/NN/ficha.json).
+
+    Usa cenas[].direcao quando o agente escreveu a ficha; senão sugere uma ficha inicial a partir do
+    visual/narração (o agente revisa com dirigir_cena antes de produzir).
+    """
+    from lampworks.producao import roteiro as mod_roteiro
+
+    if isinstance(rot, dict):
+        rot = mod_roteiro.Roteiro.model_validate(rot)
+    proj = projeto.criar(titulo or rot.titulo, formato=formato, fps=fps, largura=largura, altura=altura,
+                         descricao=rot.titulo)
+    dirigidas, erros = [], []
+    for k, cena in enumerate(rot.cenas):
+        n = k + 1
+        if cena.direcao is not None:
+            ficha = cena.direcao
+        else:
+            ficha = direcao_visual.sugerir(visual=cena.visual, narracao=cena.narracao, busca=cena.busca_banco,
+                                           duracao_s=cena.duracao_s, texto=cena.texto_tela, formato=proj.formato)
+        try:
+            d = dirigir_cena(proj.id, n, ficha.model_dump())
+            dirigidas.append({"cena": n, "linguagem": d["ficha"]["linguagem"], "motor": d["ficha"]["motor"],
+                              "plano_b": d["ficha"]["plano_b"], "busca": d["ficha"]["busca"]})
+        except Exception as e:
+            erros.append({"cena": n, "erro": str(e)[:400]})
+    return {"projeto": proj.id, "titulo": proj.titulo, "cenas": dirigidas, "erros": erros,
+            "proximo": "Revise as fichas com dirigir_cena e produza com produzir_cena (ou produzir_tudo)."}
+
+
 # ---------- produção por cena ----------
 
 def _cartao_de_texto(proj: projeto.Projeto, ficha: direcao_visual.FichaCena, destino: Path) -> Path:

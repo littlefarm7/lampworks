@@ -107,7 +107,7 @@ def sugerir(visual: str = "", narracao: str = "", busca: str = "", duracao_s: fl
             texto: str = "", formato: str = "longo") -> FichaCena:
     """Ficha inicial a partir do visual e da narração (o agente revisa e completa)."""
     base = f"{visual} {narracao}".strip()
-    alvo = _consulta_para_busca(visual, busca)
+    alvo = _consulta_para_busca(visual, busca) or "documentary b-roll"
     if PALAVRAS_DADO.search(base):
         linguagem, motor, plano_b = "motion_graphics", "effectcraft", "hyperframes"
         if PALAVRAS_3D.search(visual):

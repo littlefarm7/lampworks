@@ -344,3 +344,29 @@ def test_montar_sem_cenas_produzidas_erro():
     p = projeto.criar("Vazio")
     with pytest.raises(ValueError, match="Nenhuma cena produzida"):
         producao_projeto.montar(p.id)
+
+
+def test_roteiro_tem_direcao_visual_e_vira_projeto(midia_falsa):
+    from lampworks.producao import roteiro as mod_roteiro
+
+    base = {"titulo": "Polvos", "texto_thumb": "3 CORAÇÕES", "cenas": [
+        {"narracao": "Você sabia que o polvo tem três corações?", "visual": "Polvo nadando no fundo do mar",
+         "busca_banco": "octopus underwater", "texto_tela": "3 corações", "duracao_s": 1.0},
+        {"narracao": "Cada braço sente o gosto do que toca.", "visual": "Gráfico de barras dos braços",
+         "busca_banco": "octopus arm", "texto_tela": "", "duracao_s": 1.0,
+         "direcao": {"objetivo": "mostrar os braços", "o_que_ver": "tentáculos do polvo",
+                     "linguagem": "arquivo", "motor": "arquivo", "plano_b": "ffmpeg",
+                     "busca": "octopus tentacles", "duracao_s": 1.0}},
+    ]}
+    rot = mod_roteiro.Roteiro.model_validate(base)
+    assert rot.cenas[1].direcao.motor == "arquivo" and rot.cenas[0].direcao is None
+    r = producao_projeto.projeto_de_roteiro(rot, formato="longo", fps=12, largura=320, altura=180)
+    assert len(r["cenas"]) == 2 and not r["erros"]
+    p = projeto.exigir(r["projeto"])
+    assert p.ficha(1)["linguagem"] == "arquivo" and p.ficha(1)["busca"] == "octopus underwater"
+    assert p.ficha(2)["busca"] == "octopus tentacles"
+    # instruções para o agente trazem a direção visual e mantêm o formato legado
+    m = __import__("lampworks.moldes", fromlist=["x"]).padrao("Canal")
+    inst = mod_roteiro.instrucoes(m, "Polvos")
+    assert "regras" in inst["direcao_visual"] and "direcao" in str(inst["formato_roteiro"])
+    assert inst["arte"]["legado"].startswith("Formato 5.x")

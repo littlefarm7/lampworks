@@ -10,7 +10,8 @@ from typing import Literal
 from lampworks.producao.edicao import Momento
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from lampworks import estilos
+from lampworks import direcao_visual, estilos
+from lampworks.direcao_visual import FichaCena
 from lampworks.moldes import MoldeDados
 
 PALAVRAS_POR_SEGUNDO = 2.6  # narração em português na velocidade 1.0
@@ -222,8 +223,11 @@ class CenaRoteiro(BaseModel):
     capitulo: str = Field(default="", description="Nome do capítulo se esta cena abre um capítulo (vídeo longo)")
     imagem: str = Field(default="", description="Opcional: caminho de uma imagem local para esta cena "
                                                  "(se o agente gerou a imagem com ferramenta própria)")
-    arte: Arte | None = Field(default=None, description="Arte da cena: camadas SVG animadas e/ou cena 3D. "
+    arte: Arte | None = Field(default=None, description="LEGADO 5.x: camadas SVG animadas e/ou cena 3D. "
                                                          "Sem arte nem imagem, a cena fica genérica e reprova na checagem.")
+    direcao: FichaCena | None = Field(default=None, description=(
+        "DIREÇÃO VISUAL 6.0: ficha da cena (o que ver, linguagem, câmera, luz, motor escolhido e plano B). "
+        "Quando presente, é o padrão: o LampWorks coordena motores reais em vez de desenhar SVG."))
 
 
 class Roteiro(BaseModel):
@@ -348,6 +352,7 @@ def instrucoes(molde: MoldeDados, tema: str, gancho: str = "") -> dict:
                       f"{IDIOMAS.get(molde.idioma, molde.idioma)}."),
         "formato_roteiro": Roteiro.model_json_schema(),
         "formato_metadados": Metadados.model_json_schema(),
+        "direcao_visual": guia_direcao_visual(),
         "arte": guia_arte(molde),
         "roteiro_de_edicao": guia_edicao(molde),
         "imagens": ("Opcional: se você tiver imagens próprias (ou geradas por uma ferramenta sua), ponha o caminho "
@@ -422,14 +427,31 @@ def guia_edicao(molde: MoldeDados) -> dict:
     }
 
 
+def guia_direcao_visual() -> dict:
+    """Guia da direção visual por cena (6.0): o padrão deixa de ser SVG e passa a ser ficha + motor."""
+    g = direcao_visual.guia()
+    g["como_usar_no_roteiro"] = (
+        "Em cada cena, escreva cenas[].direcao com a ficha (o campo direcao aceita o mesmo objeto). "
+        "Para produzir pelo fluxo 6.0, crie o projeto audiovisual (criar_projeto_audiovisual) com o roteiro: "
+        "cada cena vira uma ficha em cenas/NN/ficha.json e segue dirigir_cena → produzir_cena → previa_cena → "
+        "avaliar_cena → reconstruir_cena → montar_no_filmcraft.")
+    g["arte_legado"] = (
+        "O formato antigo cenas[].arte (camadas SVG / cena_3d) continua aceito para o fluxo legado da 5.x, "
+        "mas não é mais o padrão: use SVG só quando a cena pedir desenho vetorial de verdade (animação 2D).")
+    return g
+
+
 def guia_arte(molde: MoldeDados) -> dict:
-    """Como o agente desenha cada cena para os motores 2D e 3D do LampWorks."""
+    """LEGADO 5.x: como o agente desenha cada cena em SVG/3D (use a direção visual 6.0 como padrão)."""
     from lampworks.producao import motor3d
 
     w, h = (1080, 1920) if molde.formato == "short" else (1920, 1080)
     return {
-        "obrigatorio": "Toda cena precisa de arte (cenas[].arte) ou imagem (cenas[].imagem). A arte mostra o que a "
-                       "narração diz: objetos, lugares, pessoas e dados daquele momento, nunca um fundo genérico.",
+        "legado": "Formato 5.x. Na 6.0 o padrão é cenas[].direcao (veja direcao_visual): o agente escolhe a "
+                  "linguagem e o motor; SVG só quando a cena pede ilustração/animacão 2D de verdade.",
+        "obrigatorio": "Toda cena precisa da ficha de direção visual (cenas[].direcao) ou, no fluxo legado, de "
+                       "arte (cenas[].arte) ou imagem (cenas[].imagem). A cena mostra o que a narração diz: objetos, "
+                       "lugares, pessoas e dados daquele momento, nunca um fundo genérico.",
         "viewBox": f"0 0 {w} {h}",
         "camadas": ("Cada camada é um <svg> completo com esse viewBox. Use 2 a 5 camadas: fundo (profundidade 0, "
                     "com <rect> cobrindo tudo), elementos do meio (0.4–0.7) e destaque na frente (0.8–1). "

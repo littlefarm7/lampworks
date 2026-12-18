@@ -31,7 +31,10 @@ SKILLS = ("cacar-ideias", "produzir-video", "agendar-fila", "relatorio-diario", 
           "hyperframes-pro", "motion-design", "reverse-engineer-video",
           # 5.1: GSAP oficial (GreenSock, MIT) e pacote de motion graphics (charlie947, MIT)
           "gsap-core", "gsap-frameworks", "gsap-performance", "gsap-plugins", "gsap-react", "gsap-scrolltrigger", "gsap-timeline", "gsap-utils",
-          "mg-animated-chart", "mg-apple-launch-film", "mg-brand-intake", "mg-launch-video", "mg-loop-cover", "mg-milestone-reveal", "mg-model-showdown", "mg-motion-brief-writer", "mg-motion-effects", "mg-motion-prompt-writer", "mg-newsletter-promo", "mg-reel-export", "mg-reference-to-motion", "mg-title-sequence-3d", "mg-vox-explainer")
+          "mg-animated-chart", "mg-apple-launch-film", "mg-brand-intake", "mg-launch-video", "mg-loop-cover", "mg-milestone-reveal", "mg-model-showdown", "mg-motion-brief-writer", "mg-motion-effects", "mg-motion-prompt-writer", "mg-newsletter-promo", "mg-reel-export", "mg-reference-to-motion", "mg-title-sequence-3d", "mg-vox-explainer",
+          # 6.0: motores reais, direção visual, ativos 3D e QA visual por cena
+          "lampworks-direcao-visual", "lampworks-blender", "lampworks-effectcraft", "lampworks-filmcraft",
+          "lampworks-ativos", "lampworks-qa-visual")
 
 
 class ErroHermes(Exception):

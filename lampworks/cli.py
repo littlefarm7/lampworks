@@ -597,14 +597,49 @@ def corrigir_cena(video_id: int = typer.Argument(...), cena: int = typer.Argumen
 
 
 @app.command("motores")
-def motores(json_: bool = typer.Option(False, "--json")):
-    """Mostra os motores de produção disponíveis (SVG, Blender, áudio)."""
+def motores(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")):
+    """Mostra os motores de produção disponíveis (6.0): estado, versão, CLI/MCP e o que falta."""
+    from lampworks import motores as mod_motores
     from lampworks.producao import audio, motor3d
 
+    r = mod_motores.resumo()
     dados = {"motor_2d_svg": True, "motor_3d_blender": motor3d.disponivel(),
-             "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS)}
-    b = dados["motor_3d_blender"]
-    _imprimir(dados, json_, f"2D (SVG): ok\n3D (Blender): {b.get('blender') or b.get('motivo')}")
+             "efeitos_sonoros": list(audio.EFEITOS), "climas_trilha": list(audio.CLIMAS),
+             "motores": r["motores"], "prontos": r["prontos"], "faltando": r["faltando"]}
+    linhas = []
+    for m in r["motores"]:
+        if m["instalado"]:
+            linhas.append(f"[ok] {m['motor']}: {m.get('versao') or m.get('titulo')}"
+                          + (" · MCP" if m.get("mcp") else ""))
+        else:
+            linhas.append(f"[--] {m['motor']}: {m.get('motivo') or 'não instalado'}")
+    _imprimir(dados, json_, "\n".join(linhas))
+
+
+@app.command("instalar-motor")
+def instalar_motor_cmd(
+    motor: str = typer.Argument(..., help="filmcraft, effectcraft ou anicraft."),
+    sim: bool = typer.Option(False, "--sim", help="Confirma o download (versão fixa, conferida por SHA-256)."),
+    json_: bool = typer.Option(False, "--json", help="Saída em JSON."),
+):
+    """Baixa e instala um motor externo na pasta do LampWorks (versão fixa + SHA-256)."""
+    from lampworks import motores as mod_motores
+
+    try:
+        pedido = mod_motores.instalar_motor_externo(motor, confirmar=False)
+        if not sim:
+            if not json_ and typer.confirm(
+                    f"Instalar {pedido['titulo']} {pedido['versao']} ({pedido['tamanho_mb']} MB) da release "
+                    "oficial? O pacote é conferido por SHA-256."):
+                sim = True
+            else:
+                _imprimir(pedido, json_, f"Instalar {pedido['titulo']} {pedido['versao']} baixa "
+                                         f"{pedido['tamanho_mb']} MB. Use --sim para confirmar.")
+                return
+        r = mod_motores.instalar_motor_externo(motor, confirmar=True)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"{r['titulo']} {r['versao']} instalado: {r['binario']}")
 
 
 @app.command("painel")
@@ -832,9 +867,6 @@ def ver_cota(json_: bool = typer.Option(False, "--json", help="Saída em JSON.")
     _imprimir(u, json_, f"Cota do YouTube hoje ({u['dia']}): {u['unidades']}/{u['limite_unidades']} "
               f"unidades, {u['buscas']}/{u['limite_buscas']} buscas")
 
-
-if __name__ == "__main__":
-    app()
 
 
 # ---------- 4.0: capacidades, estudos e conhecimento ----------
@@ -1088,3 +1120,265 @@ def receita_avaliar(arquivo: Path, duracao_alvo_s: int = 45, receita: str = "",
     except ValueError as e:
         _falhar(str(e), json_)
     _imprimir(r, json_, f"Nota {r['nota']}: {r['decisao']}" + "".join(f"\n- {c}" for c in r["consertar"]))
+
+
+# ---------- 6.0: projeto audiovisual, motores e QA visual ----------
+
+projeto_app = typer.Typer(help="Projeto audiovisual 6.0: cenas, direção visual, produção por motor, QA e montagem.",
+                          no_args_is_help=True)
+app.add_typer(projeto_app, name="projeto")
+
+
+def _ler_json_ou_texto(valor: Optional[str], arquivo: Optional[Path], como_json: bool, rotulo: str):
+    if arquivo is not None:
+        try:
+            return json.loads(Path(arquivo).expanduser().read_text(encoding="utf-8"))
+        except Exception as e:
+            _falhar(f"{rotulo}: não consegui ler {arquivo}: {e}", como_json)
+    if valor:
+        try:
+            return json.loads(valor)
+        except ValueError as e:
+            _falhar(f"{rotulo}: JSON inválido: {e}", como_json)
+    return None
+
+
+@projeto_app.command("criar")
+def projeto_criar(
+    titulo: str = typer.Option(..., "--titulo", help="Título do projeto."),
+    formato: str = typer.Option("longo", "--formato", help="longo ou short."),
+    fps: int = typer.Option(30, "--fps"),
+    largura: Optional[int] = typer.Option(None, "--largura"),
+    altura: Optional[int] = typer.Option(None, "--altura"),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Cria um projeto audiovisual vazio."""
+    from lampworks import projeto
+
+    try:
+        r = projeto.criar(titulo, formato=formato, fps=fps, largura=largura, altura=altura).resumo()
+    except ValueError as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Projeto {r['id']} criado ({r['formato']}, {r['resolucao'][0]}x{r['resolucao'][1]}).")
+
+
+@projeto_app.command("listar")
+def projeto_listar(json_: bool = typer.Option(False, "--json")):
+    """Lista os projetos audiovisuais."""
+    from lampworks import projeto
+
+    lista = [p.resumo() for p in projeto.listar()]
+    _imprimir(lista, json_, "\n".join(
+        f"{p['id']}: {p['titulo']} — {len(p['cenas'])} cena(s), final: {(p.get('final') or {}).get('motor') or 'não montado'}"
+        for p in lista) or "Nenhum projeto ainda.")
+
+
+@projeto_app.command("ver")
+def projeto_ver(projeto_id: str = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Mostra um projeto: cenas, fichas, versões e montagem."""
+    from lampworks import projeto
+
+    try:
+        p = projeto.exigir(projeto_id)
+    except ValueError as e:
+        _falhar(str(e), json_)
+    r = p.resumo()
+    for c in r["cenas"]:
+        c["ficha"] = p.ficha(c["n"])
+        c["historico"] = p.versoes(c["n"])
+    linhas = [f"{r['id']} — {r['titulo']} ({r['formato']}, {r['resolucao'][0]}x{r['resolucao'][1]})"]
+    for c in r["cenas"]:
+        linhas.append(f"  cena {c['n']:02d}: {c.get('status')} · motor {c.get('motor_usado') or c.get('motor')} · "
+                      f"{c['versoes']} versão(ões) · nota {c.get('nota')}")
+    if r.get("final"):
+        linhas.append(f"  final: {r['final'].get('arquivo')} (motor {r['final'].get('motor')})")
+    _imprimir(r, json_, "\n".join(linhas))
+
+
+@projeto_app.command("do-roteiro")
+def projeto_do_roteiro(
+    arquivo: Path = typer.Argument(..., help="Arquivo JSON do roteiro."),
+    titulo: str = typer.Option("", "--titulo"),
+    formato: str = typer.Option("longo", "--formato"),
+    fps: int = typer.Option(30, "--fps"),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Cria um projeto audiovisual a partir de um roteiro (cada cena vira uma ficha de direção visual)."""
+    from lampworks import producao_projeto
+
+    dados = _ler_json_ou_texto(None, arquivo, json_, "roteiro")
+    try:
+        r = producao_projeto.projeto_de_roteiro(dados, titulo=titulo, formato=formato, fps=fps)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Projeto {r['projeto']}: {len(r['cenas'])} cena(s) dirigida(s)"
+                        + (f", {len(r['erros'])} com erro" if r["erros"] else "") + ".")
+
+
+@projeto_app.command("dirigir")
+def projeto_dirigir(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    ficha: Optional[Path] = typer.Option(None, "--ficha", help="Arquivo JSON da ficha de direção visual."),
+    campos: Optional[str] = typer.Option(None, "--campos", help="JSON com campos para atualizar a ficha atual."),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Salva a ficha de direção visual da cena (linguagem, o que ver, motor, plano B...)."""
+    from lampworks import producao_projeto
+
+    ficha_d = _ler_json_ou_texto(None, ficha, json_, "ficha") if ficha is not None else None
+    campos_d = _ler_json_ou_texto(campos, None, json_, "campos") or {}
+    try:
+        r = producao_projeto.dirigir_cena(projeto_id, cena, ficha_d, **campos_d)
+    except Exception as e:
+        _falhar(str(e), json_)
+    f = r["ficha"]
+    _imprimir(r, json_, f"Cena {cena}: {f['linguagem']} · motor {f['motor']} (plano B {f['plano_b']})"
+                        + ("; " + "; ".join(r["validacao"]["avisos"]) if r["validacao"]["avisos"] else ""))
+
+
+@projeto_app.command("produzir")
+def projeto_produzir(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    ficha: Optional[Path] = typer.Option(None, "--ficha", help="Arquivo JSON da ficha (opcional: atualiza e produz)."),
+    motor: Optional[str] = typer.Option(None, "--motor", help="Força o motor principal desta produção."),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Produz a cena com o motor da ficha (ou o plano B, se o principal faltar/falhar)."""
+    from lampworks import producao_projeto
+
+    ficha_d = _ler_json_ou_texto(None, ficha, json_, "ficha") if ficha is not None else None
+    try:
+        r = producao_projeto.produzir_cena(projeto_id, cena, ficha=ficha_d, motor=motor)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Cena {cena} v{r['versao']}: motor {r['motor']}"
+                        + (" (plano B)" if r["plano_b"] else "") + f"\nfolha: {r.get('folha')}\n"
+                        "Agora: lampworks projeto previa ... e ABRA a folha; depois avaliar.")
+
+
+@projeto_app.command("produzir-tudo")
+def projeto_produzir_tudo(projeto_id: str = typer.Argument(...), json_: bool = typer.Option(False, "--json")):
+    """Produz todas as cenas com ficha que ainda não foram aprovadas."""
+    from lampworks import producao_projeto
+
+    try:
+        r = producao_projeto.produzir_tudo(projeto_id)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"{len(r['produzidas'])} cena(s) produzida(s); {len(r['erros'])} com erro.")
+
+
+@projeto_app.command("previa")
+def projeto_previa(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    versao: Optional[int] = typer.Option(None, "--versao"),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Devolve a prévia e a folha de quadros da cena (abra a folha antes de avaliar)."""
+    from lampworks import producao_projeto
+
+    try:
+        r = producao_projeto.previa_cena(projeto_id, cena, versao=versao)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Cena {cena} v{r['versao']} ({r['motor']}):\nfolha: {r['folha']}\nprévia: {r['previa']}\n"
+                        f"critérios: {', '.join(r['criterios'])}")
+
+
+@projeto_app.command("avaliar")
+def projeto_avaliar(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    nota: int = typer.Option(..., "--nota", help="Nota de 0 a 10."),
+    aprovado: bool = typer.Option(False, "--aprovado/--reprovado", help="Aprovada ou reprovada no QA visual."),
+    problemas: Optional[str] = typer.Option(None, "--problemas", help="Lista JSON de problemas (ou texto separado por ;)."),
+    evidencias: Optional[str] = typer.Option(None, "--evidencias", help="Lista JSON de evidências (ou texto separado por ;)."),
+    criterios: Optional[str] = typer.Option(None, "--criterios", help="JSON dos critérios (ex.: '{\"assunto_visivel\": \"ok\"}')."),
+    versao: Optional[int] = typer.Option(None, "--versao"),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Registra a nota do QA visual da cena (quem olha a folha é o agente ou a pessoa)."""
+    from lampworks import producao_projeto
+
+    def _lista(valor):
+        if not valor:
+            return None
+        if valor.strip().startswith("["):
+            return _ler_json_ou_texto(valor, None, json_, "lista")
+        return [x.strip() for x in valor.split(";") if x.strip()]
+
+    crit_d = _ler_json_ou_texto(criterios, None, json_, "criterios") if criterios else None
+    try:
+        r = producao_projeto.avaliar_cena(projeto_id, cena, nota, aprovado, problemas=_lista(problemas),
+                                          evidencias=_lista(evidencias), criterios=crit_d, versao=versao)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Cena {cena} v{r['versao']}: nota {r['nota']} — {r['status']}. Próximo: {r['proximo']}.")
+
+
+@projeto_app.command("reconstruir")
+def projeto_reconstruir(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    linguagem: Optional[str] = typer.Option(None, "--linguagem"),
+    motor: Optional[str] = typer.Option(None, "--motor"),
+    motivo: str = typer.Option("", "--motivo"),
+    ficha: Optional[Path] = typer.Option(None, "--ficha"),
+    dados: Optional[str] = typer.Option(None, "--dados", help="JSON que é misturado em ficha.dados."),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Reconstrói a cena reprovada com outra técnica/motor numa versão NOVA e compara com a anterior."""
+    from lampworks import producao_projeto
+
+    ficha_d = _ler_json_ou_texto(None, ficha, json_, "ficha") if ficha is not None else None
+    dados_d = _ler_json_ou_texto(dados, None, json_, "dados") if dados else None
+    try:
+        r = producao_projeto.reconstruir_cena(projeto_id, cena, linguagem=linguagem, motor=motor, motivo=motivo,
+                                              ficha=ficha_d, dados=dados_d)
+    except Exception as e:
+        _falhar(str(e), json_)
+    n = r["nova"]
+    _imprimir(r, json_, f"Cena {cena}: v{n['versao']} com motor {n['motor']} (antes: "
+                        f"v{(r['anterior'] or {}).get('versao')} {((r['anterior'] or {}).get('motor'))}). "
+                        "Abra a folha nova e avalie.")
+
+
+@projeto_app.command("montar")
+def projeto_montar(
+    projeto_id: str = typer.Argument(...),
+    perfil: str = typer.Option("padrao", "--perfil", help="padrao ou youtube."),
+    forcar_ffmpeg: bool = typer.Option(False, "--forcar-ffmpeg", help="Não usar o FilmCraft; montar na reserva."),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Monta o vídeo final: FilmCraft (se instalado) ou reserva em FFmpeg."""
+    from lampworks import producao_projeto
+
+    try:
+        r = producao_projeto.montar(projeto_id, perfil=perfil, forcar_ffmpeg=forcar_ffmpeg)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Final montado com {r['motor']}: {r['final']} ({r['bytes']} bytes)"
+                        + (f"\nFilmCraft falhou: {r['erro_filmcraft']}" if r.get("erro_filmcraft") else ""))
+
+
+@projeto_app.command("cancelar-cena")
+def projeto_cancelar_cena(
+    projeto_id: str = typer.Argument(...),
+    cena: int = typer.Argument(...),
+    json_: bool = typer.Option(False, "--json"),
+):
+    """Pede para a cena parar antes da próxima operação do motor."""
+    from lampworks import producao_projeto
+
+    try:
+        r = producao_projeto.cancelar_cena(projeto_id, cena)
+    except Exception as e:
+        _falhar(str(e), json_)
+    _imprimir(r, json_, f"Cancelamento pedido para a cena {cena}.")
+
+
+if __name__ == "__main__":
+    app()

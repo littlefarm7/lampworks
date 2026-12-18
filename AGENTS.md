@@ -11,6 +11,18 @@ O LampWorks **não tem IA paga**. Você (o agente, ex.: Hermes com o Claude) esc
 ângulos, roteiros e metadados. O LampWorks busca no YouTube, faz voz (grátis), imagens, edição,
 render, thumbnail, agenda e mostra os resultados.
 
+- 6.0 (motores reais, direção visual, QA visual): `motores_disponiveis` → `instrucoes_roteiro` (campo
+  `direcao_visual`) → escreva `cenas[].direcao` (ficha: o_que_ver, linguagem, camera, luz, movimento, paleta,
+  duracao_s, som, motor, plano_b, busca em inglês, texto, dados) → `projeto_de_roteiro(roteiro, titulo, formato, fps)`
+  ou `criar_projeto_audiovisual` + `dirigir_cena(projeto_id, cena, ficha)` → `produzir_cena(projeto_id, cena)`
+  (ou `produzir_projeto`) → `previa_cena(projeto_id, cena)` e **ABRA a folha de quadros** → `avaliar_cena` com os
+  6 critérios (`assunto_visivel`, `variedade`, `profundidade`, `luz`, `movimento_real`, `sem_repeticao_generica`)
+  → reprovada: `reconstruir_cena(projeto_id, cena, linguagem=..., motor=..., motivo=...)` (versão nova, compara
+  com a anterior) → `montar_no_filmcraft(projeto_id)` (FilmCraft ou reserva FFmpeg) → `ver_projeto`.
+  Ativos: `buscar_ativos3d` / `adquirir_ativo3d`. Motores externos (filmcraft, effectcraft, anicraft):
+  `instalar_motor` só com o "sim" da pessoa (`confirmado=true`). Nunca entregue o MCP cru de motor externo ao
+  agente; use as ferramentas do LampWorks. O fluxo 5.x (`produzir_com_roteiro`, `arte.camadas` SVG) continua
+  valendo para vídeos antigos.
 - Ideias: `cacar_ideias` → `instrucoes_angulos` → (você escreve) `salvar_angulos` → `guardar_ideia(angulo_id, molde_id)`
 - 5.0 (obrigatório): `preparar_skills` → leia hyperframes-pro, editor-de-video e controle-de-qualidade →
   roteiro + **roteiro de edição** (`roteiro.edicao`, guia em `instrucoes_roteiro.roteiro_de_edicao`) →
@@ -118,6 +130,12 @@ Em erro, os comandos com `--json` devolvem `{"erro": "..."}` e código de saída
 ## Para quem edita o código
 
 - Python 3.12, FastAPI, SQLModel (SQLite), Jinja2 + HTMX (sem build de front-end).
+- 6.0: `lampworks/motores/` (base, ffmpeg, arquivo, ativos3d, blender, hyperframes, cli_externo,
+  effectcraft, anicraft, filmcraft, instalacao — versão fixa + SHA-256), `direcao_visual.py` (FichaCena),
+  `projeto.py` (projetos/cenas/versões em `pasta_dados()/projetos/`), `producao_projeto.py` (dirigir, produzir
+  com plano B, folha de quadros, QA visual, reconstruir, montar), `web/rotas60.py` (telas Produção e Motores),
+  `web/numeros.py` (tela única de Números). Testes: `tests/test_motores60.py`, `test_projeto60.py`,
+  `test_portas60.py`, `test_web60.py`. Toda função nova precisa existir nas 3 portas: tela, CLI e MCP.
 - Código em `lampworks/`: `config.py` (pastas e .env), `db.py` (tabelas), `provedores/chaves.py`
   (chaves opcionais), `web/` (telas), `cli.py` (terminal), `youtube.py` (API do YouTube, com chave ou
   login do canal), `cota.py`, `ideias.py`, `moldes.py`, `estilos/` (14 pacotes + FFmpeg), `referencia.py`,

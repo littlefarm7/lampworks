@@ -189,8 +189,10 @@ def test_painel_e_receita():
 def test_hermes_instalar_cli(tmp_path, monkeypatch):
     (tmp_path / "h").mkdir()
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "h"))
+    from lampworks import hermes
+
     r = runner.invoke(app, ["hermes", "instalar", "--json"])
-    assert r.exit_code == 0 and len(json.loads(r.stdout)["skills"]) == 48
+    assert r.exit_code == 0 and len(json.loads(r.stdout)["skills"]) == len(hermes.SKILLS) >= 54
 
 
 # ---------- Modo agente ----------

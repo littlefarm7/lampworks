@@ -1,12 +1,13 @@
 <p align="center"><img src="lampworks/web/static/marca/logo-clara.svg" alt="LampWorks" width="420"></p>
 
-# LampWorks 5.2
+# LampWorks 6.0
 
 **Um estúdio de vídeo automatizado, comandado pelo Hermes.**
 
-O LampWorks roda no seu computador e transforma uma ideia num vídeo completo: roteiro, cenas
-desenhadas e animadas, cenas 3D, narração, trilha, efeitos sonoros, legendas, edição, checagem
-de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logins ficam só no seu PC.
+O LampWorks roda no seu computador e transforma uma ideia num vídeo completo: roteiro, direção visual por
+cena, motores reais (arquivo com licença, Blender, EffectCraft, AniCraft, FilmCraft, HyperFrames e FFmpeg),
+narração, trilha, efeitos sonoros, legendas, QA visual e agendamento no YouTube. É de código aberto. Seus
+vídeos e logins ficam só no seu PC.
 
 ## Como funciona: o Hermes pensa, o LampWorks faz
 
@@ -16,6 +17,15 @@ de qualidade e agendamento no YouTube. É de código aberto. Seus vídeos e logi
 | **Claude** como diretor criativo | Planeja cada cena, revisa o storyboard, olha quadros do vídeo pronto e aprova ou pede correção |
 | **Hermes** como orquestrador | Usa as ferramentas do LampWorks (MCP), em 14 papéis: roteirista, animador 2D, artista 3D, diretor de áudio, controle de qualidade... |
 | **LampWorks** (o estúdio) | Anima personagens, gráficos e camadas, renderiza o 3D no Blender, faz voz, trilha, ambiência e efeitos, edita, confere e publica |
+
+**Novo na 6.0 — motores reais, direção visual por cena e QA visual:** o LampWorks para de desenhar o vídeo em
+SVG e passa a **coordenar motores reais**. Cada cena ganha uma **ficha de direção visual** (o que o espectador
+precisa ver, linguagem, câmera, luz, movimento, motor escolhido e plano B); assunto real → filmagem/foto com
+licença ou reconstrução 3D no Blender; dado → gráfico/motion graphics no EffectCraft. Cada cena tem versões, uma
+folha de quadros e nota do QA visual: reprovada, reconstrói com outra técnica/motor. A montagem final é no
+FilmCraft (ou na reserva em FFmpeg). Novas telas **Produção** (por projeto) e **Motores**; **Números** junta
+Início, Resultados e Painel; **Publicação** junta Upload, Vídeos e Estúdio; de volta ao monocromático.
+Veja [docs/versao-6.0.md](docs/versao-6.0.md).
 
 **Novo na 4.0 — o estúdio aprende:** estuda um vídeo de referência quadro a quadro e pelo áudio, reconstrói como
 ele foi feito, pesquisa ferramentas e assets com licença, cria capacidades novas (que só rodam depois que você
@@ -53,7 +63,23 @@ O LampWorks **não usa IA paga**: não pede chave de IA e não gasta crédito de
 A voz é grátis (Edge TTS ou Piper), as cenas usam fotos grátis ou são desenhadas pelo próprio app,
 e o YouTube é usado pela API oficial e gratuita. Detalhes em [docs/hermes.md](docs/hermes.md).
 
-## Como uma cena é feita
+## Como uma cena é feita (6.0)
+
+1. **Direção visual:** antes de produzir, cada cena recebe uma ficha (objetivo, o que o espectador precisa ver,
+   linguagem, câmera, movimento, luz, paleta, duração, som, **motor** e **plano B**). O Motor escolhido faz a
+   cena; sem ele, o plano B entra sozinho e fica registrado.
+2. **Motores:** **Arquivo** (filmagem/foto real com licença e crédito — imagem e vídeo), **Ativos 3D** (Poly
+   Haven CC0 e NASA), **Blender** (cena 3D declarativa, headless), **EffectCraft** (composição, VFX, motion
+   graphics), **AniCraft** (animação 2D vetorial), **FilmCraft** (montagem e export final), **HyperFrames** e
+   **FFmpeg** (conversões e reserva). Os externos são instalados em versão fixa + SHA-256 na tela **Motores**,
+   só com a sua confirmação. Detalhes em [docs/versao-6.0.md](docs/versao-6.0.md).
+3. **QA visual por cena:** cada cena produz uma folha de 6 quadros; o agente abre a folha e avalia assunto
+   visível, variedade, profundidade, luz, movimento real e repetição genérica. Reprovada → nova técnica/motor,
+   versão nova, comparação com a anterior (a anterior nunca é apagada).
+4. **Montagem:** o **FilmCraft** importa os renders das cenas, posiciona na linha do tempo e exporta o
+   `final.mp4`; se não estiver instalado ou falhar, a reserva em FFmpeg monta sozinha e registra o motivo.
+
+### Fluxo 5.x (legado, continua funcionando)
 
 1. **Direção:** antes de renderizar, o LampWorks monta um plano audiovisual (técnica, câmera,
    transição e sons de cada cena) e recusa o que não daria certo: SVG quebrado, 3D sem Blender ou

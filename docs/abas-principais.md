@@ -1,5 +1,7 @@
 # As 4 abas principais (5.2)
 
+> Nota da 6.0: a navegação mudou para Produção, Ideias, Moldes, Publicação, Números e Motores; Início, Resultados e Painel viraram uma tela só (Números), e Upload virou Publicação. Veja `docs/versao-6.0.md`. Este documento fica como referência das telas da 5.2.
+
 O dia a dia do LampWorks fica em 4 abas, no topo da barra lateral: **Ideias**, **Moldes**, **Upload** e **Painel**.
 O resto (Hermes, Canais, Vídeos, Estúdio, Lab, Ajustes) fica em "Mais". O tema escuro é o padrão.
 
